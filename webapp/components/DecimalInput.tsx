@@ -5,9 +5,18 @@ import type { InputHTMLAttributes } from "react";
 
 const DECIMAL_RE = /^\d*\.?\d*$/;
 
+/**
+ * Strips binary floating-point noise (0.1 + 0.2 = 0.30000000000000004) so a
+ * value shows as the number a person would have typed. 10 dp is far beyond
+ * any amount, price or rate in the app, and far above the ~1e-12 noise.
+ */
+export function cleanFloat(n: number): number {
+  return Number.isFinite(n) ? Number(n.toFixed(10)) : n;
+}
+
 function formatNum(n: number): string {
   if (!Number.isFinite(n)) return "";
-  return String(n);
+  return String(cleanFloat(n));
 }
 
 export function parseDecimalInput(s: string): number | null {
@@ -33,9 +42,21 @@ function clamp(n: number, min?: number, max?: number): number {
   return out;
 }
 
-function roundToStep(n: number, step?: number): number {
+function stepDecimals(step: number): number {
+  const s = String(step);
+  const exp = s.match(/e-(\d+)$/);
+  if (exp) return Number(exp[1]);
+  return s.split(".")[1]?.length ?? 0;
+}
+
+/**
+ * Rounds to the nearest multiple of `step`. `Math.round(n / step) * step`
+ * alone leaves float noise (158286 * 0.01 = 1582.8600000000001), so the
+ * result is fixed to the step's own number of decimals.
+ */
+export function roundToStep(n: number, step?: number): number {
   if (step == null || !Number.isFinite(step) || step <= 0) return n;
-  return Math.round(n / step) * step;
+  return Number((Math.round(n / step) * step).toFixed(stepDecimals(step)));
 }
 
 type CommonProps = Omit<

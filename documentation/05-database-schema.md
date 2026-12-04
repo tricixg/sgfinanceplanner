@@ -87,6 +87,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 075 | `075_cpf_reject_negative.sql` | CPF changes that would take OA/SA/MA below $0 are rejected with a clear message instead of floored at 0 (replaces `private.cpf_profile_apply`) |
 | 076 | `076_expense_delete_strict.sql` | Expense delete is refused ("Can't delete this payment: …") instead of skipping a restore it can't make; both delete paths restore BNPL and reverse funds (replaces `expense_delete_with_ledger`) |
 | 078 | `078_miles_lots.sql` | Miles tracker by lot: `miles_lots`, `miles_activity`, `miles_activity_lots` and the `miles_*` ledger functions (see [Ledger functions](#ledger-functions-and-audit-log-069074)). `miles_balances` (041) is left in place, unused |
+| 080 | `080_money_columns_2dp_all.sql` | Every remaining money column → `numeric(14,2)` (CPF, profile, expenses, loans, statements, snapshots, poker, travel…); holding prices/qty and poker FX → 6 dp. Rounds existing float noise like `34786.920000000006` |
 
 ---
 

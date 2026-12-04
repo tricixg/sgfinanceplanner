@@ -47,14 +47,20 @@ export type CpfBalance = { oa: number; sa: number; ma: number };
 /** Migration that adds the CPF functions used below. */
 export const CPF_LEDGER_MIGRATION = "074_cpf_ledger_functions.sql";
 
-function validateAmounts(input: AddCpfContributionInput) {
-  const { oa, sa, ma } = input;
-  if (![oa, sa, ma].every((n) => Number.isFinite(n) && n >= 0)) {
+const toCents = (n: number) => Math.round(n * 100) / 100;
+
+/** Validates the amounts and returns them rounded to cents. */
+function validateAmounts(input: AddCpfContributionInput): AddCpfContributionInput {
+  if (![input.oa, input.sa, input.ma].every((n) => Number.isFinite(n) && n >= 0)) {
     throw new Error("OA, SA, and MA must be non-negative numbers");
   }
+  const oa = toCents(input.oa);
+  const sa = toCents(input.sa);
+  const ma = toCents(input.ma);
   if (oa === 0 && sa === 0 && ma === 0) {
     throw new Error("Enter at least one non-zero contribution amount");
   }
+  return { ...input, oa, sa, ma };
 }
 
 function creditedOnOrNull(value: string | null | undefined): string | null {
@@ -80,7 +86,7 @@ export async function addCpfContribution(
   userId: string,
   input: AddCpfContributionInput
 ): Promise<{ contribution: CpfContribution; profile: CpfBalance }> {
-  validateAmounts(input);
+  input = validateAmounts(input);
 
   let result: ContributionRpcResult;
   try {
@@ -142,7 +148,7 @@ export async function updateCpfContribution(
   id: string,
   input: AddCpfContributionInput
 ): Promise<{ contribution: CpfContribution; profile: CpfBalance }> {
-  validateAmounts(input);
+  input = validateAmounts(input);
 
   let result: ContributionRpcResult;
   try {
