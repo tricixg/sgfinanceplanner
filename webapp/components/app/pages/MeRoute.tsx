@@ -38,7 +38,6 @@ function MeContent({
     <TabMe
       state={state}
       setState={setState}
-      onApply={() => flash("Charts updated")}
       onSaveNow={() => flash("Salary saved")}
       onSaveError={flashError}
       saveMsg={saveMsg}
