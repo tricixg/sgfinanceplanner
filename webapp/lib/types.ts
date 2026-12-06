@@ -201,7 +201,7 @@ export type BtoOAGrowthMode = "salary" | "manual" | "contributions";
 
 /** Persisted BTO Planner inputs (schemes, salaries, flat assumptions). */
 export type BtoPlannerPrefs = {
-  /** BTO project name, e.g. "Berlayar Rise". */
+  /** BTO project name, e.g. "Tengah Garden Walk". */
   projectName: string;
   price: number;
   rate: number;

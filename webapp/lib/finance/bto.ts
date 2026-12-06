@@ -302,16 +302,19 @@ export function defaultBtoPlannerPrefs(opts: {
       oa: opts.oa,
     });
   }
-  const tSal = opts.monthlySal || 6500;
-  const pSal = 4300;
+  // A blank plan: nobody's real flat, dates, or partner figures. Only HDB's
+  // standard terms (loan rate/tenure, typical build time, AFL deadline, fees)
+  // are filled in; everything specific to a purchase starts empty or zero
+  // until the user enters it.
+  const tSal = opts.monthlySal || 0;
+  const pSal = 0;
   return {
-    projectName: "Berlayar Rise",
-    price: 580000,
+    projectName: "My BTO",
+    price: 0,
     rate: 2.6,
     tenure: 25,
     yrsToKeys: 4,
-    // Launched June 2026; flat booking (1st appointment) starts Nov 2026.
-    applicationYm: "2026-06",
+    applicationYm: currentYm(),
     // HDB requires signing the Agreement for Lease within 9 months of booking
     // an uncompleted flat — used as the estimate until an actual date is set.
     monthsToAFL: 9,
@@ -321,26 +324,21 @@ export function defaultBtoPlannerPrefs(opts: {
     maxLoanEligible: 0,
     tSal,
     pSal,
-    pOA: 14575,
+    pOA: 0,
     tOaGrowthMode: "salary",
     pOaGrowthMode: "salary",
     tOAMonthly: cpfOAmonthly(tSal),
     pOAMonthly: cpfOAmonthly(pSal),
     queueNumber: 0,
     queueTotal: 0,
-    // Booking known to start Nov 2026; estimated TOP ~Sep 2031.
-    bookingDateActual: "2026-11-01",
+    bookingDateActual: "",
     aflDateActual: "",
-    keysDateActual: "2031-09-01",
-    // Latest possible key collection date per HDB.
-    keysDateLatest: "2033-03-31",
+    keysDateActual: "",
+    keysDateLatest: "",
     loanAtKeys: "hdb",
     bankRate: 2.8,
     bankTenure: 30,
-    schemes: {
-      ...defaultBTOSchemes(),
-      ehg: { enabled: true, amountOverride: null },
-    },
+    schemes: defaultBTOSchemes(),
   };
 }
 

@@ -44,7 +44,7 @@ describe("BTO schemes", () => {
     expect(p.tOaGrowthMode).toBe("salary");
     expect(p.pOaGrowthMode).toBe("salary");
     expect(p.tOAMonthly).toBeGreaterThan(0);
-    expect(p.pOAMonthly).toBeGreaterThan(0);
+    expect(p.pOAMonthly).toBe(0); // partner salary starts blank
     expect(p.queueNumber).toBe(0);
     expect(p.queueTotal).toBe(0);
     expect(p.aflDateActual).toBe("");
@@ -494,5 +494,40 @@ describe("computeBTO latest key collection check", () => {
     expect(b.kcCoveredOffset).toBeNull();
     expect(b.cashLatestKC).toBeCloseTo(b.neededKC - b.cpfAvailLatestKC, 5);
     expect(b.cashLatestKC).toBeLessThan(b.cashKC);
+  });
+});
+
+describe("defaultBtoPlannerPrefs", () => {
+  it("gives a new user a blank plan, not a real person's flat or dates", () => {
+    const p = normalizeBtoPlannerPrefs(null, { monthlySal: 0, oa: 0 });
+    expect(p.projectName).toBe("My BTO");
+    expect(p.price).toBe(0);
+    expect(p.pSal).toBe(0);
+    expect(p.pOA).toBe(0);
+    expect(p.bookingDateActual).toBe("");
+    expect(p.aflDateActual).toBe("");
+    expect(p.keysDateActual).toBe("");
+    expect(p.keysDateLatest).toBe("");
+    expect(p.applicationYm).toMatch(/^\d{4}-\d{2}$/);
+
+    const b = computeBTO({
+      price: p.price,
+      rate: p.rate,
+      tenure: p.tenure,
+      optionFee: p.optionFee,
+      legalFee: p.legalFee,
+      staggered: p.staggered,
+      maxLoanEligible: p.maxLoanEligible,
+      schemes: p.schemes,
+      tSal: p.tSal,
+      pSal: p.pSal,
+      pOA: p.pOA,
+      tOA: 0,
+      tOAMonthly: p.tOAMonthly,
+      pOAMonthly: p.pOAMonthly,
+      ...resolveBTOMonthOffsets(p, `${p.applicationYm}-01`),
+    });
+    expect(Number.isFinite(b.loan)).toBe(true);
+    expect(b.loan).toBe(0);
   });
 });
