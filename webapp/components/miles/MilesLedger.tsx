@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { InlineConfirm } from "@/components/InlineConfirm";
+import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { MilesAction } from "@/lib/miles/ledger";
 import { expiryDateLabel, monthLabel, quarterLabel, type MonthIndex } from "@/lib/miles/months";
 import { MILES_PROGRAMS, PROGRAM_ORDER, programColor } from "@/lib/miles/programs";
@@ -28,21 +28,21 @@ function firstColumn(lot: MilesLot): string {
 
 /** What's left of each lot, per programme. Lots logged by mistake can be deleted. */
 export function MilesLedger({ lots, now, mutate, disabled }: Props) {
-  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<MilesLot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const remove = async (id: string) => {
+  const remove = async (lot: MilesLot) => {
     setBusy(true);
     setError("");
     try {
-      await mutate({ action: "deleteLot", lotId: id });
-      setConfirmId(null);
+      await mutate({ action: "deleteLot", lotId: lot.id });
     } catch (e) {
       console.error("[MilesLedger] delete failed", e);
       setError(errorMessage(e, "Couldn't delete that line. Please try again."));
     } finally {
       setBusy(false);
+      setConfirm(null);
     }
   };
 
@@ -97,21 +97,13 @@ export function MilesLedger({ lots, now, mutate, disabled }: Props) {
                           </td>
                           <td>{l.expiryMonth === null ? "No expiry" : expiryDateLabel(l.expiryMonth)}</td>
                           <td>
-                            {l.used || l.source === "conversion" ? null : confirmId === l.id ? (
-                              <InlineConfirm
-                                prompt="Delete this line?"
-                                confirmLabel="Delete"
-                                busy={busy}
-                                onConfirm={() => void remove(l.id)}
-                                onCancel={() => setConfirmId(null)}
-                              />
-                            ) : (
+                            {l.used || l.source === "conversion" ? null : (
                               <button
                                 type="button"
                                 className="btn ghost sm"
-                                disabled={disabled}
+                                disabled={disabled || busy}
                                 aria-label={`Delete ${fmt(avail(l))} ${rule.unit} from ${firstColumn(l)}`}
-                                onClick={() => setConfirmId(l.id)}
+                                onClick={() => setConfirm(l)}
                               >
                                 Delete
                               </button>
@@ -134,6 +126,15 @@ export function MilesLedger({ lots, now, mutate, disabled }: Props) {
           );
         })}
       </div>
+      {confirm ? (
+        <ConfirmDeleteModal
+          title="Delete this line?"
+          message={`${fmt(avail(confirm))} ${MILES_PROGRAMS[confirm.program].name} ${MILES_PROGRAMS[confirm.program].unit === "miles" ? "miles" : "points"} (${firstColumn(confirm)}${confirm.expiryMonth === null ? "" : `, expiring ${expiryDateLabel(confirm.expiryMonth)}`}) will be removed from your balance. You can't undo this; you'd need to log the points again.`}
+          busy={busy}
+          onConfirm={() => void remove(confirm)}
+          onCancel={() => setConfirm(null)}
+        />
+      ) : null}
     </>
   );
 }
