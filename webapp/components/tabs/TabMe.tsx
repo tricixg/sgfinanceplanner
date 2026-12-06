@@ -20,7 +20,6 @@ import { IncomeSourcesCard } from "@/components/income/IncomeSourcesCard";
 type Props = {
   state: DashboardState;
   setState: (s: DashboardState | ((p: DashboardState) => DashboardState)) => void;
-  onApply: () => void;
   onSaveNow: () => void;
   saveMsg: string;
   userEmail?: string;
@@ -35,7 +34,6 @@ type Props = {
 export function TabMe({
   state: S,
   setState,
-  onApply,
   onSaveNow,
   saveMsg,
   userEmail,
@@ -567,19 +565,18 @@ export function TabMe({
           </button>
         </div>
       ) : null}
-      <div className="card">
-        <div className="toolbar">
-          <button type="button" className="btn" onClick={onApply}>
-            Apply &amp; refresh
-          </button>
-          {localMode ? (
-            <button type="button" className="btn ghost" onClick={onSaveNow}>
-              Save now
-            </button>
-          ) : null}
-          <span className="save-status">{saveMsg}</span>
+      {localMode || saveMsg ? (
+        <div className="card">
+          <div className="toolbar">
+            {localMode ? (
+              <button type="button" className="btn ghost" onClick={onSaveNow}>
+                Save now
+              </button>
+            ) : null}
+            <span className="save-status">{saveMsg}</span>
+          </div>
         </div>
-      </div>
+      ) : null}
     </section>
   );
 }
