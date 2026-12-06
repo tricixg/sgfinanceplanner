@@ -307,9 +307,18 @@ export function getDummyEnrichment(): Partial<DashboardState> {
         statementAmount: 0,
       }),
     ],
+    // Fictional sample plan so the demo BTO tab has something to show.
     btoPlanner: defaultBtoPlannerPrefs({
       monthlySal: 6500,
       oa: 26687.97,
+      existing: {
+        projectName: "Sample Heights",
+        price: 520000,
+        tSal: 6500,
+        pSal: 4500,
+        pOA: 12000,
+        applicationYm: "2026-02",
+      },
     }),
   };
 }
