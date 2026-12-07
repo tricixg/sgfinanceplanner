@@ -42,6 +42,20 @@ export type FireSimInput = {
   };
   /** One-off fall in the portfolio and SRS in the first month of retirement (0.25 = −25%). */
   shockAtRetirement?: number;
+  /** Cash flows from owning a flat (see lib/fire/housing.ts), by month from now. */
+  housing?: FireSimHousing;
+};
+
+export type FireSimHousing = {
+  /** One-off cash in (+) or out (−): downpayment cash, renovation, sale proceeds, OA shortfalls. */
+  oneOff: number[];
+  /** Monthly cash in (+) or out (−): cash part of the mortgage, home costs, rent no longer paid. */
+  recurring: number[];
+  /**
+   * Monthly investing from this month while working, replacing the usual contribution AND the
+   * recurring housing flows (the user's own after-keys figure already allows for them).
+   */
+  investOverride: { fromMonth: number; monthly: number } | null;
 };
 
 export type FireSimYear = {
@@ -62,6 +76,8 @@ export type FireSimYear = {
   fromCpfLife: number;
   fromSrs: number;
   fromCpfWithdrawal: number;
+  /** Net housing cash flow during the year (nominal; negative = paid out). */
+  housing: number;
   /** Spending that could not be paid because the portfolio ran out (nominal). */
   unfunded: number;
 };
@@ -81,6 +97,10 @@ export type FireSimResult = {
   endPortfolioReal: number;
   /** Total unfunded spending in today's dollars. */
   shortfallReal: number;
+  /** Housing payments before retirement the portfolio couldn't cover (today's dollars). */
+  preRetirementShortfallReal: number;
+  /** Age at the first such shortfall (null = none). */
+  preRetirementShortfallAge: number | null;
 };
 
 const MAX_MONTHS = 12 * 100;
@@ -115,6 +135,7 @@ function emptyYear(age: number, phase: FireSimYear["phase"]): FireSimYear {
     fromCpfLife: 0,
     fromSrs: 0,
     fromCpfWithdrawal: 0,
+    housing: 0,
     unfunded: 0,
   };
 }
@@ -138,7 +159,12 @@ export function simulateFire(
   const startValue = portfolio;
   let contribution = Math.max(0, input.monthlyContribution);
   // Contributions rise once a year, counted from today, even when the run starts later.
-  if (startMonth > 0) contribution *= Math.pow(1 + input.contributionGrowth, Math.floor(startMonth / 12));
+  const yearsIn = Math.pow(1 + input.contributionGrowth, Math.floor(startMonth / 12));
+  if (startMonth > 0) contribution *= yearsIn;
+  const h = input.housing;
+  let override = h?.investOverride ? Math.max(0, h.investOverride.monthly) * yearsIn : 0;
+  let preShortfallReal = 0;
+  let preShortfallAge: number | null = null;
   let contributions = 0;
   let otherInflows = 0;
   let srsMonthlyDraw = 0;
@@ -182,9 +208,25 @@ export function simulateFire(
       year.fromCpfWithdrawal += input.cpf.withdrawalAt55;
     }
 
+    const oneOff = h?.oneOff[m] ?? 0;
+    const recurring = h?.recurring[m] ?? 0;
     if (!retired) {
-      portfolio += contribution;
-      contributions += contribution;
+      const overridden = h?.investOverride != null && m >= h.investOverride.fromMonth;
+      const invest = overridden ? override : contribution;
+      const housingFlow = oneOff + (overridden ? 0 : recurring);
+      portfolio += invest + housingFlow;
+      contributions += invest;
+      otherInflows += housingFlow;
+      year.housing += housingFlow;
+      if (portfolio < 0) {
+        // A housing payment the portfolio can't meet: shown as a gap, never as negative wealth.
+        const gap = -portfolio;
+        year.unfunded += gap;
+        preShortfallReal += gap / index;
+        if (preShortfallAge == null && gap > 0.5) preShortfallAge = round1(input.ageNow + t);
+        otherInflows += gap;
+        portfolio = 0;
+      }
       srs += Math.max(0, input.srs.annualContribution) / 12;
       year.contributions = contributions;
     } else {
@@ -208,7 +250,12 @@ export function simulateFire(
       // CPF LIFE income above spending is reinvested.
       const surplus = cpfIncome - fromCpf;
       const fromSrs = Math.min(srsNet, spend - fromCpf);
-      const need = spend - fromCpf - fromSrs;
+      const housingFlow = oneOff + recurring;
+      year.housing += housingFlow;
+      // Housing money in (rent no longer paid, sale proceeds) joins the portfolio; housing costs
+      // (cash part of the mortgage, home costs) are paid like spending.
+      if (housingFlow > 0) portfolio += housingFlow;
+      const need = spend - fromCpf - fromSrs + Math.max(0, -housingFlow);
       year.expenses += spend;
       year.expensesReal += spend / index;
       year.fromCpfLife += fromCpf;
@@ -241,7 +288,10 @@ export function simulateFire(
       years.push(year);
       year = emptyYear(0, retired ? "retire" : "accumulate");
       year.contributions = contributions;
-      if (m + 1 < totalMonths) contribution *= 1 + input.contributionGrowth;
+      if (m + 1 < totalMonths) {
+        contribution *= 1 + input.contributionGrowth;
+        override *= 1 + input.contributionGrowth;
+      }
     }
   }
 
@@ -261,6 +311,8 @@ export function simulateFire(
     endPortfolio: portfolio,
     endPortfolioReal: portfolio / endIndex,
     shortfallReal,
+    preRetirementShortfallReal: preShortfallReal,
+    preRetirementShortfallAge: preShortfallAge,
   };
 }
 
@@ -311,18 +363,44 @@ export function classicFireAge(
   const target = (t: number) =>
     realExpensesAt(input.expenses, t, input.inflation, input.healthcareInflation) / withdrawalRate;
   if (!(input.expenses.total > 0)) return null;
-  if (Math.max(0, input.accessibleNow) >= target(0)) return round1(input.ageNow);
   const r = monthlyRate(netReturn(input.grossReturn, input.fee));
   let portfolio = Math.max(0, input.accessibleNow);
   let contribution = Math.max(0, input.monthlyContribution);
   const months = Math.round((maxAge - input.ageNow) * 12);
+  const h = input.housing;
+  let override = h?.investOverride ? Math.max(0, h.investOverride.monthly) : 0;
+  // Housing still to be paid after a month (today's dollars, net of money coming back): retiring
+  // then means the portfolio must also cover it, so it is added to the FIRE number.
+  const owed = housingOwedAfter(h, input.inflation, months);
+  const owedNow = h ? -((h.oneOff[0] ?? 0) + (h.recurring[0] ?? 0)) + (owed[0] ?? 0) : 0;
+  if (portfolio >= Math.max(0, target(0) + owedNow)) return round1(input.ageNow);
   for (let m = 0; m < months; m++) {
-    portfolio = portfolio * (1 + r) + contribution;
+    const overridden = h?.investOverride != null && m >= h.investOverride.fromMonth;
+    const flow = (h?.oneOff[m] ?? 0) + (overridden ? 0 : (h?.recurring[m] ?? 0));
+    portfolio = Math.max(0, portfolio * (1 + r) + (overridden ? override : contribution) + flow);
     const t = (m + 1) / 12;
-    if (portfolio / Math.pow(1 + input.inflation, t) >= target(t)) return round1(input.ageNow + t);
-    if ((m + 1) % 12 === 0) contribution *= 1 + input.contributionGrowth;
+    if (portfolio / Math.pow(1 + input.inflation, t) >= Math.max(0, target(t) + owed[m]!)) {
+      return round1(input.ageNow + t);
+    }
+    if ((m + 1) % 12 === 0) {
+      contribution *= 1 + input.contributionGrowth;
+      override *= 1 + input.contributionGrowth;
+    }
   }
   return null;
+}
+
+/** owed[m] = housing cash still due after month m, in today's dollars (positive = to pay). */
+function housingOwedAfter(h: FireSimHousing | undefined, inflation: number, months: number): number[] {
+  const owed = new Array<number>(months).fill(0);
+  if (!h) return owed;
+  const len = Math.max(h.oneOff.length, h.recurring.length);
+  let acc = 0;
+  for (let j = len - 1; j >= 0; j--) {
+    if (j < months) owed[j] = acc;
+    acc -= ((h.oneOff[j] ?? 0) + (h.recurring[j] ?? 0)) / Math.pow(1 + inflation, j / 12);
+  }
+  return owed;
 }
 
 function round1(n: number): number {

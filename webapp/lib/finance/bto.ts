@@ -667,6 +667,12 @@ export function computeBTO(inputs: BTOInputs) {
   // the pooledSeries point for that month.
   let toAtKC = to;
   let poAtKC = po;
+  // Your own share of each CPF draw (the rest comes from your partner's OA) —
+  // split in the same proportion as the to/po series below. Starts at the
+  // share of today's balances for a bill that falls due this month (offset 0).
+  const startShare = to + po > 0 ? to / (to + po) : 0.5;
+  let cpfUsedAFLSelf = cpfUsedAFL * startShare;
+  let cpfUsedKCSelf = 0;
 
   // CPF-first, cash-fills-the-remainder waterfall at each payment stage —
   // amounts drawn from a pooled (self + partner) OA balance that keeps
@@ -705,6 +711,7 @@ export function computeBTO(inputs: BTOInputs) {
 
       const totalBeforeAFL = to + po;
       const toShareAFL = totalBeforeAFL > 0 ? to / totalBeforeAFL : 0.5;
+      cpfUsedAFLSelf = cpfUsedAFL * toShareAFL;
       to -= cpfUsedAFL * toShareAFL;
       po -= cpfUsedAFL * (1 - toShareAFL);
       pooled -= cpfUsedAFL;
@@ -731,6 +738,7 @@ export function computeBTO(inputs: BTOInputs) {
 
       const totalBeforeKC = to + po;
       const toShareKC = totalBeforeKC > 0 ? to / totalBeforeKC : 0.5;
+      cpfUsedKCSelf = cpfUsedKC * toShareKC;
       to -= cpfUsedKC * toShareKC;
       po -= cpfUsedKC * (1 - toShareKC);
       pooled -= cpfUsedKC;
@@ -871,10 +879,12 @@ export function computeBTO(inputs: BTOInputs) {
     po,
     cpfAvailAFL,
     cpfUsedAFL,
+    cpfUsedAFLSelf,
     cashAFL,
     balAfterAFL,
     cpfAvailKC,
     cpfUsedKC,
+    cpfUsedKCSelf,
     cashKC,
     balAfterKC,
     mandatoryCashKC,

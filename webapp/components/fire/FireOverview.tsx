@@ -7,6 +7,7 @@ import { ChartBox } from "@/components/ChartBox";
 import { CardHeader } from "@/components/ui/CardHeader";
 import { Skeleton } from "@/components/ui/States";
 import { cpfBalancesEditHref } from "@/lib/app/cpf-links";
+import { formatMonthLabel } from "@/lib/finance/helpers";
 import { realExpensesAt } from "@/lib/fire/expenses";
 import { FIRE_GROUP_LABEL } from "@/lib/fire/plan";
 import type { FireCtx } from "./FirePage";
@@ -165,7 +166,13 @@ export function FireOverview({ ctx, loading }: { ctx: FireCtx; loading: boolean 
       </div>
 
       <div className="grid g3 fire-tiles">
-        <Tile label="Net worth" value={money(s.netWorth)} note="Incl. CPF and SRS · excl. property" source={s.isSample ? "sample" : "actual"} loading={loading} />
+        <Tile
+          label="Net worth"
+          value={money(s.netWorth + (r.housing?.equityNow ?? 0))}
+          note={r.housing ? `Incl. CPF, SRS and ${money(r.housing.equityNow)} in your flat` : "Incl. CPF and SRS · no flat in the plan"}
+          source={s.isSample ? "sample" : "actual"}
+          loading={loading}
+        />
         <Tile label="Total investable" value={money(s.investable)} note="Stocks, funds and ILPs" source={s.isSample ? "sample" : "actual"} loading={loading} />
         <Tile
           label="Accessible FIRE assets"
@@ -275,10 +282,14 @@ export function FireOverview({ ctx, loading }: { ctx: FireCtx; loading: boolean 
             ))}
           </div>
           <p className="card-sub" style={{ marginTop: 8 }}>
-            Property equity isn’t counted: a home you live in doesn’t pay for groceries.
+            {r.housing
+              ? `Your flat (${money(r.housing.equityNow)} equity today) is in net worth but not here: a home you live in doesn’t pay for groceries.`
+              : "Property equity isn’t counted: a home you live in doesn’t pay for groceries."}
           </p>
         </div>
       </div>
+
+      <BtoImpactCard ctx={ctx} />
 
       <div className="card">
         <CardHeader title="Your FIRE timeline" subtitle="Milestones by age on the current plan" />
@@ -416,6 +427,52 @@ function Timeline({ ctx }: { ctx: FireCtx }) {
       </ol>
       {r.milestones.some((m) => ["coast", "lean", "regular", "fat"].includes(m.key) && m.age == null) ? (
         <p className="card-sub">Milestones not shown aren’t reached before 80 on this plan (Coast FIRE only counts before your retirement age).</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The flat from the BTO planner, in one card — the full picture is under "BTO & home". */
+function BtoImpactCard({ ctx }: { ctx: FireCtx }) {
+  const { bto, go, result: r, snapshot: s } = ctx;
+  if (!ctx.signedIn || s.isSample || !bto.ready) return null;
+  const h = bto.housing;
+  if (!bto.plan) {
+    return (
+      <div className="card">
+        <CardHeader
+          title="Buying a BTO flat?"
+          subtitle="Add it in the BTO planner and the FIRE projection will include it"
+          action={
+            <button type="button" className="link-more fire-link-btn" onClick={() => go("home")}>
+              BTO & home
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+  const keys = formatMonthLabel(bto.plan.milestones.keysYmd.slice(0, 7));
+  const investAfter = h ? (h.schedule.investOverride?.monthly ?? s.monthlyContribution.value + h.you.monthlyCashChangeAfterKeys) : null;
+  return (
+    <div className="card">
+      <CardHeader
+        title={`Your BTO flat · ${bto.plan.prefs.projectName}`}
+        subtitle={h ? `In the projection · keys ~${keys}` : "Not in the projection (turned off)"}
+        action={
+          <button type="button" className="link-more fire-link-btn" onClick={() => go("home")}>
+            BTO & home
+          </button>
+        }
+      />
+      {h ? (
+        <div className="fire-kv">
+          <div><span>Price (BTO planner)</span><b>{money(h.price)}</b></div>
+          <div><span>Your cash / CPF OA still to pay</span><b>{money(h.you.cashUpfront)} / {money(h.you.cpfUpfront)}</b></div>
+          <div><span>Your instalment: OA + cash a month</span><b>{money(h.you.mortgageFromOa)} + {money(h.you.mortgageCash)}</b></div>
+          <div><span>Monthly investing before → after keys</span><b>{money(s.monthlyContribution.value)} → {money(investAfter)}</b></div>
+          <div><span>Your property equity today</span><b>{money(r.housing?.equityNow ?? 0)}</b></div>
+        </div>
       ) : null}
     </div>
   );

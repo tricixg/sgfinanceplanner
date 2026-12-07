@@ -6,8 +6,8 @@ import { FirePage } from "@/components/fire/FirePage";
 export function FireRoute() {
   return (
     <DomainPage>
-      {({ state, loading }) =>
-        loading ? <p className="loading">Loading your financial data…</p> : <FirePage state={state} />
+      {({ state, setState, loading }) =>
+        loading ? <p className="loading">Loading your financial data…</p> : <FirePage state={state} setState={setState} />
       }
     </DomainPage>
   );

@@ -64,6 +64,60 @@ export type FireCustomExpense = {
 
 export type FireScenarioDelta = { returnDelta: number; inflationDelta: number };
 
+/**
+ * How the BTO plan enters the FIRE projection. The flat itself (price, loan, grants, dates, CPF/cash
+ * split) is never stored here — it is read live from the BTO planner. These are only the things the
+ * BTO planner doesn't model, which matter for FIRE.
+ */
+export type FireHousingSettings = {
+  /** Use the BTO planner's plan in the projection (when a plan with a price exists). */
+  includeBto: boolean;
+  /** Your share of the flat: its cash payments, mortgage and equity. null = your share of household income. */
+  share: number | null;
+  /**
+   * Of the mortgage your CPF OA inflow could cover, the part actually paid from OA (1 = the BTO
+   * planner's CPF-first rule; 0 = pay it all in cash and leave OA to grow).
+   */
+  mortgageFromOa: number;
+  /** Renovation and furnishing for the whole household, today's dollars, paid at key collection. */
+  renovation: number;
+  /** Rent (your share) that stops when you collect the keys, a month in today's dollars. */
+  rentSaved: number;
+  /** New monthly home costs from key collection (your share): S&CC, property tax, utilities. */
+  homeCosts: number;
+  /** Monthly investing after key collection, if you plan a different figure. null = before-keys investing less housing costs. */
+  investAfterKeys: number | null;
+  /** Yearly change in the flat's value (nominal). 0 = no appreciation assumed. */
+  appreciation: number;
+  /** Optional: sell or downgrade and add the released cash to the FIRE portfolio. Off by default. */
+  monetise: boolean;
+  monetiseAge: number;
+  /** Share of the net cash proceeds (after the loan and the CPF refund) released to the portfolio. */
+  releaseShare: number;
+  /** Prices for the what-if comparison. Empty = around the BTO planner's price. */
+  scenarioPrices: number[];
+};
+
+export function defaultHousingSettings(): FireHousingSettings {
+  return {
+    includeBto: true,
+    share: null,
+    mortgageFromOa: 1,
+    renovation: 0,
+    rentSaved: 0,
+    homeCosts: 0,
+    investAfterKeys: null,
+    appreciation: 0,
+    monetise: false,
+    monetiseAge: 65,
+    releaseShare: 1,
+    scenarioPrices: [],
+  };
+}
+
+/** The CPF projection runs to 70, so a sale has to fall by then for its CPF refund to be modelled. */
+export const MONETISE_AGE_RANGE = { min: 45, max: 70 } as const;
+
 export type FirePlan = {
   version: 1;
   /** Used only when the profile has no date of birth. */
@@ -111,6 +165,7 @@ export type FirePlan = {
     housingUntilAge: number;
   };
   scenarios: { conservative: FireScenarioDelta; optimistic: FireScenarioDelta };
+  housing: FireHousingSettings;
   /** Explicit opt-in to clearly-labelled sample figures (for a first look without records). */
   useSampleData: boolean;
 };
@@ -161,6 +216,7 @@ export function defaultFirePlan(): FirePlan {
       conservative: { returnDelta: -0.02, inflationDelta: 0.01 },
       optimistic: { returnDelta: 0.015, inflationDelta: -0.005 },
     },
+    housing: defaultHousingSettings(),
     useSampleData: false,
   };
 }
@@ -280,6 +336,32 @@ export function normalizeFirePlan(raw: unknown): FirePlan {
       housingUntilAge: num(cpf.housingUntilAge, d.cpf.housingUntilAge, 25, 90),
     },
     scenarios: { conservative: scenario("conservative"), optimistic: scenario("optimistic") },
+    housing: normalizeHousing(r.housing),
     useSampleData: r.useSampleData === true,
+  };
+}
+
+function normalizeHousing(raw: unknown): FireHousingSettings {
+  const d = defaultHousingSettings();
+  if (!raw || typeof raw !== "object") return d;
+  const h = raw as Record<string, unknown>;
+  return {
+    includeBto: typeof h.includeBto === "boolean" ? h.includeBto : d.includeBto,
+    share: nullableNum(h.share, 0, 1),
+    mortgageFromOa: num(h.mortgageFromOa, d.mortgageFromOa, 0, 1),
+    renovation: num(h.renovation, 0, 0, 1_000_000),
+    rentSaved: num(h.rentSaved, 0, 0, 100_000),
+    homeCosts: num(h.homeCosts, 0, 0, 100_000),
+    investAfterKeys: nullableNum(h.investAfterKeys, 0, MONEY_MAX),
+    appreciation: num(h.appreciation, 0, -0.05, 0.1),
+    monetise: h.monetise === true,
+    monetiseAge: Math.round(num(h.monetiseAge, d.monetiseAge, MONETISE_AGE_RANGE.min, MONETISE_AGE_RANGE.max)),
+    releaseShare: num(h.releaseShare, d.releaseShare, 0, 1),
+    scenarioPrices: Array.isArray(h.scenarioPrices)
+      ? (h.scenarioPrices as unknown[])
+          .map((v) => num(v, NaN, 0, 5_000_000))
+          .filter((v) => Number.isFinite(v) && v > 0)
+          .slice(0, 3)
+      : [],
   };
 }

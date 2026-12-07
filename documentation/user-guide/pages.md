@@ -137,6 +137,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - **FIRE calculator** — Lean, Regular, Fat, Coast and Barista FIRE numbers; a 3% / 3.5% / 4% / custom withdrawal-rate comparison.
 - **Expenses** — your recorded spending, line by line: set what each line costs in retirement, mark lines that stop when you stop working, add new ones. Choose a Basic, Comfortable or Premium budget.
 - **Investments** — how contributions and growth build your portfolio, in today’s and future dollars, and what fees cost.
+- **BTO & home** — your BTO flat from the **BTO Planner**, inside your FIRE plan: what you still pay in cash and CPF, your instalment split between OA and cash, how much you can invest before and after collecting the keys, your FIRE age at different flat prices, how much CPF goes into the flat (it’s refunded with interest if you sell), and the flat in your net worth. Try changes in **BTO what-if**: every FIRE figure updates at once; **Save to BTO plan** keeps them in the BTO Planner, **Discard** drops them. The flat counts in net worth but not in your FIRE money, unless you switch on **I plan to sell or downgrade**.
 - **CPF & SRS** — CPF balances by age, your Retirement Account at 55 against the BRS/FRS/ERS, and CPF LIFE payouts for start ages 65–70. Enter your SRS here. **Update balances** takes you to **CPF Outlook** with the editor open; after saving, tap **Back to FIRE Planner**.
 - **Retirement bridge** — the money needed from retirement to CPF LIFE, who pays each year, and a 25% market-fall test.
 - **Scenarios** — conservative, base and optimistic cases side by side.
@@ -154,7 +155,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - Purchase price, grants, loan, downpayment, cash needed
 - How it interacts with CPF (from **CPF Outlook**)
 
-**Typical use:** Before applying for a flat; adjust numbers as you get firmer quotes.
+**Typical use:** Before applying for a flat; adjust numbers as you get firmer quotes. Every change also updates the **FIRE Planner** (its **BTO & home** view uses this plan).
 
 ---
 

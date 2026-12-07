@@ -6,16 +6,8 @@ import type { BtoOAGrowthMode, BtoPlannerPrefs, DashboardState } from "@/lib/typ
 import {
   BTO_SCHEME_DEFS,
   addMonthsYm,
-  buildBTOStages,
-  btoLoanTerms,
-  computeBTO,
   enabledSchemeRows,
   formatCountdown,
-  resolveBTOMilestoneDates,
-  resolveBTOMonthOffsets,
-  totalLoanLoadForMonth,
-  resolveBtoOAMonthly,
-  cpfAgeForMonth,
   schemeComputedAmount,
   type BTOSchemeId,
   type BTOStage,
@@ -26,7 +18,8 @@ import { fmt, fmt2, formatMonthLabel } from "@/lib/finance/helpers";
 import { DecimalInput } from "@/components/DecimalInput";
 import { BtoOATimelineChart } from "@/components/bto/BtoOATimelineChart";
 import { BtoPaymentsPanel } from "@/components/bto/BtoPaymentsPanel";
-import { btoProjectionAdjustments, reconcileBtoPayments } from "@/lib/finance/bto-reconcile";
+import { reconcileBtoPayments } from "@/lib/finance/bto-reconcile";
+import { resolveBtoPlan } from "@/lib/finance/bto-plan";
 import type { CpfBtoStage } from "@/lib/cpf/types";
 import { useBtoPlannerData } from "@/hooks/useBtoPlannerData";
 import { sgtTodayYmd } from "@/lib/time/sgt";
@@ -162,16 +155,6 @@ export function TabBTO({ state: S, setState }: Props) {
     });
   };
 
-  const effectivePOA = partnerOALive ?? p.pOA;
-
-  // Logged BTO payments feed the projection: grant credits still sitting in
-  // OA are taken back out (the plan already credits them against the bills),
-  // and bills already paid aren't drawn again.
-  const payAdj = useMemo(() => btoProjectionAdjustments(btoPayments), [btoPayments]);
-  const projSelfOA = Math.max(0, S.oa - payAdj.unspentGrantSelf);
-  const projPartnerOA =
-    partnerOALive != null ? Math.max(0, effectivePOA - payAdj.unspentGrantPartner) : effectivePOA;
-
   // Status of the live partner-CPF pipeline, surfaced next to the growth-mode picker
   // so it's visible whether real data is actually coming in or it's falling back to manual.
   const partnerStatus = useMemo(() => {
@@ -220,72 +203,43 @@ export function TabBTO({ state: S, setState }: Props) {
     };
   }, [household.configured, household.loading, household.paired, partnerCpfLoading, partnerCpf]);
 
-  // OA growth projection: self and partner each pick their own mode independently.
-  const { tOAMonthly: tOAMonthlyResolved, pOAMonthly: pOAMonthlyResolved } = resolveBtoOAMonthly(
-    p,
-    { self: selfMonthlyFromContrib, partner: partnerMonthlyFromContrib },
-    cpfAgeForMonth(S.dateOfBirth, sgtTodayYmd().slice(0, 7))
-  );
-
   const todayYmd = useMemo(() => sgtTodayYmd(), []);
   const todayYm = todayYmd.slice(0, 7);
 
-  // Months from today to the resolved Booking/AFL/key-collection dates
-  // (actual date if set, else the estimate) — keeps the CPF projection below
-  // in sync with whatever the timeline is actually showing, instead of
-  // re-deriving a separate schedule from monthsToAFL/yrsToKeys off the
-  // application month.
-  const { bookingOffsetMonths, aflOffsetMonths, kcOffsetMonths, latestKcOffsetMonths } =
-    useMemo(() => resolveBTOMonthOffsets(p, todayYmd), [p, todayYmd]);
-
-  // HDB or bank loan at key collection (chosen in the price finder); a bank
-  // loan's cap depends on debt repayments still running at that point.
-  const loanTerms = useMemo(() => {
-    const keysYm = resolveBTOMilestoneDates(p).keysYmd.slice(0, 7);
-    return btoLoanTerms(p, {
-      otherDebtMonthly: totalLoanLoadForMonth(S.loans, S.otherLoans ?? [], keysYm),
-    });
-  }, [p, S.loans, S.otherLoans]);
-
-  const b = useMemo(
+  // One shared resolver (lib/finance/bto-plan.ts) turns the plan, live CPF
+  // balances, logged contributions and logged payments into computeBTO()
+  // inputs — the FIRE planner calls the same function, so both pages always
+  // show the same figures. Timeline offsets come from the same actual-or-
+  // estimated dates the stage list shows.
+  const plan = useMemo(
     () =>
-      computeBTO({
-        price: p.price,
-        rate: loanTerms.rate,
-        tenure: loanTerms.tenure,
-        optionFee: p.optionFee,
-        legalFee: p.legalFee,
-        staggered: p.staggered,
-        maxLoanEligible: loanTerms.maxLoanEligible,
-        minCashPct: loanTerms.minCashPct,
-        schemes: p.schemes,
-        tSal: p.tSal,
-        pSal: p.pSal,
-        pOA: projPartnerOA,
-        tOA: projSelfOA,
-        tOAMonthly: tOAMonthlyResolved,
-        pOAMonthly: pOAMonthlyResolved,
-        bookingOffsetMonths,
-        aflOffsetMonths,
-        kcOffsetMonths,
-        latestKcOffsetMonths,
-        alreadyPaidAFL: payAdj.alreadyPaidAFL,
-        alreadyPaidKC: payAdj.alreadyPaidKC,
+      resolveBtoPlan({
+        prefs: p,
+        selfOA: S.oa,
+        partnerOALive,
+        contribOA: { self: selfMonthlyFromContrib, partner: partnerMonthlyFromContrib },
+        dateOfBirth: S.dateOfBirth,
+        loans: S.loans,
+        otherLoans: S.otherLoans,
+        payments: btoPayments,
+        todayYmd,
       }),
     [
       p,
-      loanTerms,
-      projSelfOA,
-      projPartnerOA,
-      payAdj,
-      tOAMonthlyResolved,
-      pOAMonthlyResolved,
-      bookingOffsetMonths,
-      aflOffsetMonths,
-      kcOffsetMonths,
-      latestKcOffsetMonths,
+      S.oa,
+      partnerOALive,
+      selfMonthlyFromContrib,
+      partnerMonthlyFromContrib,
+      S.dateOfBirth,
+      S.loans,
+      S.otherLoans,
+      btoPayments,
+      todayYmd,
     ]
   );
+  const { loanTerms, result: b } = plan;
+  const effectivePOA = plan.partnerOA;
+  const { bookingOffsetMonths, aflOffsetMonths, kcOffsetMonths, latestKcOffsetMonths } = plan.offsets;
 
   const activeSchemes = useMemo(
     () => enabledSchemeRows(p.schemes, { tSal: p.tSal, pSal: p.pSal }),
@@ -337,7 +291,7 @@ export function TabBTO({ state: S, setState }: Props) {
     console.info("[TabBTO] scheme amount reset", id);
   };
 
-  const stages = useMemo(() => buildBTOStages(p, todayYmd), [p, todayYmd]);
+  const stages = plan.stages;
   const reconcile = useMemo(() => reconcileBtoPayments(b, btoPayments), [b, btoPayments]);
   const applicationStage = stages.find((s) => s.id === "application")!;
   const keysStage = stages.find((s) => s.id === "keys")!;

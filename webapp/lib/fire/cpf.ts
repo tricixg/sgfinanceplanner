@@ -51,6 +51,29 @@ export type CpfProjectionInput = {
   housingUntilAge?: number;
   /** Last age to project (default 70). */
   endAge?: number;
+  /**
+   * A flat from the BTO planner (see lib/fire/housing.ts). Replaces housingMonthly when given.
+   * Arrays are indexed by month from now.
+   */
+  housing?: CpfHousingInput;
+};
+
+export type CpfHousingInput = {
+  /** OA paid towards the flat each month: downpayments and the OA part of each instalment. */
+  oaDraws: number[];
+  /** Grant money that passes through OA into the flat (adds to what is refunded on a sale). */
+  grantCredits: number[];
+  /** CPF already used for the flat before today, and the interest accrued on it. */
+  usedBefore: { principal: number; accrued: number };
+  /** Month the flat is sold: everything used, with accrued interest, goes back to OA. */
+  saleMonth: number | null;
+  /**
+   * Your net sale proceeds (your share of the price less the outstanding loan). On a market-value
+   * sale CPF asks for no more than the proceeds, so the refund is capped here.
+   */
+  saleProceeds?: number;
+  /** Yearly accrued-interest rate on CPF used for housing (the OA rate). */
+  accruedRate: number;
 };
 
 export type CpfYearRow = {
@@ -63,11 +86,22 @@ export type CpfYearRow = {
   ma: number;
   total: number;
   contributions: number;
+  /** CPF used for the flat so far (principal) and accrued interest on it — refundable on a sale. */
+  housingPrincipal: number;
+  housingAccrued: number;
 };
 
 export type CpfProjection = {
   rows: CpfYearRow[];
   sums: RetirementSums;
+  /** Months projected (draws after this aren't modelled and fall to cash). */
+  months: number;
+  /** Per month: OA the flat needed that OA didn't have (to be paid in cash). */
+  housingShortfall: number[];
+  /** Amount refunded to OA on the sale (principal + accrued), or 0. */
+  saleRefund: number;
+  /** End of each month: CPF used for the flat (principal) and accrued interest on it. */
+  housingLedger: { principal: number[]; accrued: number[] };
   /** RA balance right after it is formed at 55 (null if already past 55 at the start). */
   raAt55: number | null;
   /** RA "set aside" for CPF LIFE: RA at 55 plus RA contributions after 55, capped at the ERS. */
@@ -101,6 +135,11 @@ export function projectCpf(input: CpfProjectionInput): CpfProjection {
   let yearContrib = 0;
   const startIdx = monIdx(input.startYm);
   const rows: CpfYearRow[] = [];
+  const h = input.housing;
+  let hPrincipal = h ? Math.max(0, h.usedBefore.principal) : 0;
+  let hRefund = h ? hPrincipal + Math.max(0, h.usedBefore.accrued) : 0;
+  const hGrowth = h ? Math.pow(1 + h.accruedRate, 1 / 12) : 1;
+  let saleRefund = 0;
 
   // Rows show interest accrued but not yet credited, so a mid-year point is comparable with a
   // December one. Balances themselves are only credited in December, as CPF does.
@@ -116,12 +155,17 @@ export function projectCpf(input: CpfProjectionInput): CpfProjection {
       ma: mm,
       total: o + s + mm,
       contributions: yearContrib,
+      housingPrincipal: hPrincipal,
+      housingAccrued: hRefund - hPrincipal,
     });
     yearContrib = 0;
   };
   push(round1(ageNow));
 
   const months = Math.min(MONTHS_CAP, Math.max(0, Math.ceil((endAge - ageNow) * 12)));
+  const housingShortfall = new Array<number>(months).fill(0);
+  const ledgerPrincipal = h ? new Array<number>(months).fill(0) : [];
+  const ledgerAccrued = h ? new Array<number>(months).fill(0) : [];
   for (let m = 0; m < months; m++) {
     const ageAt = ageNow + m / 12;
     const cpfAge = Math.floor(ageAt);
@@ -177,8 +221,33 @@ export function projectCpf(input: CpfProjectionInput): CpfProjection {
       }
     }
 
-    // Mortgage instalments paid from OA leave the account (and stop earning interest).
-    if ((input.housingMonthly ?? 0) > 0 && ageAt < (input.housingUntilAge ?? 0)) {
+    if (h) {
+      // Accrued interest: what the money would have earned in OA, owed back on a sale.
+      hRefund *= hGrowth;
+      if (h.saleMonth != null && m === h.saleMonth) {
+        saleRefund = Math.min(hRefund, Math.max(0, h.saleProceeds ?? hRefund));
+        oa += saleRefund;
+        hRefund = 0;
+        hPrincipal = 0;
+      }
+      const want = h.oaDraws[m] ?? 0;
+      if (want > 0) {
+        const draw = Math.min(oa, want);
+        oa -= draw;
+        housingShortfall[m] = want - draw;
+        hPrincipal += draw;
+        hRefund += draw;
+      }
+      const grant = h.grantCredits[m] ?? 0;
+      if (grant > 0) {
+        // Credited to OA and paid straight out to HDB: no effect on the balance, but refundable.
+        hPrincipal += grant;
+        hRefund += grant;
+      }
+      ledgerPrincipal[m] = hPrincipal;
+      ledgerAccrued[m] = hRefund - hPrincipal;
+    } else if ((input.housingMonthly ?? 0) > 0 && ageAt < (input.housingUntilAge ?? 0)) {
+      // Mortgage instalments paid from OA leave the account (and stop earning interest).
       oa = Math.max(0, oa - (input.housingMonthly ?? 0));
     }
 
@@ -213,6 +282,10 @@ export function projectCpf(input: CpfProjectionInput): CpfProjection {
   return {
     rows,
     sums,
+    months,
+    housingShortfall,
+    saleRefund,
+    housingLedger: { principal: ledgerPrincipal, accrued: ledgerAccrued },
     raAt55,
     raForLife: Math.min(sums.ers, basis),
     withdrawalAt55,
