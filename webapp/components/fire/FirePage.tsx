@@ -154,7 +154,7 @@ export function FirePage({ state }: { state: DashboardState }) {
       ) : null}
 
       <div className="fire-toolbar">
-        <SegmentedControl options={VIEWS} value={view} onChange={go} label="FIRE planner sections" />
+        <SegmentedControl options={VIEWS} value={view} onChange={go} label="FIRE planner sections" className="fire-tabs" />
         <span className="fire-save" aria-live="polite">
           {saveLabel}
         </span>

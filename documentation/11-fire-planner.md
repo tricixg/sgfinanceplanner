@@ -20,6 +20,14 @@ publishes the next cohort's retirement sums.
 | `bridge` | Bridge length, capital needed to reach CPF LIFE and to last to the planning age, projected portfolio, surplus or shortfall; who pays each year (portfolio, CPF LIFE, SRS, unfunded); a test of a 25% fall at retirement; the phases |
 | `scenarios` | Base-case controls plus the conservative and optimistic spreads; FIRE age per scenario; portfolio under each; side-by-side table |
 
+**On phones** (≤ 760px) nothing on the page scrolls sideways:
+- The section tabs wrap onto two or three rows, so every tab is always visible.
+- Tables tighten to fit their card (≤ 560px).
+- Each retirement expense line stacks into a small block: name; group and amount in retirement; today's amount and "Stops".
+- Below 400px, the withdrawal table moves its "Typical use" note under each rate.
+- `.app-content` clips horizontal overflow on this page as a backstop.
+- Table wrappers are `position: relative`, so absolutely positioned children (e.g. screen-reader labels) can't widen the page.
+
 ## Architecture
 
 ```
