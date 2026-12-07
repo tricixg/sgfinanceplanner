@@ -244,7 +244,14 @@ export type BtoPlannerPrefs = {
   schemes: BTOSchemeSelection;
 };
 
-export type DashboardPrefs = Record<string, never>;
+/**
+ * Preferences stored as JSON in `dashboard_state.data.prefs`. Each entry is validated by its
+ * owner on read (e.g. `normalizeFirePlan`), so the stored shape is deliberately loose here.
+ */
+export type DashboardPrefs = {
+  /** FIRE planner inputs — see lib/fire/plan.ts. */
+  firePlanner?: Record<string, unknown>;
+};
 
 export type DashboardState = {
   prefs?: DashboardPrefs;

@@ -7,6 +7,7 @@ import { CashflowTrendChart } from "@/components/dashboard/CashflowTrendChart";
 import { BudgetCard } from "@/components/dashboard/BudgetCard";
 import { RecentActivityCard } from "@/components/dashboard/RecentActivityCard";
 import { CategoryBreakdown } from "@/components/dashboard/CategoryBreakdown";
+import { FirePlannerCard } from "@/components/dashboard/FirePlannerCard";
 import { MonthStepper } from "@/components/dashboard/MonthStepper";
 import { CardHeader } from "@/components/ui/CardHeader";
 import { Delta } from "@/components/ui/Delta";
@@ -392,6 +393,9 @@ export function DashboardPage({ enabled }: Props) {
             <div className="span-6 span-sm-6">
               <RecentActivityCard />
             </div>
+
+            {/* 4 — The long view. */}
+            <FirePlannerCard stored={profile.prefs?.firePlanner} />
           </div>
         </>
       )}

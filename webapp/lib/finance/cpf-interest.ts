@@ -8,14 +8,15 @@
  * A contribution made during month M therefore starts earning from month M+1.
  *
  * Base rates (2026): OA 2.5% p.a.; SA / MA / RA 4% p.a.
- * Extra interest (credited to SA, or RA at 55+): +1% on the first $60,000 of
- * combined balances, with at most $20,000 of OA counted. For members aged 55+,
- * a further +1% on the first $30,000 of those combined balances.
+ * Extra interest on combined balances, with at most $20,000 of OA counted
+ * (credited to SA, or RA at 55+):
+ *   - below 55: +1% on the first $60,000;
+ *   - 55 and above: +2% on the first $30,000 and +1% on the next $30,000.
  *
- * Sources: CPF Board interest-rate pages / news (base rates and the $60k /
- * $20k rule). The 55+ extra $30k tier was only confirmed from third-party
- * guides — verify on cpf.gov.sg before relying on it. Rates are reviewed
- * quarterly by CPF Board; the 4% floor for SA/MA/RA is in place to end-2027.
+ * Sources: CPF Board, "How much extra interest can I earn on my CPF savings"
+ * and the quarterly interest-rate releases (checked against the 1 Jul–30 Sep
+ * 2026 release). Rates are reviewed quarterly; the 4% floor for SA/MA/RA is in
+ * place to end-2027.
  *
  * Not modelled: interest already earned earlier in the current year (it is
  * not in today's balance and is not estimated), the Full Retirement Sum cap,
@@ -23,17 +24,32 @@
  */
 export const CPF_BASE_RATES = { oa: 0.025, sa: 0.04, ma: 0.04 } as const;
 
+type ExtraTier = { upTo: number; rate: number };
+
 export const CPF_EXTRA_INTEREST = {
-  rate: 0.01,
-  /** Combined balances that earn the extra 1%. */
-  combinedCap: 60_000,
-  /** Most OA that counts towards the combined cap. */
+  /** Most OA that counts towards the combined balances. */
   oaCap: 20_000,
-  /** Members this age and above earn a further extra on a smaller slice. */
+  /** Age from which the senior tiers apply. */
   seniorAge: 55,
-  seniorRate: 0.01,
-  seniorCap: 30_000,
+  /** Below 55: +1% on the first $60,000 of combined balances. */
+  tiers: [{ upTo: 60_000, rate: 0.01 }] as readonly ExtraTier[],
+  /** 55 and above: +2% on the first $30,000, +1% on the next $30,000. */
+  seniorTiers: [
+    { upTo: 30_000, rate: 0.02 },
+    { upTo: 60_000, rate: 0.01 },
+  ] as readonly ExtraTier[],
 } as const;
+
+/** Yearly extra interest on `eligible` combined balances for the given tiers (cumulative caps). */
+function tieredExtra(eligible: number, tiers: readonly ExtraTier[]): number {
+  let extra = 0;
+  let from = 0;
+  for (const t of tiers) {
+    extra += Math.max(0, Math.min(eligible, t.upTo) - from) * t.rate;
+    from = t.upTo;
+  }
+  return extra;
+}
 
 export type CpfBalances = { oa: number; sa: number; ma: number };
 
@@ -49,10 +65,7 @@ export function monthlyCpfInterest(
   const ma = Math.max(0, lowest.ma);
   const x = CPF_EXTRA_INTEREST;
   const eligible = Math.min(oa, x.oaCap) + sa + ma;
-  let extra = Math.min(eligible, x.combinedCap) * x.rate;
-  if (age != null && age >= x.seniorAge) {
-    extra += Math.min(eligible, x.seniorCap) * x.seniorRate;
-  }
+  const extra = tieredExtra(eligible, age != null && age >= x.seniorAge ? x.seniorTiers : x.tiers);
   return {
     oa: (oa * CPF_BASE_RATES.oa) / 12,
     sa: (sa * CPF_BASE_RATES.sa + extra) / 12,

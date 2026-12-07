@@ -36,6 +36,36 @@ describe("monthlyCpfInterest", () => {
     expect((senior.sa - young.sa) * 12).toBeCloseTo(300, 6);
   });
 
+  // CPF Board: 55 and above earn an extra 2% on the first $30,000 and an extra 1% on the
+  // next $30,000 of combined balances (OA counted up to $20,000).
+  const extraAt = (b: { oa: number; sa: number; ma: number }, age: number) =>
+    monthlyCpfInterest(b, age).sa * 12 - Math.max(0, b.sa) * 0.04;
+
+  it.each([
+    [10_000, 200],
+    [30_000, 600],
+    [45_000, 750],
+    [60_000, 900],
+    [150_000, 900],
+  ])("55+: combined $%i earns $%i a year of extra interest", (balance, extra) => {
+    expect(extraAt({ oa: 0, sa: balance, ma: 0 }, 55)).toBeCloseTo(extra, 6);
+  });
+
+  it("below 55: 1% on the first $60k, so $600 at most", () => {
+    expect(extraAt({ oa: 0, sa: 30_000, ma: 0 }, 54)).toBeCloseTo(300, 6);
+    expect(extraAt({ oa: 0, sa: 150_000, ma: 0 }, 54)).toBeCloseTo(600, 6);
+  });
+
+  it("55+: OA still counts only up to $20k towards the tiers", () => {
+    // RA 10k + MA 5k + OA 50k (counts 20k) = 35k eligible → 2% × 30k + 1% × 5k = 650.
+    expect(extraAt({ oa: 50_000, sa: 10_000, ma: 5_000 }, 60)).toBeCloseTo(650, 6);
+  });
+
+  it("an unknown age gets the below-55 rate", () => {
+    expect(extraAt({ oa: 0, sa: 30_000, ma: 0 }, Number.NaN)).toBeCloseTo(300, 6);
+    expect(monthlyCpfInterest({ oa: 0, sa: 30_000, ma: 0 }).sa * 12 - 1_200).toBeCloseTo(300, 6);
+  });
+
   it("ignores negative balances", () => {
     expect(monthlyCpfInterest({ oa: -5, sa: -5, ma: -5 })).toEqual(ZERO_BALANCES);
   });

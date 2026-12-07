@@ -17,6 +17,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - **Income vs spending** by month, with your selected period highlighted
 - **Where your money went**: your biggest categories for the period. Tap a category to open **Transactions** filtered to that category and period. Tap **Other** to see the smaller categories it groups
 - **Budget** for the current month and your **recent activity**
+- A link to the **FIRE Planner**, showing your saved plan (retirement age, budget, CPF LIFE start) once you’ve made one
 
 **Typical use:** Check how the month is going, then tap a card’s link (Past cashflow, Expenses, All transactions) or a spending category for the detail. **‹ Dashboard** on Transactions (or your browser’s Back) returns you to the same month.
 
@@ -123,6 +124,24 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - Charts projecting net worth using budget, CPF, and investment assumptions from your profile
 
 **Typical use:** “Where might I be in five years?” — exploratory, not a bank forecast.
+
+---
+
+### FIRE Planner
+
+**Purpose:** See **when you could retire early** in Singapore, and whether your own investments can carry you until CPF LIFE starts.
+
+**You’ll see:**
+
+- **Overview** — FIRE progress, your estimated FIRE age, and what’s accessible now vs locked in CPF and SRS. Every figure is tagged with where it came from (your records, Budget, entered here, sample).
+- **FIRE calculator** — Lean, Regular, Fat, Coast and Barista FIRE numbers; a 3% / 3.5% / 4% / custom withdrawal-rate comparison.
+- **Expenses** — your recorded spending, line by line: set what each line costs in retirement, mark lines that stop when you stop working, add new ones. Choose a Basic, Comfortable or Premium budget.
+- **Investments** — how contributions and growth build your portfolio, in today’s and future dollars, and what fees cost.
+- **CPF & SRS** — CPF balances by age, your Retirement Account at 55 against the BRS/FRS/ERS, and CPF LIFE payouts for start ages 65–70. Enter your SRS here. **Update balances** takes you to **CPF Outlook** with the editor open; after saving, tap **Back to FIRE Planner**.
+- **Retirement bridge** — the money needed from retirement to CPF LIFE, who pays each year, and a 25% market-fall test.
+- **Scenarios** — conservative, base and optimistic cases side by side.
+
+**Typical use:** Set a target retirement age and budget, then see what changes the answer. No date of birth or spending yet? The page asks for your age and a yearly figure, or lets you explore with clearly labelled sample figures. Your inputs are saved automatically and never change your recorded expenses.
 
 ---
 

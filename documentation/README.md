@@ -39,6 +39,7 @@ Technical reference for the **webapp** (`webapp/`): architecture, routes, featur
 | [09-development-guide.md](./09-development-guide.md) | Setup, scripts, conventions, adding features |
 | [09-telegram-bot-setup.md](./09-telegram-bot-setup.md) | Telegram bot: BotFather, webhook, account linking |
 | [10-design-system.md](./10-design-system.md) | Design tokens, layout breakpoints, shared UI components |
+| [11-fire-planner.md](./11-fire-planner.md) | FIRE Planner: Singapore rules and sources, formulas, CPF/SRS model, data hierarchy, limitations |
 
 ## Related
 

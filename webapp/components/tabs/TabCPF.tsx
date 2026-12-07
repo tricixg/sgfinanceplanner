@@ -1,6 +1,7 @@
 "use client";
 
-import { useContext, useState } from "react";
+import Link from "next/link";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { DashboardState } from "@/lib/types";
 import { simulateCPF, simulateCPFFromContribution } from "@/lib/finance";
 import { fmt2, formatMonthLabel } from "@/lib/finance/helpers";
@@ -12,6 +13,7 @@ import { CpfTransactionForm } from "@/components/cpf/CpfTransactionForm";
 import { CpfOaHistory } from "@/components/cpf/CpfOaHistory";
 import { CpfAssumptions } from "@/components/cpf/CpfAssumptions";
 import { notifySaveFailed } from "@/lib/ui/notify";
+import { CPF_EDIT_RETURN, readCpfEditParams, type CpfEditOrigin } from "@/lib/app/cpf-links";
 
 type Props = {
   state: DashboardState;
@@ -24,6 +26,10 @@ export function TabCPF({ state: S, setState }: Props) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cpfDraft, setCpfDraft] = useState({ oa: S.oa, sa: S.sa, ma: S.ma });
+  // Another page (e.g. the FIRE Planner) can send the user here to edit balances, then back.
+  const [returnTo, setReturnTo] = useState<CpfEditOrigin | null>(null);
+  const [savedForReturn, setSavedForReturn] = useState(false);
+  const balancesRef = useRef<HTMLDivElement>(null);
 
   const contributions = appData?.cpfContributions ?? [];
   const latestContribution = contributions[0];
@@ -39,8 +45,24 @@ export function TabCPF({ state: S, setState }: Props) {
   const startEdit = () => {
     setCpfDraft({ oa: S.oa, sa: S.sa, ma: S.ma });
     setEditing(true);
+    setSavedForReturn(false);
     console.info("[TabCPF] edit mode on");
   };
+
+  // `/cpf?edit=balances&from=fire` opens the editor on arrival. Only on mount; `edit` is then
+  // dropped from the URL so a refresh doesn't reopen it, while `from` keeps the way back.
+  useEffect(() => {
+    const { editBalances, from } = readCpfEditParams(window.location.search);
+    setReturnTo(from);
+    if (!editBalances) return;
+    startEdit();
+    const url = new URL(window.location.href);
+    url.searchParams.delete("edit");
+    window.history.replaceState(window.history.state, "", url.toString());
+    balancesRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    console.info("[TabCPF] opened balance editor from link", { from });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const saveCpf = async () => {
     setSaving(true);
@@ -51,6 +73,7 @@ export function TabCPF({ state: S, setState }: Props) {
         setState((prev) => ({ ...prev, ...cpfDraft }));
       }
       setEditing(false);
+      setSavedForReturn(true);
       console.info("[TabCPF] CPF balances saved");
     } catch (e) {
       console.error("[TabCPF] CPF save failed", e);
@@ -103,6 +126,12 @@ export function TabCPF({ state: S, setState }: Props) {
 
   return (
     <section className="panel on">
+      {returnTo ? (
+        <Link href={CPF_EDIT_RETURN[returnTo].href} className="link-more cpf-return">
+          ‹ Back to {CPF_EDIT_RETURN[returnTo].label}
+        </Link>
+      ) : null}
+
       <div className="callout tip">
         <span className="ico">Tip</span>
         Update your current OA, SA, and MediSave balances below — they feed BTO planning, net
@@ -112,7 +141,7 @@ export function TabCPF({ state: S, setState }: Props) {
 
       <CpfAssumptions state={S} />
 
-      <div className="section-head">
+      <div className="section-head" ref={balancesRef}>
         <h2>CPF balances · now</h2>
         {editing ? (
           <button
@@ -181,6 +210,16 @@ export function TabCPF({ state: S, setState }: Props) {
           </div>
         </div>
       )}
+
+      {returnTo && savedForReturn && !editing ? (
+        <div className="callout tip cpf-return-done" role="status">
+          <span className="ico">Saved</span>
+          Balances updated — the {CPF_EDIT_RETURN[returnTo].label} uses them straight away.{" "}
+          <Link href={CPF_EDIT_RETURN[returnTo].href} className="link-more">
+            Back to {CPF_EDIT_RETURN[returnTo].label} ›
+          </Link>
+        </div>
+      ) : null}
 
       {appData?.configured ? (
         <>

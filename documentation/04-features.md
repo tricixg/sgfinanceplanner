@@ -12,7 +12,7 @@ Organized to match [webapp/lib/nav-config.ts](../webapp/lib/nav-config.ts). Each
 
 | Layer | Location |
 |-------|----------|
-| UI | [DashboardPage.tsx](../webapp/components/dashboard/DashboardPage.tsx), [CashflowTrendChart.tsx](../webapp/components/dashboard/CashflowTrendChart.tsx), [BudgetCard.tsx](../webapp/components/dashboard/BudgetCard.tsx), [RecentActivityCard.tsx](../webapp/components/dashboard/RecentActivityCard.tsx) |
+| UI | [DashboardPage.tsx](../webapp/components/dashboard/DashboardPage.tsx), [CashflowTrendChart.tsx](../webapp/components/dashboard/CashflowTrendChart.tsx), [BudgetCard.tsx](../webapp/components/dashboard/BudgetCard.tsx), [RecentActivityCard.tsx](../webapp/components/dashboard/RecentActivityCard.tsx), [FirePlannerCard.tsx](../webapp/components/dashboard/FirePlannerCard.tsx) (link to `/fire`; summarises the saved plan from `prefs.firePlanner` without running the projection) |
 | Hook | [useCashflowAnalytics.ts](../webapp/hooks/useCashflowAnalytics.ts) |
 | APIs (existing, unchanged) | `/api/income/analytics`, `/api/spending/analytics?scope=all`, `/api/expenses/summary`, `/api/transactions` |
 | lib | [webapp/lib/dashboard/cashflow.ts](../webapp/lib/dashboard/cashflow.ts) |
@@ -118,6 +118,18 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 |-------|----------|
 | UI | [webapp/components/tabs/TabYear.tsx](../webapp/components/tabs/TabYear.tsx) |
 | lib | [webapp/lib/finance/projections.ts](../webapp/lib/finance/projections.ts), [webapp/lib/finance/wealth.ts](../webapp/lib/finance/wealth.ts) |
+
+### FIRE Planner (`/fire`)
+
+**Purpose:** When the user could retire early in Singapore: FIRE numbers (Lean, Regular, Fat, Coast, Barista), investment and CPF projections, SRS, and the bridge from the retirement age to CPF LIFE. Full reference: [11-fire-planner.md](./11-fire-planner.md).
+
+| Layer | Location |
+|-------|----------|
+| UI | [components/fire/](../webapp/components/fire/) (`FirePage` + one file per view, `shared.tsx`) |
+| Data | `useFireData` (`wealthSummary`, `usePageSavings`, `useCardStatements`, `useCashflowAnalytics` over 12 months, Budget investing), `useFirePlan` (`prefs.firePlanner`) |
+| lib | [webapp/lib/fire/](../webapp/lib/fire/) — pure calculation layer with tests |
+
+Plan inputs are stored in `dashboard_state.data.prefs.firePlanner`; CPF balances are edited in CPF Outlook: the planner links to `/cpf?edit=balances&from=fire` ([cpf-links.ts](../webapp/lib/app/cpf-links.ts)), which opens the balance editor and offers a link back. No new tables.
 
 ### BTO Planner (`/bto`)
 

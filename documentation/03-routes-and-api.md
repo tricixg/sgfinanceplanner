@@ -17,6 +17,7 @@ Root redirect: `/` → `/dashboard` ([webapp/app/page.tsx](../webapp/app/page.ts
 | `/savings` | `app/(app)/savings/page.tsx` | `SavingsRoute` | `TabSavings` |
 | `/now` | `app/(app)/now/page.tsx` | `NowRoute` | `TabNow` |
 | `/year` | `app/(app)/year/page.tsx` | `YearRoute` | `TabYear` |
+| `/fire` | `app/(app)/fire/page.tsx` | `FireRoute` | `FirePage` (`?view=` calculator, expenses, investments, cpf, bridge, scenarios) |
 | `/bto` | `app/(app)/bto/page.tsx` | `BtoRoute` | `TabBTO` |
 | `/expenses` | `app/(app)/expenses/page.tsx` | `ExpensesRoute` | `TabExpenses` |
 | `/recurring` | `app/(app)/recurring/page.tsx` | `RecurringRoute` | `TabRecurring` |
