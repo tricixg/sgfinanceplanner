@@ -34,15 +34,26 @@ export async function loadFinanceProfile(
   supabase: SupabaseClient,
   userId: string
 ): Promise<FinanceProfile> {
+  return profileFromRow(await loadFinanceProfileRow(supabase, userId));
+}
+
+type ProfileRow = Record<string, unknown>;
+
+async function loadFinanceProfileRow(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<ProfileRow | null> {
   const { data, error } = await supabase
     .from("user_finance_profile")
     .select("*")
     .eq("user_id", userId)
     .maybeSingle();
-
   if (error) throw new Error(error.message);
-  if (!data) return profileFromState(createEmptyState());
+  return (data as ProfileRow | null) ?? null;
+}
 
+function profileFromRow(data: ProfileRow | null): FinanceProfile {
+  if (!data) return profileFromState(createEmptyState());
   return {
     monthlySal: Number(data.monthly_sal ?? 0),
     salaryCreditDay: Number(data.salary_credit_day ?? 25),
@@ -131,38 +142,89 @@ export function isPlausibleDateOfBirth(value: string, today = sgtTodayYmd()): bo
   return value <= today && y >= Number(today.slice(0, 4)) - 120;
 }
 
+/** Profile field → `user_finance_profile` column. */
+const PROFILE_COLUMNS = {
+  monthlySal: "monthly_sal",
+  salaryCreditDay: "salary_credit_day",
+  dateOfBirth: "date_of_birth",
+  oa: "oa",
+  sa: "sa",
+  ma: "ma",
+  moo: "moo",
+  margin: "margin",
+  cash: "cash",
+  ccDebt: "cc_debt",
+  cashflowStartYm: "cashflow_start_ym",
+  btoPlanner: "bto_planner",
+  milesPlanner: "miles_planner",
+} as const satisfies Record<keyof FinanceProfile, string>;
+
+function profileColumnValues(p: FinanceProfile): Record<keyof FinanceProfile, unknown> {
+  const dob = p.dateOfBirth ?? "";
+  return {
+    monthlySal: p.monthlySal,
+    salaryCreditDay: p.salaryCreditDay,
+    dateOfBirth: dob === "" ? null : dob,
+    oa: p.oa,
+    sa: p.sa,
+    ma: p.ma,
+    moo: p.moo,
+    margin: p.margin,
+    cash: p.cash,
+    ccDebt: p.ccDebt,
+    cashflowStartYm: p.cashflowStartYm,
+    btoPlanner: p.btoPlanner ?? {},
+    milesPlanner: p.milesPlanner ?? {},
+  };
+}
+
+/**
+ * Writes only the columns named in `patch`. The BTO and Miles planner JSON is
+ * normalised with defaults (e.g. BTO `applicationYm` = this month) when it is
+ * loaded; writing that back on an unrelated save would freeze those defaults as
+ * if the user had chosen them, so a column the patch leaves out is never written.
+ */
 export async function saveFinanceProfile(
   supabase: SupabaseClient,
   userId: string,
   patch: Partial<FinanceProfile>
 ): Promise<FinanceProfile> {
-  const current = await loadFinanceProfile(supabase, userId);
+  const existing = await loadFinanceProfileRow(supabase, userId);
+  const current = profileFromRow(existing);
   const merged = mergeFinanceProfile(current, patch);
   const dob = merged.dateOfBirth ?? "";
   if (dob !== "" && !isPlausibleDateOfBirth(dob)) {
     throw new Error("Invalid date of birth");
   }
 
-  const payload = {
-    user_id: userId,
-    monthly_sal: merged.monthlySal,
-    salary_credit_day: merged.salaryCreditDay,
-    date_of_birth: dob === "" ? null : dob,
-    oa: merged.oa,
-    sa: merged.sa,
-    ma: merged.ma,
-    moo: merged.moo,
-    margin: merged.margin,
-    cash: merged.cash,
-    cc_debt: merged.ccDebt,
-    cashflow_start_ym: merged.cashflowStartYm,
-    bto_planner: merged.btoPlanner ?? {},
-    miles_planner: merged.milesPlanner ?? {},
-    updated_at: new Date().toISOString(),
-  };
+  const values = profileColumnValues(merged);
+  const patched = (Object.keys(PROFILE_COLUMNS) as (keyof FinanceProfile)[]).filter(
+    (k) => patch[k] !== undefined
+  );
+  const updated_at = new Date().toISOString();
 
-  const { error } = await supabase.from("user_finance_profile").upsert(payload);
-  if (error) throw new Error(error.message);
+  if (existing) {
+    const changes: Record<string, unknown> = { updated_at };
+    for (const k of patched) changes[PROFILE_COLUMNS[k]] = values[k];
+    const { error } = await supabase
+      .from("user_finance_profile")
+      .update(changes)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+  } else {
+    // First save: every scalar column, but planner JSON only if the patch set it.
+    const row: Record<string, unknown> = { user_id: userId, updated_at };
+    for (const k of Object.keys(PROFILE_COLUMNS) as (keyof FinanceProfile)[]) {
+      row[PROFILE_COLUMNS[k]] = values[k];
+    }
+    if (patch.btoPlanner === undefined) row.bto_planner = {};
+    if (patch.milesPlanner === undefined) row.miles_planner = {};
+    const { error } = await supabase
+      .from("user_finance_profile")
+      .upsert(row, { onConflict: "user_id" });
+    if (error) throw new Error(error.message);
+  }
+
   console.info("[profile] saved", {
     userId,
     keys: Object.keys(patch),
