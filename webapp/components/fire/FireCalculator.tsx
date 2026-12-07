@@ -122,7 +122,7 @@ export function FireCalculator({ ctx }: { ctx: FireCtx }) {
                   <th scope="col">Withdrawal rate</th>
                   <th scope="col">FIRE number</th>
                   <th scope="col">Vs. today</th>
-                  <th scope="col">Typical use</th>
+                  <th scope="col" className="fire-rate-col">Typical use</th>
                 </tr>
               </thead>
               <tbody>
@@ -143,12 +143,13 @@ export function FireCalculator({ ctx }: { ctx: FireCtx }) {
                         </button>
                         {row.custom ? <span className="fire-tag">Custom</span> : null}
                         {active ? <span className="fire-tag fire-tag--on">In use</span> : null}
+                        <span className="fire-rate-note">{rateNote(row.rate)}</span>
                       </th>
                       <td className="num">{moneyFull(row.fireNumber)}</td>
-                      <td className={`num ${gap != null && gap <= 0 ? "pos" : ""}`}>
+                      <td className={`num fire-gap ${gap != null && gap <= 0 ? "pos" : ""}`}>
                         {gap == null ? "—" : gap <= 0 ? "Covered" : `${money(gap)} to go`}
                       </td>
-                      <td className="muted">{rateNote(row.rate)}</td>
+                      <td className="muted fire-rate-col">{rateNote(row.rate)}</td>
                     </tr>
                   );
                 })}

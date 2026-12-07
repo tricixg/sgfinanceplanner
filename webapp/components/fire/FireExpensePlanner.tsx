@@ -195,7 +195,7 @@ export function FireExpensePlanner({ ctx }: { ctx: FireCtx }) {
                         )}
                         {l.custom ? <span className="fire-tag">Added</span> : null}
                       </th>
-                      <td>
+                      <td className="fire-line-group">
                         <select
                           className="fire-select"
                           value={l.group}
@@ -214,8 +214,8 @@ export function FireExpensePlanner({ ctx }: { ctx: FireCtx }) {
                         </select>
                         {l.guessed ? <span className="fire-guess" title="Guessed from the name — change it if wrong">guessed</span> : null}
                       </td>
-                      <td className="num muted">{l.custom ? "—" : moneyFull(l.currentMonthly)}</td>
-                      <td className="num">
+                      <td className="num muted fire-line-now" data-label="Now">{l.custom ? "—" : moneyFull(l.currentMonthly)}</td>
+                      <td className="num fire-line-retire" data-label="In retirement">
                         <span className="fire-field-box fire-field-box--sm">
                           <span aria-hidden="true">$</span>
                           <DecimalInput
@@ -231,7 +231,7 @@ export function FireExpensePlanner({ ctx }: { ctx: FireCtx }) {
                           />
                         </span>
                       </td>
-                      <td>
+                      <td className="fire-line-stops">
                         {l.custom ? (
                           <span className="muted">—</span>
                         ) : (
@@ -262,9 +262,9 @@ export function FireExpensePlanner({ ctx }: { ctx: FireCtx }) {
                 <tfoot>
                   <tr>
                     <th scope="row" colSpan={2}>Total a month</th>
-                    <td className="num">{moneyFull(currentTotal)}</td>
-                    <td className="num"><b>{moneyFull(plannedTotal)}</b></td>
-                    <td colSpan={2} className="muted">
+                    <td className="num fire-line-now" data-label="Now">{moneyFull(currentTotal)}</td>
+                    <td className="num fire-line-retire" data-label="In retirement"><b>{moneyFull(plannedTotal)}</b></td>
+                    <td colSpan={2} className="muted fire-line-pct">
                       {currentTotal > 0 ? `${pct(plannedTotal / currentTotal)} of today` : ""}
                     </td>
                   </tr>

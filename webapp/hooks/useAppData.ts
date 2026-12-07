@@ -26,6 +26,7 @@ import { resolveBudgetMonth } from "@/lib/budget/monthly";
 import { currentYm } from "@/lib/finance/helpers";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import { createLatestWinsWriter } from "@/lib/net-worth/latest-wins";
+import { isLocalOnlyMode, readLocalProfile, writeLocalProfile } from "@/lib/app/local-profile";
 import {
   assertDomainEditable,
   removedIds,
@@ -109,7 +110,24 @@ export function useAppDataProvider(
     setDomainStatusState(statusRef.current);
   }, []);
   const [configured, setConfigured] = useState(false);
-  const [profileBundle, setProfileBundle] = useState<ProfileBundle | null>(null);
+  // No Supabase, so no user and no API: profile fields live in the browser (lib/app/local-profile).
+  // Fixed for the provider's lifetime — in this mode nobody can sign in.
+  const localMode = isLocalOnlyMode(enabled);
+  const [profileBundle, setProfileBundle] = useState<ProfileBundle | null>(() => {
+    if (!localMode || typeof window === "undefined") return null;
+    const saved = readLocalProfile(PROFILE_STATE_KEYS);
+    return saved
+      ? { profile: saved as FinanceProfile, insurancePolicies: [], ilpPolicies: [] }
+      : null;
+  });
+  useEffect(() => {
+    if (!localMode || !profileBundle) return;
+    const out: Record<string, unknown> = {};
+    for (const key of PROFILE_STATE_KEYS) {
+      if (profileBundle.profile[key] !== undefined) out[key] = profileBundle.profile[key];
+    }
+    writeLocalProfile(out);
+  }, [localMode, profileBundle]);
   const [loans, setLoans] = useState<DashboardState["loans"]>([]);
   const [budgetMonths, setBudgetMonths] = useState<Record<string, DashboardState["budget"]>>({});
   const [incomeMonths, setIncomeMonths] = useState<Record<string, number>>({});
@@ -1011,6 +1029,7 @@ export function useAppDataProvider(
       ensureDomains,
       snapshotsLoading,
       configured,
+      localMode,
       loadErrors,
       reload: load,
       reloadLoans,
@@ -1059,6 +1078,7 @@ export function useAppDataProvider(
       requestFromRead,
       snapshotsLoading,
       configured,
+      localMode,
       loadErrors,
       load,
       reloadLoans,

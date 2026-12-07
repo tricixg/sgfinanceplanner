@@ -220,6 +220,7 @@ export function FireInvestments({ ctx }: { ctx: FireCtx }) {
                 value={basis}
                 onChange={setBasis}
                 label="Dollar basis"
+                className="fire-basis"
               />
             }
           />
