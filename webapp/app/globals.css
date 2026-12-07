@@ -8140,3 +8140,14 @@ button.fire-tile:active {
   color: var(--muted);
   line-height: 1.4;
 }
+
+/* CPF Outlook: way back to the page that sent the user to edit balances */
+.cpf-return {
+  margin-bottom: 4px;
+}
+.cpf-return-done .link-more {
+  margin-left: 4px;
+}
+.panel .section-head {
+  scroll-margin-top: calc(var(--topbar-h) + 12px);
+}

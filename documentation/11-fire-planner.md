@@ -16,7 +16,7 @@ publishes the next cohort's retirement sums.
 | `calculator` | The six shared plan controls; the five FIRE types with progress; the withdrawal rate table (3%, 3.5%, 4%, custom); Barista income |
 | `expenses` | Spending lines from the user's records: change the group, set the retirement amount, mark as stopping at retirement, add or remove custom lines; Basic/Comfortable/Premium budget levels; general and healthcare inflation; spending by age (real and nominal) |
 | `investments` | Contributions, yearly increase, return, fees, inflation; starting balance vs contributions vs growth (today's or future dollars); nominal vs real; three return paths; fee drag |
-| `cpf` | "Not accessible" notice; CPF balances (saved to the profile, shared with CPF Outlook); SRS inputs; salary growth, OA housing use, retirement sum growth, withdrawal at 55, CPF LIFE start age; balances by age; RA at 55 vs BRS/FRS/ERS; CPF LIFE payout for starts at 65–70 |
+| `cpf` | "Not accessible" notice; CPF balances from the profile, with an "Update balances" link that opens CPF Outlook's editor (`/cpf?edit=balances&from=fire`) and returns here; SRS inputs; salary growth, OA housing use, retirement sum growth, withdrawal at 55, CPF LIFE start age; balances by age; RA at 55 vs BRS/FRS/ERS; CPF LIFE payout for starts at 65–70 |
 | `bridge` | Bridge length, capital needed to reach CPF LIFE and to last to the planning age, projected portfolio, surplus or shortfall; who pays each year (portfolio, CPF LIFE, SRS, unfunded); a test of a 25% fall at retirement; the phases |
 | `scenarios` | Base-case controls plus the conservative and optimistic spreads; FIRE age per scenario; portfolio under each; side-by-side table |
 
@@ -38,7 +38,7 @@ FireRoute (DomainPage: prefs, profile, loans, otherLoans, budget, cards, holding
   `assumptions.ts` (dated rules and sources), `plan.ts` (inputs and `normalizeFirePlan`, which clamps
   and never throws), `math.ts`, `expenses.ts`, `cpf.ts`, `simulate.ts`, `engine.ts`, `snapshot.ts`.
 - **Persistence** — plan inputs live in `dashboard_state.data.prefs.firePlanner` (JSONB). There is no
-  migration and nothing new is duplicated: CPF balances stay in the profile (`saveProfile`), spending
+  migration and nothing new is duplicated: CPF balances stay in the profile and are edited only in CPF Outlook (see `lib/app/cpf-links.ts`), spending
   stays in the ledgers. SRS isn't tracked anywhere else in the app, so it is entered in the plan.
   Edits are written to localStorage at once and to Supabase after 900 ms; a pending save is flushed
   if the page is left.

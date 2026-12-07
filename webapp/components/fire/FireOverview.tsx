@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo } from "react";
 import type { ChartData } from "chart.js";
 import { ChartBox } from "@/components/ChartBox";
 import { CardHeader } from "@/components/ui/CardHeader";
 import { Skeleton } from "@/components/ui/States";
+import { cpfBalancesEditHref } from "@/lib/app/cpf-links";
 import { realExpensesAt } from "@/lib/fire/expenses";
 import { FIRE_GROUP_LABEL } from "@/lib/fire/plan";
 import type { FireCtx } from "./FirePage";
@@ -260,7 +262,9 @@ export function FireOverview({ ctx, loading }: { ctx: FireCtx; loading: boolean 
             {restrictedRows.length === 0 ? (
               <p className="card-sub">
                 No CPF or SRS balances yet.{" "}
-                <button type="button" className="fire-link" onClick={() => go("cpf")}>Add them</button>
+                <Link href={cpfBalancesEditHref("fire")} className="fire-link">Add CPF balances</Link>
+                {" · "}
+                <button type="button" className="fire-link" onClick={() => go("cpf")}>Add SRS</button>
               </p>
             ) : null}
             {restrictedRows.map((row) => (

@@ -137,7 +137,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - **FIRE calculator** — Lean, Regular, Fat, Coast and Barista FIRE numbers; a 3% / 3.5% / 4% / custom withdrawal-rate comparison.
 - **Expenses** — your recorded spending, line by line: set what each line costs in retirement, mark lines that stop when you stop working, add new ones. Choose a Basic, Comfortable or Premium budget.
 - **Investments** — how contributions and growth build your portfolio, in today’s and future dollars, and what fees cost.
-- **CPF & SRS** — CPF balances by age, your Retirement Account at 55 against the BRS/FRS/ERS, and CPF LIFE payouts for start ages 65–70. Enter your SRS here.
+- **CPF & SRS** — CPF balances by age, your Retirement Account at 55 against the BRS/FRS/ERS, and CPF LIFE payouts for start ages 65–70. Enter your SRS here. **Update balances** takes you to **CPF Outlook** with the editor open; after saving, tap **Back to FIRE Planner**.
 - **Retirement bridge** — the money needed from retirement to CPF LIFE, who pays each year, and a 25% market-fall test.
 - **Scenarios** — conservative, base and optimistic cases side by side.
 

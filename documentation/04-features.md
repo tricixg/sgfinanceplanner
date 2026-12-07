@@ -129,7 +129,7 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 | Data | `useFireData` (`wealthSummary`, `usePageSavings`, `useCardStatements`, `useCashflowAnalytics` over 12 months, Budget investing), `useFirePlan` (`prefs.firePlanner`) |
 | lib | [webapp/lib/fire/](../webapp/lib/fire/) — pure calculation layer with tests |
 
-Plan inputs are stored in `dashboard_state.data.prefs.firePlanner`; CPF balance edits go through `saveProfile` (shared with CPF Outlook). No new tables.
+Plan inputs are stored in `dashboard_state.data.prefs.firePlanner`; CPF balances are edited in CPF Outlook: the planner links to `/cpf?edit=balances&from=fire` ([cpf-links.ts](../webapp/lib/app/cpf-links.ts)), which opens the balance editor and offers a link back. No new tables.
 
 ### BTO Planner (`/bto`)
 

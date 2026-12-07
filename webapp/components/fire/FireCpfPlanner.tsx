@@ -1,14 +1,13 @@
 "use client";
 
-import { useContext, useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo } from "react";
 import type { ChartData } from "chart.js";
 import { ChartBox } from "@/components/ChartBox";
-import { DecimalInput } from "@/components/DecimalInput";
 import { CardHeader } from "@/components/ui/CardHeader";
-import { AppDataContext } from "@/contexts/app-data-contexts";
+import { cpfBalancesEditHref } from "@/lib/app/cpf-links";
 import { FIRE_SOURCES, PUBLISHED_RETIREMENT_SUMS, SRS_RULES } from "@/lib/fire/assumptions";
 import { estimateCpfLifeMonthly } from "@/lib/fire/cpf";
-import { notifySaveFailed } from "@/lib/ui/notify";
 import type { FireCtx } from "./FirePage";
 import {
   Explainer,
@@ -303,27 +302,7 @@ function estimateAt(ra: number, frs: number): number {
 
 function CpfBalancesCard({ ctx }: { ctx: FireCtx }) {
   const { snapshot } = ctx;
-  const appData = useContext(AppDataContext);
-  const canSave = Boolean(appData?.configured) && !snapshot.isSample;
   const cur = snapshot.cpf.value;
-  const [draft, setDraft] = useState<{ oa: number; sa: number; ma: number } | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    if (!draft || !appData) return;
-    setSaving(true);
-    try {
-      await appData.saveProfile(draft);
-      setDraft(null);
-      console.info("[FireCpfPlanner] CPF balances saved");
-    } catch (e) {
-      console.error("[FireCpfPlanner] CPF save failed", e);
-      notifySaveFailed("your CPF balances", e);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const rows: { key: "oa" | "sa" | "ma"; label: string }[] = [
     { key: "oa", label: "Ordinary Account" },
     { key: "sa", label: "Special Account" },
@@ -334,50 +313,28 @@ function CpfBalancesCard({ ctx }: { ctx: FireCtx }) {
     <div className="card">
       <CardHeader
         title="CPF balances today"
-        subtitle={snapshot.cpf.source === "missing" ? "Not entered yet — add them from your CPF statement." : "Shared with CPF Outlook"}
+        subtitle={
+          snapshot.isSample
+            ? "Sample balances. Add your own in CPF Outlook."
+            : snapshot.cpf.source === "missing"
+              ? "Not entered yet — add them from your CPF statement."
+              : "From CPF Outlook"
+        }
         action={<SourceTag source={snapshot.isSample ? "sample" : snapshot.cpf.source} />}
       />
       <div className="fire-kv">
         {rows.map((row) => (
           <div key={row.key}>
             <span>{row.label}</span>
-            {draft ? (
-              <span className="fire-field-box fire-field-box--sm">
-                <span aria-hidden="true">$</span>
-                <DecimalInput
-                  value={draft[row.key]}
-                  min={0}
-                  max={5_000_000}
-                  step={1}
-                  aria-label={`${row.label} balance`}
-                  onChange={(v) => setDraft((d) => (d ? { ...d, [row.key]: Math.max(0, v) } : d))}
-                />
-              </span>
-            ) : (
-              <b>{moneyFull(cur[row.key])}</b>
-            )}
+            <b>{moneyFull(cur[row.key])}</b>
           </div>
         ))}
       </div>
       <div className="fire-actions">
-        {draft ? (
-          <>
-            <button type="button" className="btn sm" onClick={save} disabled={saving} data-loading={saving}>
-              {saving ? "Saving…" : "Save balances"}
-            </button>
-            <button type="button" className="btn ghost sm" onClick={() => setDraft(null)} disabled={saving}>
-              Cancel
-            </button>
-          </>
-        ) : canSave ? (
-          <button type="button" className="btn ghost sm" onClick={() => setDraft({ ...cur })}>
-            Update balances
-          </button>
-        ) : (
-          <span className="card-sub">
-            {snapshot.isSample ? "Sample balances — switch to your records to edit." : "Sign in to save balances."}
-          </span>
-        )}
+        <Link href={cpfBalancesEditHref("fire")} className="btn ghost sm">
+          {snapshot.cpf.source === "missing" || snapshot.isSample ? "Add balances in CPF Outlook" : "Update balances"}
+        </Link>
+        <span className="card-sub">Opens CPF Outlook, then brings you back here.</span>
       </div>
     </div>
   );
