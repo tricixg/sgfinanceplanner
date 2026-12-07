@@ -272,8 +272,9 @@ export function FireCpfPlanner({ ctx }: { ctx: FireCtx }) {
             <Explainer title="How CPF is projected">
               <p>
                 Monthly contributions use CPF’s age-based rates and allocations up to the Ordinary Wage
-                ceiling, until your retirement age. Interest: OA 2.5%, SA/MA/RA 4%, plus extra interest on
-                the first $60,000 (OA capped at $20,000), credited in December. MediSave is capped at the
+                ceiling, until your retirement age. Interest: OA 2.5%, SA/MA/RA 4%, plus extra interest of 1%
+                on the first $60,000 (from 55: 2% on the first $30,000 and 1% on the next $30,000), with
+                OA counted up to $20,000. Credited in December. MediSave is capped at the
                 Basic Healthcare Sum; the overflow goes to SA (then OA).
               </p>
               <p>

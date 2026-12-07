@@ -12,7 +12,7 @@ Organized to match [webapp/lib/nav-config.ts](../webapp/lib/nav-config.ts). Each
 
 | Layer | Location |
 |-------|----------|
-| UI | [DashboardPage.tsx](../webapp/components/dashboard/DashboardPage.tsx), [CashflowTrendChart.tsx](../webapp/components/dashboard/CashflowTrendChart.tsx), [BudgetCard.tsx](../webapp/components/dashboard/BudgetCard.tsx), [RecentActivityCard.tsx](../webapp/components/dashboard/RecentActivityCard.tsx) |
+| UI | [DashboardPage.tsx](../webapp/components/dashboard/DashboardPage.tsx), [CashflowTrendChart.tsx](../webapp/components/dashboard/CashflowTrendChart.tsx), [BudgetCard.tsx](../webapp/components/dashboard/BudgetCard.tsx), [RecentActivityCard.tsx](../webapp/components/dashboard/RecentActivityCard.tsx), [FirePlannerCard.tsx](../webapp/components/dashboard/FirePlannerCard.tsx) (link to `/fire`; summarises the saved plan from `prefs.firePlanner` without running the projection) |
 | Hook | [useCashflowAnalytics.ts](../webapp/hooks/useCashflowAnalytics.ts) |
 | APIs (existing, unchanged) | `/api/income/analytics`, `/api/spending/analytics?scope=all`, `/api/expenses/summary`, `/api/transactions` |
 | lib | [webapp/lib/dashboard/cashflow.ts](../webapp/lib/dashboard/cashflow.ts) |

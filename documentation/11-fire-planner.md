@@ -128,7 +128,8 @@ $950, 1 → $1,780, 2 → $3,440 a month for the 2026 cohort), scale by the user
 | CPF LIFE start | 65 at the earliest, 70 at the latest; up to +7% a year deferred | [CPF: deferring payouts](https://www.cpf.gov.sg/member/infohub/educational-resources/should-you-defer-your-cpf-life-payouts) |
 | CPF LIFE payouts (2026 cohort) | ~$950 (BRS), ~$1,780 (FRS), ~$3,440 (ERS) a month | [CPF: payouts](https://www.cpf.gov.sg/service/article/how-much-cpf-payouts-can-i-get-every-month) |
 | Withdrawal at 55 | Above the FRS, or $5,000 | [CPF: withdrawing at 55](https://cpf.gov.sg/member/infohub/educational-resources/can-you-withdraw-your-cpf-at-55) |
-| Interest | OA 2.5%, SA/MA/RA 4% floor (to 31 Dec 2027) + extra interest | [CPF interest rates](https://www.cpf.gov.sg/service/article/what-are-the-cpf-interest-rates) |
+| Interest | OA 2.5%, SA/MA/RA 4% floor (to 31 Dec 2027) | [CPF interest rates](https://www.cpf.gov.sg/service/article/what-are-the-cpf-interest-rates) |
+| Extra interest | Below 55: +1% on the first $60,000 of combined balances; 55+: +2% on the first $30,000 and +1% on the next $30,000; OA counted up to $20,000 | [CPF: extra interest](https://www.cpf.gov.sg/service/article/how-much-extra-interest-can-i-earn-on-my-cpf-savings) |
 | Basic Healthcare Sum 2026 | $79,000 | [CPF: BHS](https://www.cpf.gov.sg/service/article/what-is-the-basic-healthcare-sum) |
 | SRS | Cap $15,300 a year (citizens/PRs); 50% of withdrawals taxable from the statutory retirement age; 5% penalty before; spread over 10 years | [IRAS: SRS withdrawals](https://www.iras.gov.sg/taxes/individual-income-tax/employees/deductions-for-individuals/special-tax-schemes/tax-on-srs-withdrawal) |
 | Retirement / re-employment age | 64 / 69 from 1 Jul 2026; CPF payout age stays 65 | [CPF: retirement age](https://www.cpf.gov.sg/member/infohub/educational-resources/does-raising-the-singapore-retirement-age-affect-the-cpf-payout-eligibility-age) |
@@ -147,7 +148,6 @@ planning age 95, retirement age 50, Barista income $1,500 a month.
 - **Not modelled:** retirement sum top-ups, the Matched Retirement Savings Scheme, CPF Investment Scheme, voluntary housing refunds and pledging property to the BRS.
 - **SRS.** One effective tax rate; withdrawals over the 10-year window are level; the statutory retirement age is a single input (62–64 depending on when the account was opened).
 - **Housing.** OA use for housing is an input (default 0). Without it, the projected OA, and so the 55 withdrawal, will be overstated for most homeowners.
-- **Extra interest after 55.** The shared `lib/finance/cpf-interest.ts` pays +1% on the first $30,000 for members 55 and over. CPF pays +2% on the first $30,000 and +1% on the next $30,000, so RA growth after 55 is slightly understated. That code is shared with CPF Outlook and wasn't changed here.
 - **Inflation.** One general rate plus healthcare; per-category rates aren't modelled.
 - **Taxes.** Income tax on employment and investment returns isn't modelled (Singapore has no capital gains tax; dividends are mostly untaxed for individuals).
 

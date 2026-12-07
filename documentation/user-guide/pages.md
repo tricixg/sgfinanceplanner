@@ -17,6 +17,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - **Income vs spending** by month, with your selected period highlighted
 - **Where your money went**: your biggest categories for the period. Tap a category to open **Transactions** filtered to that category and period. Tap **Other** to see the smaller categories it groups
 - **Budget** for the current month and your **recent activity**
+- A link to the **FIRE Planner**, showing your saved plan (retirement age, budget, CPF LIFE start) once you’ve made one
 
 **Typical use:** Check how the month is going, then tap a card’s link (Past cashflow, Expenses, All transactions) or a spending category for the detail. **‹ Dashboard** on Transactions (or your browser’s Back) returns you to the same month.
 
