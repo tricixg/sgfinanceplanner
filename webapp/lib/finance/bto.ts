@@ -14,6 +14,18 @@ import { BANK_LOAN_RULES, bankLoanCapacity, type BankLoanCapacity } from "./bto-
 /** Months from BTO application to the booking (1st) appointment. */
 const BOOKING_OFFSET_MONTHS = 4;
 
+/**
+ * Minimum occupation period (years from key collection). HDB: 5 for Standard flats, 10 for Plus and
+ * Prime flats (BTO launches from Oct 2024). Defaults to 10.
+ */
+export const BTO_DEFAULT_MOP_YEARS = 10;
+export const BTO_MOP_YEARS_MAX = 15;
+
+/** The date ("YYYY-MM-DD") the minimum occupation period ends: key collection + MOP years. */
+export function btoMopEndYmd(keysYmd: string, mopYears: number): string {
+  return `${addMonthsYm(keysYmd.slice(0, 7), Math.round(mopYears * 12))}${keysYmd.slice(7) || "-15"}`;
+}
+
 /** HDB's fixed max loan-to-value ratio — not something a buyer can choose. */
 const MAX_HDB_LTV = 0.75;
 
@@ -44,6 +56,7 @@ export const SHARED_BTO_FIELD_KEYS = [
   "loanAtKeys",
   "bankRate",
   "bankTenure",
+  "mopYears",
   "schemes",
 ] as const satisfies readonly (keyof BtoPlannerPrefs)[];
 
@@ -195,6 +208,10 @@ export function normalizeBtoPlannerPrefs(
         : base.loanAtKeys,
     bankRate: typeof raw.bankRate === "number" ? raw.bankRate : base.bankRate,
     bankTenure: typeof raw.bankTenure === "number" ? raw.bankTenure : base.bankTenure,
+    mopYears:
+      typeof raw.mopYears === "number" && Number.isFinite(raw.mopYears)
+        ? Math.min(BTO_MOP_YEARS_MAX, Math.max(0, Math.round(raw.mopYears)))
+        : base.mopYears,
     schemes: normalizeBTOSchemes(raw.schemes),
   };
 }
@@ -338,6 +355,7 @@ export function defaultBtoPlannerPrefs(opts: {
     loanAtKeys: "hdb",
     bankRate: 2.8,
     bankTenure: 30,
+    mopYears: BTO_DEFAULT_MOP_YEARS,
     schemes: defaultBTOSchemes(),
   };
 }
@@ -667,6 +685,12 @@ export function computeBTO(inputs: BTOInputs) {
   // the pooledSeries point for that month.
   let toAtKC = to;
   let poAtKC = po;
+  // Your own share of each CPF draw (the rest comes from your partner's OA) —
+  // split in the same proportion as the to/po series below. Starts at the
+  // share of today's balances for a bill that falls due this month (offset 0).
+  const startShare = to + po > 0 ? to / (to + po) : 0.5;
+  let cpfUsedAFLSelf = cpfUsedAFL * startShare;
+  let cpfUsedKCSelf = 0;
 
   // CPF-first, cash-fills-the-remainder waterfall at each payment stage —
   // amounts drawn from a pooled (self + partner) OA balance that keeps
@@ -705,6 +729,7 @@ export function computeBTO(inputs: BTOInputs) {
 
       const totalBeforeAFL = to + po;
       const toShareAFL = totalBeforeAFL > 0 ? to / totalBeforeAFL : 0.5;
+      cpfUsedAFLSelf = cpfUsedAFL * toShareAFL;
       to -= cpfUsedAFL * toShareAFL;
       po -= cpfUsedAFL * (1 - toShareAFL);
       pooled -= cpfUsedAFL;
@@ -731,6 +756,7 @@ export function computeBTO(inputs: BTOInputs) {
 
       const totalBeforeKC = to + po;
       const toShareKC = totalBeforeKC > 0 ? to / totalBeforeKC : 0.5;
+      cpfUsedKCSelf = cpfUsedKC * toShareKC;
       to -= cpfUsedKC * toShareKC;
       po -= cpfUsedKC * (1 - toShareKC);
       pooled -= cpfUsedKC;
@@ -871,10 +897,12 @@ export function computeBTO(inputs: BTOInputs) {
     po,
     cpfAvailAFL,
     cpfUsedAFL,
+    cpfUsedAFLSelf,
     cashAFL,
     balAfterAFL,
     cpfAvailKC,
     cpfUsedKC,
+    cpfUsedKCSelf,
     cashKC,
     balAfterKC,
     mandatoryCashKC,

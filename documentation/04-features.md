@@ -126,10 +126,12 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 | Layer | Location |
 |-------|----------|
 | UI | [components/fire/](../webapp/components/fire/) (`FirePage` + one file per view, `shared.tsx`) |
-| Data | `useFireData` (`wealthSummary`, `usePageSavings`, `useCardStatements`, `useCashflowAnalytics` over 12 months, Budget investing), `useFirePlan` (`prefs.firePlanner`) |
+| Data | `useFireData` (`wealthSummary`, `usePageSavings`, `useCardStatements`, `useCashflowAnalytics` over 12 months, Budget investing), `useFirePlan` (`prefs.firePlanner`), `useBtoPlannerData` (the BTO planner's prefs and payments) |
 | lib | [webapp/lib/fire/](../webapp/lib/fire/) — pure calculation layer with tests |
 
 Plan inputs are stored in `dashboard_state.data.prefs.firePlanner`; CPF balances are edited in CPF Outlook: the planner links to `/cpf?edit=balances&from=fire` ([cpf-links.ts](../webapp/lib/app/cpf-links.ts)), which opens the balance editor and offers a link back. No new tables.
+
+The **BTO & home** view reads the BTO planner's plan through `resolveBtoPlan()` ([bto-plan.ts](../webapp/lib/finance/bto-plan.ts)), the same function the BTO tab uses, so the two can't disagree. BTO changes (on the BTO tab, or in the FIRE what-if, saved back to the BTO planner) recalculate the FIRE projection. See [11-fire-planner.md § BTO planner integration](./11-fire-planner.md#bto-planner-integration).
 
 ### BTO Planner (`/bto`)
 
@@ -138,7 +140,7 @@ Plan inputs are stored in `dashboard_state.data.prefs.firePlanner`; CPF balances
 | Layer | Location |
 |-------|----------|
 | UI | [webapp/components/tabs/TabBTO.tsx](../webapp/components/tabs/TabBTO.tsx), [BtoPaymentsPanel.tsx](../webapp/components/bto/BtoPaymentsPanel.tsx) |
-| lib | [webapp/lib/finance/bto.ts](../webapp/lib/finance/bto.ts), [bto-reconcile.ts](../webapp/lib/finance/bto-reconcile.ts) |
+| lib | [webapp/lib/finance/bto.ts](../webapp/lib/finance/bto.ts), [bto-plan.ts](../webapp/lib/finance/bto-plan.ts) (`resolveBtoPlan`: the plan as the BTO tab and the FIRE planner both see it), [bto-reconcile.ts](../webapp/lib/finance/bto-reconcile.ts) |
 | Storage | `user_finance_profile.bto_planner` (jsonb), `cpf_transactions` (BTO-tagged rows) |
 
 ---

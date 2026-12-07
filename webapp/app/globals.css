@@ -8355,3 +8355,37 @@ button.fire-tile:active {
 .panel .section-head {
   scroll-margin-top: calc(var(--topbar-h) + 12px);
 }
+
+/* FIRE · BTO & home */
+.fire-whatif {
+  border-color: var(--gold, #c08a2e);
+  background: rgba(192, 138, 46, 0.1);
+}
+.fire-whatif .ico {
+  color: var(--gold, #c08a2e);
+}
+.fire-whatif-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.fire-row-strong th,
+.fire-row-strong td {
+  font-weight: 700;
+}
+.fire-inline-fields .fire-field-box--sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 8px 0;
+}
+.fire-inline-fields:has(.fire-field-box--sm) {
+  max-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fire-phases small {
+  color: var(--muted, #7d7560);
+}
+.fire-inline-fields .fire-field-box--sm input { width: 96px; }

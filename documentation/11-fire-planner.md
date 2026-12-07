@@ -16,7 +16,8 @@ publishes the next cohort's retirement sums.
 | `calculator` | The six shared plan controls; the five FIRE types with progress; the withdrawal rate table (3%, 3.5%, 4%, custom); Barista income |
 | `expenses` | Spending lines from the user's records: change the group, set the retirement amount, mark as stopping at retirement, add or remove custom lines; Basic/Comfortable/Premium budget levels; general and healthcare inflation; spending by age (real and nominal) |
 | `investments` | Contributions, yearly increase, return, fees, inflation; starting balance vs contributions vs growth (today's or future dollars); nominal vs real; three return paths; fee drag |
-| `cpf` | "Not accessible" notice; CPF balances from the profile, with an "Update balances" link that opens CPF Outlook's editor (`/cpf?edit=balances&from=fire`) and returns here; SRS inputs; salary growth, OA housing use, retirement sum growth, withdrawal at 55, CPF LIFE start age; balances by age; RA at 55 vs BRS/FRS/ERS; CPF LIFE payout for starts at 65–70 |
+| `home` (BTO & home) | The BTO planner's flat inside the FIRE plan: headline tiles, a BTO what-if (unsaved edits to the BTO planner's own fields, with "Save to BTO plan"), how the purchase is paid for, monthly cash flow before vs after keys, the purchase timeline, FIRE age by flat price, CPF OA and the flat, where your wealth sits (property in net worth), long-term wealth, and the housing settings. See [BTO planner integration](#bto-planner-integration) |
+| `cpf` | "Not accessible" notice; CPF balances from the profile, with an "Update balances" link that opens CPF Outlook's editor (`/cpf?edit=balances&from=fire`) and returns here; SRS inputs; salary growth, OA housing use (taken from the BTO planner when a plan is included; a manual figure otherwise), retirement sum growth, withdrawal at 55, CPF LIFE start age; balances by age; RA at 55 vs BRS/FRS/ERS; CPF LIFE payout for starts at 65–70 |
 | `bridge` | Bridge length, capital needed to reach CPF LIFE and to last to the planning age, projected portfolio, surplus or shortfall; who pays each year (portfolio, CPF LIFE, SRS, unfunded); a test of a 25% fall at retirement; the phases |
 | `scenarios` | Base-case controls plus the conservative and optimistic spreads; FIRE age per scenario; portfolio under each; side-by-side table |
 
@@ -35,16 +36,20 @@ FireRoute (DomainPage: prefs, profile, loans, otherLoans, budget, cards, holding
  └─ FirePage                                  components/fire/FirePage.tsx
      ├─ useFirePlan(userId)                   plan inputs → prefs.firePlanner (debounced) + localStorage
      ├─ useFireData(state, userId, today)     wealthSummary, 12-month cashflow, Budget investing
+     ├─ useBtoPlannerData()                   the BTO planner's own prefs, payments, partner OA, save
+     ├─ resolveBtoPlan()                      lib/finance/bto-plan.ts — the same call TabBTO makes
+     ├─ buildFireHousing()                    lib/fire/housing.ts — your side of that plan, in time
      ├─ buildFireSnapshot()                   records → sourced figures (or labelled sample)
      ├─ buildExpenseLines()                   spending categories + saved edits + custom lines
      ├─ runFireEngine()                       one pure call → FireResult (in useMemo, deferred)
-     └─ FireOverview | FireCalculator | FireExpensePlanner | FireInvestments
+     └─ FireOverview | FireCalculator | FireExpensePlanner | FireInvestments | FireHome
         | FireCpfPlanner | FireBridge | FireScenarios     (all read one FireCtx)
 ```
 
 - **Calculation layer** — [`webapp/lib/fire/`](../webapp/lib/fire/): pure TypeScript, no React, no I/O.
   `assumptions.ts` (dated rules and sources), `plan.ts` (inputs and `normalizeFirePlan`, which clamps
-  and never throws), `math.ts`, `expenses.ts`, `cpf.ts`, `simulate.ts`, `engine.ts`, `snapshot.ts`.
+  and never throws), `math.ts`, `expenses.ts`, `cpf.ts`, `simulate.ts`, `engine.ts`, `snapshot.ts`,
+  `housing.ts` (BTO plan → FIRE schedules), `bto-scenarios.ts` (FIRE age by flat price).
 - **Persistence** — plan inputs live in `dashboard_state.data.prefs.firePlanner` (JSONB). There is no
   migration and nothing new is duplicated: CPF balances stay in the profile and are edited only in CPF Outlook (see `lib/app/cpf-links.ts`), spending
   stays in the ledgers. SRS isn't tracked anywhere else in the app, so it is entered in the plan.
@@ -80,8 +85,10 @@ Sample figures appear only after the user chooses "Explore with sample figures".
 - **Restricted** = CPF OA + SA + MA + SRS + ILPs still locked in. These are never added to the
   accessible portfolio. CPF enters the projection only as the 55 withdrawal and CPF LIFE income, so
   nothing is counted twice.
-- **Property** isn't tracked and isn't counted.
-- **Net worth** = accessible components (gross cash) + restricted − liabilities.
+- **Property** (your BTO flat, from the BTO planner) counts in **net worth only**: your share of its
+  value less your share of the outstanding loan. Equity is never accessible FIRE capital unless the
+  optional sell/downgrade scenario is on (see below).
+- **Net worth** = accessible components (gross cash) + restricted − liabilities + property equity.
 
 ## Formulas
 
@@ -155,14 +162,160 @@ planning age 95, retirement age 50, Barista income $1,500 a month.
 - **After CPF LIFE starts,** the RA isn't shown as balances (it becomes the annuity premium). MediSave isn't drawn on for healthcare spending.
 - **Not modelled:** retirement sum top-ups, the Matched Retirement Savings Scheme, CPF Investment Scheme, voluntary housing refunds and pledging property to the BRS.
 - **SRS.** One effective tax rate; withdrawals over the 10-year window are level; the statutory retirement age is a single input (62–64 depending on when the account was opened).
-- **Housing.** OA use for housing is an input (default 0). Without it, the projected OA, and so the 55 withdrawal, will be overstated for most homeowners.
+- **Housing.** Only a BTO flat planned in the BTO planner is modelled. An existing resale flat, a private property or a second property isn't: for those, OA housing use is a manual input (default 0), and without it the projected OA, and so the 55 withdrawal, will be overstated. See also the BTO limitations below.
 - **Inflation.** One general rate plus healthcare; per-category rates aren't modelled.
 - **Taxes.** Income tax on employment and investment returns isn't modelled (Singapore has no capital gains tax; dividends are mostly untaxed for individuals).
 
 ## Tests
 
-`webapp/lib/fire/*.test.ts` (70 tests) cover compounding, fees, nominal and real conversion, FIRE
+`webapp/lib/fire/*.test.ts` (98 tests) cover compounding, fees, nominal and real conversion, FIRE
 formulas, expense tiers and classification, CPF allocation, MediSave cap, RA formation, the 55
 withdrawal, CPF LIFE deferral, drawdown order, depletion, the shock, required capital, classic and
 CPF-aware FIRE ages, the snapshot data hierarchy, and zero/negative/missing input handling.
+`housing.test.ts` (28) covers the BTO integration: the plan matches `computeBTO`, no double counting
+of OA mortgage payments, the cash/CPF split, key-collection timing, property value and loan, the CPF
+refund ledger and its cap at the sale proceeds, grants, the after-keys investing override, price
+scenarios, the minimum occupation period (sale moved to its end, or not modelled past 70) and the live link (a price change moves every figure).
+`webapp/lib/finance/bto-plan.test.ts` (8) checks that `resolveBtoPlan` gives what the BTO tab gave
+before the refactor. The browser test `documentation/audit/perf-harness/fire-bto-e2e.js` runs the
+whole loop against the mock (see that README).
 `webapp/components/fire/shared.test.ts` covers formatters and chart-label placement.
+
+## BTO planner integration
+
+The FIRE planner and the BTO planner are one system: the BTO planner costs the flat, the FIRE
+planner places those costs in your life. There is **no BTO calculator inside FIRE**.
+
+### Single source of truth
+
+```
+BTO planner prefs (user_finance_profile.bto_planner + household_bto_planner shared fields)
+CPF balances (profile), partner OA, logged BTO payments (cpf_transactions), loans
+        │
+        ▼
+resolveBtoPlan(sources)           lib/finance/bto-plan.ts — used by TabBTO AND FirePage
+  btoProjectionAdjustments → resolveBtoOAMonthly → resolveBTOMonthOffsets / MilestoneDates
+  → btoLoanTerms → computeBTO()   (unchanged BTO maths)
+        │  ResolvedBtoPlan { inputs, loanTerms, offsets, milestones, stages, result, payments }
+        ▼
+buildFireHousing(plan, settings, ctx)    lib/fire/housing.ts — no BTO maths, only timing and your share
+        │  FireHousing { schedule: oneOff, recurring, oaDraws, grantCredits, value, loan, investOverride, sale }
+        ▼
+runFireEngine({ ...input, housing })     projectCpf (OA draws, refund ledger) + simulateFire (cash flows)
+```
+
+- Dependencies run one way: `lib/fire` imports `lib/finance`; nothing in `lib/finance` or the BTO tab
+  imports FIRE. The BTO tab's inline wiring moved into `resolveBtoPlan()` without changing results
+  (`bto-plan.test.ts`). `computeBTO` only gained two extra outputs (`cpfUsedAFLSelf`, `cpfUsedKCSelf`:
+  your own OA at each stage, already computed inside).
+- **Live link.** FIRE recalculates whenever the BTO plan changes: on the BTO tab (saved prefs
+  dispatch `profile:changed`, and FirePage re-reads them), or in the **BTO what-if** on the BTO & home
+  view. The what-if is an unsaved draft of the BTO planner's own `BtoPlannerPrefs` (price, rate,
+  tenure, grant, years to keys, loan type, staggered scheme, minimum occupation period, incomes). **Save to BTO plan** writes it
+  through the BTO planner's own `savePrefs` (profile + shared household plan); **Discard** drops it.
+  While a draft is open, every FIRE view uses it and a banner says so.
+- Triggers that move the FIRE figures: price, downpayment (via the staggered scheme and loan type),
+  minimum occupation period (when the sale scenario is on),
+  CPF OA balances and growth, tenure, rate, grants, years to keys / key collection date, both
+  incomes (household income drives the CPF-first split and your default share), FIRE expenses and
+  investing.
+
+### Variable mapping (BTO → FIRE)
+
+| BTO planner (`ResolvedBtoPlan`) | FIRE (`FireHousing` / engine) |
+|---|---|
+| `prefs.price`, `result.loan`, `loanTerms.rate`, `loanTerms.tenure` | `price`; loan balance over time via `btoLoanSchedule` (same annuity formula); `household.mortgage`, `totalInterest` |
+| `stages[]` (Booking, Sign AFL, Key collection) with `cash` / `cpf` | `oneOff` cash (your share) and `oaDraws` (your own OA: `cpfUsedAFLSelf`, `cpfUsedKCSelf`) at each stage's month |
+| `offsets` / `milestones` (AFL, keys) | months of each event; `kcOffsetMonths` — the before/after keys switch |
+| `result.monthlyMortgage`, `result.oaInflow` | OA part = min(instalment, OA inflow) × `mortgageFromOa`; the rest is cash (`recurring`) |
+| Grants (`schemes`, EHG) | `grantCredits` into OA, then out as part of the downpayment; never cash |
+| `payments` (logged rows) | stages already paid aren't drawn again; your logged OA use seeds the refund ledger (`cpfUsedBefore`) |
+| `tSal` / `pSal` | default share = your income ÷ household income (`autoHousingShare`) |
+| `mopYears` (shared household field, default 10) | `mop.endMonth` = keys + MOP; on the timeline; the earliest month a sale can be modelled |
+| `result.tOAAfterKC` | "Your OA right after key collection" |
+| — (FIRE settings) | share override, mortgage from OA, renovation, rent saved, home costs, investing after keys, appreciation, sell/downgrade |
+
+### Household vs personal
+
+The BTO planner costs the **household**; FIRE is **personal**. Your OA draws are your own (the BTO
+planner's per-person split). Cash payments, the cash part of the mortgage, value, loan and equity are
+your **share** (default: your share of household income; editable). The partner's OA is used only by
+the BTO planner, to decide how much of the instalment the household pays from CPF.
+
+### CPF OA treatment
+
+| Bucket | Where it shows |
+|---|---|
+| OA before purchase | Profile OA, projected monthly (`projectCpf`) |
+| OA used for downpayments | `oaDraws` at Sign AFL / key collection (and grants credited then drawn) |
+| OA used for the mortgage | `oaDraws` every month from keys to the end of the loan |
+| Future contributions | Age-based allocations into OA, as before |
+| OA after housing | The projected OA balance net of every draw; drives the 55 withdrawal and CPF LIFE |
+
+- An OA shortfall (a draw larger than the balance) is paid in cash instead, so nothing goes negative.
+- **Refund ledger.** Every OA housing withdrawal is recorded as principal plus accrued interest at
+  2.5% compounded monthly (`housingPrincipal`, `housingAccrued`). It's shown as "CPF used for the
+  flat (+ accrued interest)". On a sale, principal + accrued is refunded to OA first, **capped at the
+  sale proceeds** (CPF doesn't ask for more than the flat sells for, after the loan).
+- Housing OA is never accessible FIRE capital and isn't part of the CPF balances either: it sits in
+  the flat.
+
+### Property in net worth
+
+For each month: your share of **value** (price × (1 + appreciation)^years, appreciation default 0%),
+**loan** outstanding, **equity** = value − loan, **CPF principal used**, **accrued interest**, and
+**net equity** = equity − CPF principal − accrued (what a sale would leave in cash). Equity counts in
+net worth only; accessible assets and FIRE progress exclude it. Before key collection, "equity" is
+what has been paid towards the flat so far.
+
+### Cash flow before and after keys
+
+Before keys: salary, CPF contributions, spending and investing as the FIRE plan has them; the
+option fee and cash parts of the downpayments come out of the portfolio when due. After keys: the
+cash part of the instalment, new home costs and renovation (once) come out; rent you stop paying
+comes back. Monthly investing after keys = before-keys investing − cash part of the instalment −
+home costs + rent saved, unless "investing after keys" is set. A shortfall before retirement is
+reported (`preRetirementShortfallReal`) instead of producing negative wealth. The classic FIRE age
+adds the housing still owed after retirement to the target, so a loan running past retirement
+isn't ignored.
+
+### Sell or downgrade (optional)
+
+Off by default. The sale happens at the chosen age (45–70), or when the **minimum occupation
+period** ends if that's later. The MOP comes from the BTO planner: 10 years from key collection by
+default (Plus and Prime flats), 5 for Standard flats. If the MOP ends after 70, the last age the
+CPF projection covers, the sale isn't modelled and the settings say so. Gross equity = value − loan; the CPF refund (principal
++ accrued, capped) goes back to OA; `releaseShare` of what's left goes to the portfolio; the rest is
+assumed to be in the next home, bought outright, and stays in net worth.
+
+### What-if by price
+
+`compareBtoPrices()` re-runs the whole chain (`resolveBtoPlan` at that price → `buildFireHousing` →
+`runFireEngine` in `lite` mode) for at least three prices (default −7.5%, plan, +5%, editable) plus
+"No flat". Each column shows downpayment, total cash and CPF needed, your cash/OA still to pay,
+instalment, interest, your OA after keys, investing after keys, accessible assets at retirement,
+FIRE progress and FIRE age. Every other assumption is the same.
+
+### No double counting
+
+- An instalment paid from OA leaves OA only; only its cash part leaves the portfolio.
+- Grants pass through OA into the downpayment; they're never income.
+- CPF used for the flat is in the flat (refund ledger), not in CPF balances or accessible assets.
+- Property equity is excluded from accessible assets and progress; it enters the portfolio only
+  through the optional sale, net of the loan and the CPF refund.
+- Logged payments aren't drawn again; unspent grants still in OA aren't counted twice
+  (`btoProjectionAdjustments`).
+- Property and the HDB loan aren't tracked anywhere else in the app (Loans holds other debts), so
+  they aren't in `wealthSummary()` liabilities twice.
+
+### Missing data and limitations
+
+- Flat type and a market valuation aren't recorded by the BTO planner: value is the purchase price
+  grown at the chosen appreciation rate.
+- Rent today, renovation, S&CC and property tax aren't recorded elsewhere: they're FIRE housing
+  settings (default 0).
+- The resale levy, HDB concessionary-rate changes, bank-loan refinancing after keys and selling
+  costs aren't modelled. The sale's CPF refund is modelled only up to age 70 (the CPF projection's end).
+- The partner's FIRE plan isn't modelled; only your share is.
+- The BTO tab's price finder doesn't apply logged payments the way the main projection does
+  (unchanged, predates this work).

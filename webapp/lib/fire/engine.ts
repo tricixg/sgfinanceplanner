@@ -11,11 +11,13 @@ import {
   realReturn,
   withdrawalRateTable,
 } from "./math";
+import { CPF_HOUSING_ACCRUED_RATE, type FireHousing } from "./housing";
 import type { BudgetTier, FirePlan } from "./plan";
 import {
   classicFireAge,
   requiredCapitalAtRetirement,
   simulateFire,
+  type FireSimHousing,
   type FireSimInput,
   type FireSimResult,
 } from "./simulate";
@@ -38,6 +40,38 @@ export type FireEngineInput = {
   monthlySalary: number;
   cpf: CpfBalances;
   expenseLines: FireExpenseLine[];
+  /** The BTO plan as FIRE schedules (lib/fire/housing.ts); null/absent = no flat modelled. */
+  housing?: FireHousing | null;
+};
+
+export type FireEngineOptions = {
+  /** Skip the conservative/optimistic scenarios and the required-capital search (what-if comparisons). */
+  lite?: boolean;
+};
+
+export type FireWealthPoint = {
+  age: number;
+  /** All in today's dollars. CPF is null after the CPF projection ends (CPF LIFE pays out instead). */
+  portfolio: number;
+  cpf: number | null;
+  /** Your share of the flat's value less your share of the outstanding loan (or paid so far, before keys). */
+  propertyEquity: number;
+  propertyValue: number;
+  loan: number;
+  netWorth: number;
+};
+
+export type FireHousingResult = {
+  wealth: FireWealthPoint[];
+  /** CPF used for the flat and accrued interest, by CPF projection row (nominal). */
+  cpfHousing: { age: number; principal: number; accrued: number }[];
+  /** The same, month by month from now, to the end of the CPF projection (nominal). */
+  cpfHousingMonthly: { principal: number[]; accrued: number[] };
+  /** On the optional sale: refunded to CPF, and released to the portfolio (nominal). */
+  sale: { age: number; refund: number; released: number; grossEquity: number } | null;
+  /** Your share of property equity today (nominal). */
+  equityNow: number;
+  loanNow: number;
 };
 
 export type FireNumbers = {
@@ -108,6 +142,7 @@ export type FireResult = {
   };
   milestones: Milestone[];
   scenarios: ScenarioResult[];
+  housing: FireHousingResult | null;
 };
 
 const TIER_FOR: Record<"lean" | "regular" | "fat", BudgetTier> = {
@@ -120,7 +155,27 @@ type Core = {
   simInput: FireSimInput;
   cpf: CpfProjection;
   lifeMonthly: number;
+  saleReleased: number;
 };
+
+/**
+ * Joins the flat's schedules to the CPF projection: OA the flat needs but OA doesn't have (or after
+ * the projection ends) becomes cash, and on a sale the CPF refund comes off the proceeds first.
+ */
+function housingForSim(h: FireHousing, cpf: CpfProjection): { sim: FireSimHousing; released: number } {
+  const oneOff = h.schedule.oneOff.slice();
+  for (let m = 0; m < oneOff.length; m++) {
+    const draw = h.schedule.oaDraws[m] ?? 0;
+    if (draw <= 0) continue;
+    oneOff[m]! -= m < cpf.months ? (cpf.housingShortfall[m] ?? 0) : draw;
+  }
+  let released = 0;
+  if (h.sale) {
+    released = Math.max(0, h.sale.grossEquity - cpf.saleRefund) * h.sale.releaseShare;
+    oneOff[h.sale.month]! += released;
+  }
+  return { sim: { oneOff, recurring: h.schedule.recurring, investOverride: h.schedule.investOverride }, released };
+}
 
 function cohortFor(input: FireEngineInput, ageNow: number): number {
   if (input.cohortYear != null) return input.cohortYear;
@@ -146,10 +201,22 @@ function buildCore(
     retirementAge,
     retirementSumGrowth: p.cpf.retirementSumGrowth,
     withdrawAt55: p.cpf.withdrawAt55,
-    housingMonthly: p.cpf.housingMonthly,
+    // A flat from the BTO planner replaces the manual OA housing figure.
+    housingMonthly: input.housing ? 0 : p.cpf.housingMonthly,
     housingUntilAge: p.cpf.housingUntilAge,
     endAge: Math.max(CPF_RULES.latestPayoutStartAge, Math.ceil(ageNow) + 1),
+    housing: input.housing
+      ? {
+          oaDraws: input.housing.schedule.oaDraws,
+          grantCredits: input.housing.schedule.grantCredits,
+          usedBefore: input.housing.usedBefore,
+          saleMonth: input.housing.sale?.month ?? null,
+          saleProceeds: input.housing.sale?.grossEquity,
+          accruedRate: CPF_HOUSING_ACCRUED_RATE,
+        }
+      : undefined,
   });
+  const housing = input.housing ? housingForSim(input.housing, cpf) : null;
   const lifeMonthly = estimateCpfLifeMonthly(cpf.raForLife, cpf.sums.frs, p.cpf.lifeStartAge);
   const simInput: FireSimInput = {
     ageNow,
@@ -170,8 +237,9 @@ function buildCore(
       lifeStartAge: p.cpf.lifeStartAge,
       lifeMonthly,
     },
+    housing: housing?.sim,
   };
-  return { simInput, cpf, lifeMonthly };
+  return { simInput, cpf, lifeMonthly, saleReleased: housing?.released ?? 0 };
 }
 
 /**
@@ -202,7 +270,7 @@ function cpfAwareFireAge(
   return hi;
 }
 
-export function runFireEngine(input: FireEngineInput): FireResult {
+export function runFireEngine(input: FireEngineInput, opts: FireEngineOptions = {}): FireResult {
   const p = input.plan;
   const missing: FireResult["missing"] = [];
   if (input.ageNow == null) missing.push("age");
@@ -235,8 +303,11 @@ export function runFireEngine(input: FireEngineInput): FireResult {
 
   const retirementAge = core.simInput.retirementAge;
   const lifeStartAge = p.cpf.lifeStartAge;
-  const bridgeCap = requiredCapitalAtRetirement(core.simInput, lifeStartAge, sim.srsAtRetirement);
-  const totalCap = requiredCapitalAtRetirement(core.simInput, core.simInput.planningAge, sim.srsAtRetirement);
+  const skip = { nominal: 0, real: 0 };
+  const bridgeCap = opts.lite ? skip : requiredCapitalAtRetirement(core.simInput, lifeStartAge, sim.srsAtRetirement);
+  const totalCap = opts.lite
+    ? skip
+    : requiredCapitalAtRetirement(core.simInput, core.simInput.planningAge, sim.srsAtRetirement);
 
   const tierAge = (tier: BudgetTier) =>
     classicFireAge({ ...core.simInput, expenses: expenses[tier] }, p.withdrawalRate);
@@ -282,7 +353,8 @@ export function runFireEngine(input: FireEngineInput): FireResult {
     },
   ];
 
-  const scenarios = (["conservative", "base", "optimistic"] as const).map((key): ScenarioResult => {
+  const scenarioKeys = opts.lite ? (["base"] as const) : (["conservative", "base", "optimistic"] as const);
+  const scenarios = scenarioKeys.map((key): ScenarioResult => {
     const d = key === "base" ? { returnDelta: 0, inflationDelta: 0 } : p.scenarios[key];
     const grossReturn = p.expectedReturn + d.returnDelta;
     const inflation = p.inflation + d.inflationDelta;
@@ -343,6 +415,70 @@ export function runFireEngine(input: FireEngineInput): FireResult {
     },
     milestones,
     scenarios,
+    housing: input.housing ? housingResult(input.housing, core, sim, ageNow, p.inflation) : null,
+  };
+}
+
+/** Property, loan, CPF and portfolio side by side, year by year, for net worth. */
+function housingResult(
+  h: FireHousing,
+  core: Core,
+  sim: FireSimResult,
+  ageNow: number,
+  inflation: number
+): FireHousingResult {
+  const { value, loan, paidTowards } = h.schedule;
+  const last = value.length - 1;
+  const keysAt = h.keysCollected ? -1 : h.months.keys;
+  const sale = h.sale;
+  const retained = sale ? Math.max(0, sale.grossEquity - core.cpf.saleRefund) - core.saleReleased : 0;
+  const at = (m: number) => {
+    const i = Math.min(last, Math.max(0, m));
+    if (sale && i >= sale.month) {
+      // After a sale: whatever wasn't released is in the next home, bought outright.
+      const growth = (value[sale.month] ?? 0) > 0 ? (value[i] ?? 0) / value[sale.month]! : 1;
+      const v = retained * growth;
+      return { value: v, loan: 0, equity: v };
+    }
+    if (i >= keysAt && (value[i] ?? 0) > 0) {
+      return { value: value[i]!, loan: loan[i]!, equity: value[i]! - loan[i]! };
+    }
+    return { value: paidTowards[i] ?? 0, loan: 0, equity: paidTowards[i] ?? 0 };
+  };
+  const rows = core.cpf.rows;
+  const point = (k: number, age: number, portfolioReal: number): FireWealthPoint => {
+    const idx = Math.pow(1 + inflation, k);
+    const prop = at(Math.round(k * 12));
+    const cpfRow = rows[k];
+    const cpf = cpfRow ? cpfRow.total / idx : null;
+    const equity = prop.equity / idx;
+    return {
+      age,
+      portfolio: portfolioReal,
+      cpf,
+      propertyEquity: equity,
+      propertyValue: prop.value / idx,
+      loan: prop.loan / idx,
+      netWorth: portfolioReal + (cpf ?? 0) + equity,
+    };
+  };
+  const wealth = [point(0, ageNow, Math.max(0, core.simInput.accessibleNow))];
+  sim.years.forEach((y, i) => wealth.push(point(i + 1, y.age, y.portfolioReal)));
+  const now = at(0);
+  return {
+    wealth,
+    cpfHousing: rows.map((r) => ({ age: r.age, principal: r.housingPrincipal, accrued: r.housingAccrued })),
+    cpfHousingMonthly: core.cpf.housingLedger,
+    sale: sale
+      ? {
+          age: Math.round((ageNow + sale.month / 12) * 10) / 10,
+          refund: core.cpf.saleRefund,
+          released: core.saleReleased,
+          grossEquity: sale.grossEquity,
+        }
+      : null,
+    equityNow: now.equity,
+    loanNow: now.loan,
   };
 }
 

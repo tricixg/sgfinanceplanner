@@ -102,6 +102,21 @@ export function FireCpfPlanner({ ctx }: { ctx: FireCtx }) {
               onChange={(v) => update({ salaryGrowth: v })}
               hint={`From ${moneyFull(snapshot.monthlySalary.value)}/mo today. Wage ceiling and age-based rates applied.`}
             />
+            {ctx.bto.housing ? (
+              <div className="fire-field">
+                <div className="fire-field-top">
+                  <span>OA used for housing</span>
+                  <b>{moneyFull(ctx.bto.housing.you.mortgageFromOa)}/mo</b>
+                </div>
+                <div className="fire-field-hint">
+                  From your BTO plan: downpayments and instalments leave OA on the BTO planner’s dates.{" "}
+                  <button type="button" className="fire-link" onClick={() => ctx.go("home")}>
+                    BTO & home
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {ctx.bto.housing ? null : (
             <RangeField
               label="OA used for housing a month"
               kind="money"
@@ -112,7 +127,8 @@ export function FireCpfPlanner({ ctx }: { ctx: FireCtx }) {
               onChange={(v) => update((p) => ({ ...p, cpf: { ...p.cpf, housingMonthly: v } }))}
               hint="Mortgage paid from OA — most HDB owners do this."
             />
-            {plan.cpf.housingMonthly > 0 ? (
+            )}
+            {!ctx.bto.housing && plan.cpf.housingMonthly > 0 ? (
               <RangeField
                 label="Housing loan paid off at"
                 kind="age"

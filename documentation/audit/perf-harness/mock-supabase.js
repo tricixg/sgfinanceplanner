@@ -41,7 +41,27 @@ const store = process.env.MOCK_NO_HOUSEHOLD
       // an already-migrated (v2) user, so /api/state takes the common prefs-only path
       dashboard_state: [{ user_id: USER.id, data: { prefs: {}, _migrated_v2: true }, updated_at: "2026-01-01T00:00:00Z" }],
     };
-const STATEFUL = new Set(["income_categories", "household_members", "dashboard_state"]);
+// MOCK_SEED_BTO=1: a made-up BTO plan, CPF balances and FIRE inputs for fire-bto-e2e.js (no real data).
+if (process.env.MOCK_SEED_BTO && !process.env.MOCK_NO_HOUSEHOLD) {
+  store.dashboard_state[0].data.prefs = { firePlanner: { retirementAge: 50, monthlyContribution: 2500, manualAnnualExpenses: 48000 } };
+  store.user_finance_profile = [{
+    user_id: USER.id, monthly_sal: 7000, salary_credit_day: 25, date_of_birth: "1994-03-15",
+    oa: 60000, sa: 35000, ma: 30000, moo: 0, margin: 0, cash: 0, cc_debt: 0, cashflow_start_ym: "",
+    bto_planner: { tSal: 7000, pSal: 4000, pOA: 40000, tOaGrowthMode: "salary", pOaGrowthMode: "salary" },
+    miles_planner: {},
+  }];
+  store.household_bto_planner = [{
+    household_id: HOUSEHOLD_ID,
+    data: { projectName: "Sample Grove", price: 810000, rate: 2.6, tenure: 25, yrsToKeys: 4, applicationYm: "2026-06",
+      monthsToAFL: 9, optionFee: 2000, legalFee: 650, staggered: false, maxLoanEligible: 0,
+      bookingDateActual: "2026-10-20", aflDateActual: "", keysDateActual: "", keysDateLatest: "",
+      loanAtKeys: "hdb", bankRate: 2.8, bankTenure: 30, mopYears: 10, queueNumber: 0, queueTotal: 0,
+      schemes: { ehg: { enabled: true, amountOverride: null } } },
+  }];
+}
+const STATEFUL = new Set(["income_categories", "household_members", "dashboard_state", "user_finance_profile", "household_bto_planner"]);
+// One row per user/household: writes (upserts) replace it, so a saved change reads back.
+const SINGLE_ROW = new Set(["user_finance_profile", "household_bto_planner"]);
 let inflight = 0;
 let maxInflight = 0;
 // Every call (start time, method, path) since the last reset, so a client can compute the
@@ -111,7 +131,9 @@ const server = http.createServer((req, res) => {
         id: crypto.randomUUID(), created_at: new Date().toISOString(), ...r,
       }));
       const tblW = url.pathname.split("/").pop();
-      if (STATEFUL.has(tblW) && req.method === "POST") store[tblW] = (store[tblW] || []).concat(rows);
+      if (SINGLE_ROW.has(tblW) && (req.method === "POST" || req.method === "PATCH")) {
+        store[tblW] = [{ ...((store[tblW] || [])[0] || {}), ...rows[0] }];
+      } else if (STATEFUL.has(tblW) && req.method === "POST") store[tblW] = (store[tblW] || []).concat(rows);
       if (req.method === "DELETE") return res.end(wantsObject ? "{}" : "[]");
       return res.end(JSON.stringify(wantsObject ? rows[0] : rows));
     }, LATENCY);

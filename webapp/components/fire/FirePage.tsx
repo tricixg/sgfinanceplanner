@@ -4,24 +4,37 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "rea
 import { LoadErrorCallout } from "@/components/app/LoadErrorCallout";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { useAppSession } from "@/contexts/AppSessionContext";
+import { useBtoPlannerData } from "@/hooks/useBtoPlannerData";
 import { useFireData } from "@/hooks/useFireData";
 import { useFirePlan } from "@/hooks/useFirePlan";
-import { runFireEngine, type FireResult } from "@/lib/fire/engine";
+import { resolveBtoPlan, type BtoPlanSources, type ResolvedBtoPlan } from "@/lib/finance/bto-plan";
+import { runFireEngine, type FireEngineInput, type FireResult } from "@/lib/fire/engine";
+import { buildFireHousing, hasBtoPlan, type FireHousing } from "@/lib/fire/housing";
 import { buildExpenseLines, type FireExpenseLine } from "@/lib/fire/expenses";
 import type { FirePlan } from "@/lib/fire/plan";
 import { buildFireSnapshot, type FireSnapshot } from "@/lib/fire/snapshot";
 import { sgtTodayYmd } from "@/lib/time/sgt";
-import type { DashboardState } from "@/lib/types";
+import type { BtoPlannerPrefs, DashboardState } from "@/lib/types";
+import { notifySaveFailed } from "@/lib/ui/notify";
 import { FireBridge } from "./FireBridge";
 import { FireCalculator } from "./FireCalculator";
 import { FireCpfPlanner } from "./FireCpfPlanner";
 import { FireExpensePlanner } from "./FireExpensePlanner";
+import { FireHome } from "./FireHome";
 import { FireInvestments } from "./FireInvestments";
 import { FireOverview } from "./FireOverview";
 import { FireScenarios } from "./FireScenarios";
 import { RangeField } from "./shared";
 
-export type FireView = "overview" | "calculator" | "expenses" | "investments" | "cpf" | "bridge" | "scenarios";
+export type FireView =
+  | "overview"
+  | "calculator"
+  | "expenses"
+  | "investments"
+  | "cpf"
+  | "home"
+  | "bridge"
+  | "scenarios";
 
 const VIEWS: { value: FireView; label: string; compact?: string }[] = [
   { value: "overview", label: "Overview" },
@@ -29,6 +42,7 @@ const VIEWS: { value: FireView; label: string; compact?: string }[] = [
   { value: "expenses", label: "Expenses" },
   { value: "investments", label: "Investments" },
   { value: "cpf", label: "CPF & SRS", compact: "CPF" },
+  { value: "home", label: "BTO & home", compact: "Home" },
   { value: "bridge", label: "Retirement bridge", compact: "Bridge" },
   { value: "scenarios", label: "Scenarios" },
 ];
@@ -44,6 +58,31 @@ export type FireCtx = {
   /** Set the target budget's annual total (today's dollars) — scales the expense plan. */
   setAnnualExpenses: (annual: number) => void;
   go: (view: FireView) => void;
+  bto: FireBtoCtx;
+  /** The engine's inputs without housing — for what-if runs on the same assumptions. */
+  engineInput: Omit<FireEngineInput, "housing">;
+};
+
+/**
+ * The BTO planner as the FIRE page sees it. `plan` is the BTO planner's own calculation
+ * (resolveBtoPlan); `housing` is that plan placed on the FIRE timeline. A what-if `draft` changes
+ * the BTO planner's settings for this page only until it is saved — through the BTO planner's own
+ * save path, so there is never a second copy of the plan.
+ */
+export type FireBtoCtx = {
+  ready: boolean;
+  loadError: string | null;
+  reload: () => void;
+  sources: BtoPlanSources;
+  plan: ResolvedBtoPlan | null;
+  housing: FireHousing | null;
+  /** Saved BTO planner settings. */
+  saved: BtoPlannerPrefs;
+  draft: BtoPlannerPrefs | null;
+  setDraft: (patch: Partial<BtoPlannerPrefs>) => void;
+  discardDraft: () => void;
+  saveDraft: () => Promise<void>;
+  saving: boolean;
 };
 
 function initialView(): FireView {
@@ -52,12 +91,78 @@ function initialView(): FireView {
   return VIEWS.some((x) => x.value === v) ? (v as FireView) : "overview";
 }
 
-export function FirePage({ state }: { state: DashboardState }) {
+export function FirePage({
+  state,
+  setState,
+}: {
+  state: DashboardState;
+  setState: (s: DashboardState | ((p: DashboardState) => DashboardState)) => void;
+}) {
   const user = useAppSession();
   const signedIn = Boolean(user?.id);
   const todayYmd = sgtTodayYmd();
   const { plan, update, status, cloud } = useFirePlan(user?.id);
   const data = useFireData(state, user?.id, todayYmd);
+
+  // The BTO planner's data, read through the same hook the BTO tab uses (saved plan, the
+  // household's shared fields, partner's live CPF, logged contributions and payments).
+  const btoData = useBtoPlannerData(state, setState);
+  const btoReady =
+    !btoData.household.loading &&
+    !btoData.partnerCpfLoading &&
+    !btoData.sharedBtoLoading &&
+    !(btoData.household.paired && btoData.partnerCpf == null);
+  const [btoDraft, setBtoDraftState] = useState<BtoPlannerPrefs | null>(null);
+  const [btoSaving, setBtoSaving] = useState(false);
+  const btoPrefs = btoDraft ?? btoData.savedPrefs;
+  const btoSources = useMemo<BtoPlanSources>(
+    () => ({
+      prefs: btoPrefs,
+      selfOA: state.oa,
+      partnerOALive: btoData.partnerOALive,
+      contribOA: { self: btoData.selfMonthlyFromContrib, partner: btoData.partnerMonthlyFromContrib },
+      dateOfBirth: state.dateOfBirth,
+      loans: state.loans,
+      otherLoans: state.otherLoans,
+      payments: btoData.btoPayments,
+      todayYmd,
+    }),
+    [
+      btoPrefs,
+      state.oa,
+      state.dateOfBirth,
+      state.loans,
+      state.otherLoans,
+      btoData.partnerOALive,
+      btoData.selfMonthlyFromContrib,
+      btoData.partnerMonthlyFromContrib,
+      btoData.btoPayments,
+      todayYmd,
+    ]
+  );
+  const deferredBtoSources = useDeferredValue(btoSources);
+  const btoPlan = useMemo(
+    () => (signedIn && btoReady && deferredBtoSources.prefs.price > 0 ? resolveBtoPlan(deferredBtoSources) : null),
+    [signedIn, btoReady, deferredBtoSources]
+  );
+  const setBtoDraft = useCallback(
+    (patch: Partial<BtoPlannerPrefs>) => setBtoDraftState((prev) => ({ ...(prev ?? btoData.savedPrefs), ...patch })),
+    [btoData.savedPrefs]
+  );
+  const saveBtoDraft = useCallback(async () => {
+    if (!btoDraft) return;
+    setBtoSaving(true);
+    try {
+      await btoData.savePrefs(btoDraft);
+      setBtoDraftState(null);
+      console.info("[FirePage] BTO what-if saved to the BTO plan");
+    } catch (e) {
+      console.error("[FirePage] BTO save failed", e);
+      notifySaveFailed("your BTO plan", e);
+    } finally {
+      setBtoSaving(false);
+    }
+  }, [btoDraft, btoData]);
   const [view, setView] = useState<FireView>("overview");
   useEffect(() => setView(initialView()), []);
 
@@ -91,21 +196,32 @@ export function FirePage({ state }: { state: DashboardState }) {
     [snapshot.spendingCategories.value, deferredPlan]
   );
 
-  const result = useMemo(
-    () =>
-      runFireEngine({
-        plan: deferredPlan,
-        ageNow: snapshot.age.value,
-        cohortYear: snapshot.cohortYear,
-        todayYmd,
-        accessibleNow: snapshot.accessible.total,
-        monthlyContribution: snapshot.monthlyContribution.value,
-        monthlySalary: snapshot.monthlySalary.value,
-        cpf: snapshot.cpf.value,
-        expenseLines: lines,
-      }),
+  const housing = useMemo(() => {
+    if (!hasBtoPlan(btoPlan) || !deferredPlan.housing.includeBto || snapshot.isSample) return null;
+    const ageNow = snapshot.age.value ?? 35;
+    return buildFireHousing(btoPlan, deferredPlan.housing, {
+      ageNow,
+      planningAge: Math.max(deferredPlan.planningAge, Math.ceil(ageNow) + 1),
+      inflation: deferredPlan.inflation,
+    });
+  }, [btoPlan, deferredPlan.housing, deferredPlan.planningAge, deferredPlan.inflation, snapshot.isSample, snapshot.age.value]);
+
+  const engineInput = useMemo<Omit<FireEngineInput, "housing">>(
+    () => ({
+      plan: deferredPlan,
+      ageNow: snapshot.age.value,
+      cohortYear: snapshot.cohortYear,
+      todayYmd,
+      accessibleNow: snapshot.accessible.total,
+      monthlyContribution: snapshot.monthlyContribution.value,
+      monthlySalary: snapshot.monthlySalary.value,
+      cpf: snapshot.cpf.value,
+      expenseLines: lines,
+    }),
     [deferredPlan, snapshot, todayYmd, lines]
   );
+
+  const result = useMemo(() => runFireEngine({ ...engineInput, housing }), [engineInput, housing]);
 
   const setAnnualExpenses = useCallback(
     (annual: number) => {
@@ -125,7 +241,22 @@ export function FirePage({ state }: { state: DashboardState }) {
     [result.expenses, plan.targetTier, plan.expenseScale, update]
   );
 
-  const ctx: FireCtx = { plan, update, result, snapshot, lines, state, signedIn, setAnnualExpenses, go };
+  const bto: FireBtoCtx = {
+    ready: btoReady,
+    loadError: btoData.loadError,
+    reload: btoData.reloadFailed,
+    sources: btoSources,
+    plan: btoPlan,
+    housing,
+    saved: btoData.savedPrefs,
+    draft: btoDraft,
+    setDraft: setBtoDraft,
+    discardDraft: () => setBtoDraftState(null),
+    saveDraft: saveBtoDraft,
+    saving: btoSaving,
+  };
+  const ctx: FireCtx = { plan, update, result, snapshot, lines, state, signedIn, setAnnualExpenses, go, bto, engineInput };
+  const loading = data.loading || (signedIn && !btoReady);
 
   const saveLabel =
     status === "saving" ? "Saving…" : status === "error" ? "Not saved" : status === "saved" ? (cloud ? "Saved" : "Saved in this browser") : "";
@@ -160,13 +291,33 @@ export function FirePage({ state }: { state: DashboardState }) {
         </span>
       </div>
 
-      <MissingDataPrompts ctx={ctx} loading={data.loading} />
+      {btoDraft ? (
+        <div className="callout fire-sample fire-whatif" role="status">
+          <span className="ico">What-if</span>
+          <span>
+            Every figure on this page is using <b>unsaved BTO changes</b>
+            {btoDraft.price !== btoData.savedPrefs.price ? ` (price ${moneyShort(btoDraft.price)})` : ""}. Save
+            them to your BTO plan, or discard to go back to the saved plan.
+          </span>
+          <span className="fire-whatif-actions">
+            <button type="button" className="btn sm" onClick={() => void saveBtoDraft()} disabled={btoSaving || Boolean(btoData.loadError)}>
+              {btoSaving ? "Saving…" : "Save to BTO plan"}
+            </button>
+            <button type="button" className="btn ghost sm" onClick={() => setBtoDraftState(null)} disabled={btoSaving}>
+              Discard
+            </button>
+          </span>
+        </div>
+      ) : null}
 
-      {view === "overview" ? <FireOverview ctx={ctx} loading={data.loading} /> : null}
+      <MissingDataPrompts ctx={ctx} loading={loading} />
+
+      {view === "overview" ? <FireOverview ctx={ctx} loading={loading} /> : null}
       {view === "calculator" ? <FireCalculator ctx={ctx} /> : null}
       {view === "expenses" ? <FireExpensePlanner ctx={ctx} /> : null}
       {view === "investments" ? <FireInvestments ctx={ctx} /> : null}
       {view === "cpf" ? <FireCpfPlanner ctx={ctx} /> : null}
+      {view === "home" ? <FireHome ctx={ctx} loading={loading} /> : null}
       {view === "bridge" ? <FireBridge ctx={ctx} /> : null}
       {view === "scenarios" ? <FireScenarios ctx={ctx} /> : null}
 
@@ -327,6 +478,10 @@ export function PlanControls({ ctx, title = "Your plan" }: { ctx: FireCtx; title
       />
     </div>
   );
+}
+
+function moneyShort(n: number): string {
+  return `$${Math.round(n).toLocaleString("en-US")}`;
 }
 
 function pctShort(r: number): string {
