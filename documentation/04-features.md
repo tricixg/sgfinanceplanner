@@ -119,6 +119,18 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 | UI | [webapp/components/tabs/TabYear.tsx](../webapp/components/tabs/TabYear.tsx) |
 | lib | [webapp/lib/finance/projections.ts](../webapp/lib/finance/projections.ts), [webapp/lib/finance/wealth.ts](../webapp/lib/finance/wealth.ts) |
 
+### FIRE Planner (`/fire`)
+
+**Purpose:** When the user could retire early in Singapore: FIRE numbers (Lean, Regular, Fat, Coast, Barista), investment and CPF projections, SRS, and the bridge from the retirement age to CPF LIFE. Full reference: [11-fire-planner.md](./11-fire-planner.md).
+
+| Layer | Location |
+|-------|----------|
+| UI | [components/fire/](../webapp/components/fire/) (`FirePage` + one file per view, `shared.tsx`) |
+| Data | `useFireData` (`wealthSummary`, `usePageSavings`, `useCardStatements`, `useCashflowAnalytics` over 12 months, Budget investing), `useFirePlan` (`prefs.firePlanner`) |
+| lib | [webapp/lib/fire/](../webapp/lib/fire/) — pure calculation layer with tests |
+
+Plan inputs are stored in `dashboard_state.data.prefs.firePlanner`; CPF balance edits go through `saveProfile` (shared with CPF Outlook). No new tables.
+
 ### BTO Planner (`/bto`)
 
 **Purpose:** Flat price, grants, loan, downpayment, cash required. A **Payments** section is where BTO payments are logged (stage → item → amount → CPF OA or cash; the option fee is cash-only, grants are CPF-only), reconciled against each stage's bills (Booking, Sign AFL, Key collection, Mortgage) at gross CPF-statement amounts, and deleted from the household payment history (your own rows; your partner manages theirs). Logged payments also feed the projection: bills already paid aren't drawn again, and grant credits still in OA aren't double-counted.

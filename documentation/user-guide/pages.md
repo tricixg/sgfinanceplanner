@@ -126,6 +126,24 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 
 ---
 
+### FIRE Planner
+
+**Purpose:** See **when you could retire early** in Singapore, and whether your own investments can carry you until CPF LIFE starts.
+
+**You’ll see:**
+
+- **Overview** — FIRE progress, your estimated FIRE age, and what’s accessible now vs locked in CPF and SRS. Every figure is tagged with where it came from (your records, Budget, entered here, sample).
+- **FIRE calculator** — Lean, Regular, Fat, Coast and Barista FIRE numbers; a 3% / 3.5% / 4% / custom withdrawal-rate comparison.
+- **Expenses** — your recorded spending, line by line: set what each line costs in retirement, mark lines that stop when you stop working, add new ones. Choose a Basic, Comfortable or Premium budget.
+- **Investments** — how contributions and growth build your portfolio, in today’s and future dollars, and what fees cost.
+- **CPF & SRS** — CPF balances by age, your Retirement Account at 55 against the BRS/FRS/ERS, and CPF LIFE payouts for start ages 65–70. Enter your SRS here.
+- **Retirement bridge** — the money needed from retirement to CPF LIFE, who pays each year, and a 25% market-fall test.
+- **Scenarios** — conservative, base and optimistic cases side by side.
+
+**Typical use:** Set a target retirement age and budget, then see what changes the answer. No date of birth or spending yet? The page asks for your age and a yearly figure, or lets you explore with clearly labelled sample figures. Your inputs are saved automatically and never change your recorded expenses.
+
+---
+
 ### BTO Planner
 
 **Purpose:** Plan a **BTO flat purchase** in Singapore.

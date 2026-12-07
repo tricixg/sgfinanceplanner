@@ -19,6 +19,7 @@ export type AppRouteId =
   | "now"
   | "year"
   | "bto"
+  | "fire"
   | "miles"
   | "benefits"
   | "oncall"
@@ -48,6 +49,7 @@ export type NavIcon =
   | "card"
   | "pie"
   | "shield"
+  | "flame"
   | "coins"
   | "user";
 
@@ -138,6 +140,14 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         icon: "growth",
         summary:
           "Wealth growth scenarios using budget, CPF, and investment assumptions.",
+      },
+      {
+        id: "fire",
+        label: "FIRE Planner",
+        href: "/fire",
+        icon: "flame",
+        summary:
+          "When you could retire early: FIRE number, CPF and SRS, and the bridge to CPF LIFE.",
       },
       {
         id: "bto",
