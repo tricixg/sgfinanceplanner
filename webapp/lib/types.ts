@@ -241,6 +241,11 @@ export type BtoPlannerPrefs = {
   /** Bank loan interest % p.a. and tenure (years) — used when loanAtKeys === "bank". */
   bankRate: number;
   bankTenure: number;
+  /**
+   * Minimum occupation period in years, counted from key collection: 5 for Standard flats, 10 for
+   * Plus and Prime flats. The flat can't be sold before it ends.
+   */
+  mopYears: number;
   schemes: BTOSchemeSelection;
 };
 

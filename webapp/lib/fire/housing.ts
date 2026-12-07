@@ -3,7 +3,8 @@ import { btoLoanSchedule, type ResolvedBtoPlan } from "@/lib/finance/bto-plan";
 import type { BtoPaymentRow } from "@/lib/finance/bto-reconcile";
 import type { BTOStageId } from "@/lib/finance/bto";
 import { CPF_BASE_RATES } from "@/lib/finance/cpf-interest";
-import type { FireHousingSettings } from "./plan";
+import { btoMopEndYmd } from "@/lib/finance/bto";
+import { MONETISE_AGE_RANGE, type FireHousingSettings } from "./plan";
 
 /**
  * Translates the BTO planner's plan into what the FIRE engine needs, from YOUR side of the
@@ -26,7 +27,7 @@ export const CPF_HOUSING_ACCRUED_RATE = CPF_BASE_RATES.oa;
 
 export type FireHousingEvent = {
   month: number;
-  key: BTOStageId | "renovation" | "sale";
+  key: BTOStageId | "renovation" | "mop" | "sale";
   label: string;
   /** Your cash for this event (nominal). */
   cash: number;
@@ -99,8 +100,19 @@ export type FireHousing = {
     /** Before the keys: what you've paid towards the flat so far (your share, gross). */
     paidTowards: number[];
   };
+  /**
+   * Minimum occupation period, from the BTO planner: the flat can't be sold before it ends.
+   * endMonth is from now (negative once past).
+   */
+  mop: { years: number; endMonth: number; endYmd: string; endAge: number; ended: boolean };
   /** The optional sale (monetise scenario). The engine settles the CPF refund and the proceeds. */
   sale: { month: number; grossEquity: number; releaseShare: number } | null;
+  /**
+   * How the sale age you chose was applied (null when the sale scenario is off): "ok", moved to
+   * the end of the MOP ("after-mop"), or not modelled because the MOP ends after the CPF
+   * projection's last sale age or the planning horizon ("mop-too-late").
+   */
+  saleStatus: { requestedAge: number; age: number | null; reason: "ok" | "after-mop" | "mop-too-late" } | null;
 };
 
 export type FireHousingContext = {
@@ -227,11 +239,34 @@ export function buildFireHousing(
   const youFromOa = householdFromOa * yourOaShare;
   const youCash = householdCash * share;
 
-  const sale =
-    settings.monetise && settings.monetiseAge > ctx.ageNow
-      ? Math.round((settings.monetiseAge - ctx.ageNow) * 12)
-      : null;
-  const saleMonth = sale != null && sale > kcOffsetMonths && sale < N ? sale : null;
+  // --- Minimum occupation period: no sale before it ends ---
+  const keysAt = keysCollected ? -monthsSinceKeys : kcOffsetMonths;
+  const mopEndMonth = keysAt + Math.round(p.mopYears * 12);
+  const mop = {
+    years: p.mopYears,
+    endMonth: mopEndMonth,
+    endYmd: btoMopEndYmd(plan.milestones.keysYmd, p.mopYears),
+    endAge: ctx.ageNow + mopEndMonth / 12,
+    ended: mopEndMonth <= 0,
+  };
+  if (mopEndMonth > 0 && mopEndMonth < N) {
+    events.push({ month: mopEndMonth, key: "mop", label: `Minimum occupation period ends (${p.mopYears} years)`, cash: 0, cpf: 0, grant: 0, done: false });
+  }
+
+  let saleMonth: number | null = null;
+  let saleStatus: FireHousing["saleStatus"] = null;
+  if (settings.monetise) {
+    const requested = Math.max(1, Math.round((settings.monetiseAge - ctx.ageNow) * 12));
+    const earliest = Math.max(requested, mopEndMonth, kcOffsetMonths + 1);
+    // The CPF projection (and so the refund) runs to MONETISE_AGE_RANGE.max.
+    const lastSaleMonth = Math.min(N - 1, Math.floor((MONETISE_AGE_RANGE.max - ctx.ageNow) * 12));
+    if (earliest <= lastSaleMonth) saleMonth = earliest;
+    saleStatus = {
+      requestedAge: settings.monetiseAge,
+      age: saleMonth != null ? Math.round((ctx.ageNow + saleMonth / 12) * 10) / 10 : null,
+      reason: saleMonth == null ? "mop-too-late" : saleMonth > requested && mopEndMonth >= requested ? "after-mop" : "ok",
+    };
+  }
   const ownedUntil = saleMonth ?? N; // exclusive
 
   for (let m = Math.max(0, firstInstalment); m <= lastInstalment && m < ownedUntil; m++) {
@@ -247,7 +282,6 @@ export function buildFireHousing(
   const value = new Array<number>(N).fill(0);
   const loan = new Array<number>(N).fill(0);
   const paidTowards = new Array<number>(N).fill(0);
-  const keysAt = keysCollected ? -monthsSinceKeys : kcOffsetMonths;
   for (let m = 0; m < N; m++) {
     if (m >= keysAt) {
       value[m] = share * p.price * Math.pow(1 + settings.appreciation, (m - keysAt) / 12);
@@ -342,6 +376,8 @@ export function buildFireHousing(
       loan,
       paidTowards,
     },
+    mop,
     sale: saleInfo,
+    saleStatus,
   };
 }

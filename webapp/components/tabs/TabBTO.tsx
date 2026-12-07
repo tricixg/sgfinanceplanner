@@ -20,11 +20,15 @@ import { BtoOATimelineChart } from "@/components/bto/BtoOATimelineChart";
 import { BtoPaymentsPanel } from "@/components/bto/BtoPaymentsPanel";
 import { reconcileBtoPayments } from "@/lib/finance/bto-reconcile";
 import { resolveBtoPlan } from "@/lib/finance/bto-plan";
+import { btoMopEndYmd } from "@/lib/finance/bto";
 import type { CpfBtoStage } from "@/lib/cpf/types";
 import { useBtoPlannerData } from "@/hooks/useBtoPlannerData";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import { notifySaveFailed } from "@/lib/ui/notify";
 import { LoadErrorCallout } from "@/components/app/LoadErrorCallout";
+
+/** HDB minimum occupation periods: Standard flats 5 years, Plus and Prime flats 10. */
+const MOP_CHOICES = [5, 10];
 
 type Props = {
   state: DashboardState;
@@ -240,6 +244,7 @@ export function TabBTO({ state: S, setState }: Props) {
   const { loanTerms, result: b } = plan;
   const effectivePOA = plan.partnerOA;
   const { bookingOffsetMonths, aflOffsetMonths, kcOffsetMonths, latestKcOffsetMonths } = plan.offsets;
+  const mopEndYmd = btoMopEndYmd(plan.milestones.keysYmd, p.mopYears);
 
   const activeSchemes = useMemo(
     () => enabledSchemeRows(p.schemes, { tSal: p.tSal, pSal: p.pSal }),
@@ -526,6 +531,22 @@ export function TabBTO({ state: S, setState }: Props) {
               />
             </label>
             <label className="bto-field">
+              Minimum occupation period
+              <select
+                value={p.mopYears}
+                onChange={(e) => updatePrefs({ mopYears: +e.target.value })}
+              >
+                {!MOP_CHOICES.includes(p.mopYears) && (
+                  <option value={p.mopYears}>{p.mopYears} years</option>
+                )}
+                <option value={5}>5 years: Standard flat</option>
+                <option value={10}>10 years: Plus or Prime flat</option>
+              </select>
+              <span className="note">
+                From key collection: can&apos;t sell before {formatYmdLabel(mopEndYmd)}
+              </span>
+            </label>
+            <label className="bto-field">
               Queue number
               <DecimalInput
                 value={p.queueNumber}
@@ -763,6 +784,9 @@ export function TabBTO({ state: S, setState }: Props) {
             <div className="lbl">Est. key collection</div>
             <div className="val">{stageDateLabel(keysStage)}</div>
             {latestKcLabel && <div className="note">Latest: {latestKcLabel}</div>}
+            <div className="note">
+              {p.mopYears}-year MOP: can sell from {formatYmdLabel(mopEndYmd)}
+            </div>
           </div>
           <div className="stat">
             <div className="lbl">List price</div>

@@ -45,6 +45,9 @@ const fail = (m) => {
   const btoText = (await page.locator("main").innerText()).replace(/\s+/g, " ");
   const mortMatch = btoText.match(/\$[\d,]+(?:\.\d+)?\/mo/);
   log("BTO tab instalment:", mortMatch?.[0]);
+  const mopNote = btoText.match(/MOP: can sell from [^.]*?\d{4}/)?.[0];
+  if (!mopNote) fail("BTO tab doesn't show when the minimum occupation period ends");
+  else log("BTO tab MOP:", mopNote);
   await page.screenshot({ path: path.join(OUT, "01-bto.png"), fullPage: false });
 
   // 2. FIRE overview reads the plan.
@@ -116,6 +119,16 @@ const fail = (m) => {
   log("FIRE after reload:", inst3);
   if (inst3 !== inst2) fail(`FIRE after reload shows ${inst3}, expected ${inst2}`);
   log("scenario row:", await tableRow("Estimated FIRE age"));
+
+  // 10. Minimum occupation period: on the timeline, and a sale can't be planned before it ends.
+  const timeline = (await page.locator(".card", { hasText: "Purchase timeline" }).innerText()).replace(/\s+/g, " ");
+  const mopLine = timeline.match(/Minimum occupation period ends [^·]*· age [\d.]+/)?.[0];
+  if (!mopLine) fail("timeline doesn't show the end of the minimum occupation period");
+  else log("timeline:", mopLine);
+  await page.getByLabel("I plan to sell or downgrade and use the equity for retirement").check();
+  await page.waitForSelector("text=/Not before the 10-year minimum occupation period ends/", { timeout: 10000 });
+  log("sale settings respect the 10-year MOP");
+  await page.screenshot({ path: path.join(OUT, "06-fire-home-mop.png"), fullPage: true });
   log("CPF row:", await tableRow("Withdrawable at 55"));
 
   const relevant = errors.filter((e) => !/favicon|Failed to load resource/.test(e));

@@ -153,6 +153,47 @@ describe("buildFireHousing", () => {
   });
 });
 
+describe("minimum occupation period", () => {
+  it("puts the end of the MOP on the timeline, 10 years after the keys by default", () => {
+    const { h } = housingFor();
+    expect(h.mop.years).toBe(10);
+    expect(h.mop.endMonth).toBe(h.months.keys + 120);
+    expect(h.mop.endAge).toBeCloseTo(AGE + h.mop.endMonth / 12, 5);
+    expect(h.events.find((e) => e.key === "mop")?.month).toBe(h.mop.endMonth);
+  });
+
+  it("moves a sale planned inside the MOP to the day it ends", () => {
+    const { h } = housingFor(sampleSources(), { monetise: true, monetiseAge: 45 });
+    expect(h.mop.endAge).toBeGreaterThan(45);
+    expect(h.sale?.month).toBe(h.mop.endMonth);
+    expect(h.saleStatus).toMatchObject({ requestedAge: 45, reason: "after-mop" });
+    expect(h.saleStatus!.age).toBeCloseTo(h.mop.endAge, 0);
+    // No housing costs or instalments once sold.
+    expect(h.schedule.oaDraws[h.mop.endMonth]).toBe(0);
+  });
+
+  it("keeps a sale planned after the MOP, and a 5-year MOP allows an earlier one", () => {
+    const after = housingFor(sampleSources(), { monetise: true, monetiseAge: 55 }).h;
+    expect(after.saleStatus).toMatchObject({ reason: "ok", age: 55 });
+    const standard = housingFor(sampleSources({ prefs: samplePrefs({ mopYears: 5 }) }), { monetise: true, monetiseAge: 45 }).h;
+    expect(standard.mop.endMonth).toBe(standard.months.keys + 60);
+    expect(standard.saleStatus).toMatchObject({ reason: "ok", age: 45 });
+  });
+
+  it("doesn't model a sale when the MOP ends after the CPF projection's last sale age", () => {
+    const plan = resolveBtoPlan(sampleSources());
+    const h = buildFireHousing(plan, settings({ monetise: true, monetiseAge: 65 }), { ageNow: 62, planningAge: 95, inflation: 0.025 });
+    expect(h.mop.endAge).toBeGreaterThan(70);
+    expect(h.sale).toBeNull();
+    expect(h.saleStatus).toMatchObject({ reason: "mop-too-late", age: null });
+  });
+
+  it("the engine sells at the end of the MOP, not at the age asked for", () => {
+    const { r, h } = fireWith({}, { monetise: true, monetiseAge: 45 });
+    expect(r.housing!.sale!.age).toBeCloseTo(h.mop.endAge, 0);
+  });
+});
+
 describe("FIRE engine with the BTO plan (acceptance criteria)", () => {
   const { r: base, h } = fireWith();
   const noFlat = runFireEngine({ ...engineInput(), housing: null });

@@ -160,15 +160,15 @@ planning age 95, retirement age 50, Barista income $1,500 a month.
 
 ## Tests
 
-`webapp/lib/fire/*.test.ts` (93 tests) cover compounding, fees, nominal and real conversion, FIRE
+`webapp/lib/fire/*.test.ts` (98 tests) cover compounding, fees, nominal and real conversion, FIRE
 formulas, expense tiers and classification, CPF allocation, MediSave cap, RA formation, the 55
 withdrawal, CPF LIFE deferral, drawdown order, depletion, the shock, required capital, classic and
 CPF-aware FIRE ages, the snapshot data hierarchy, and zero/negative/missing input handling.
-`housing.test.ts` (23) covers the BTO integration: the plan matches `computeBTO`, no double counting
+`housing.test.ts` (28) covers the BTO integration: the plan matches `computeBTO`, no double counting
 of OA mortgage payments, the cash/CPF split, key-collection timing, property value and loan, the CPF
 refund ledger and its cap at the sale proceeds, grants, the after-keys investing override, price
-scenarios and the live link (a price change moves every figure).
-`webapp/lib/finance/bto-plan.test.ts` (6) checks that `resolveBtoPlan` gives what the BTO tab gave
+scenarios, the minimum occupation period (sale moved to its end, or not modelled past 70) and the live link (a price change moves every figure).
+`webapp/lib/finance/bto-plan.test.ts` (8) checks that `resolveBtoPlan` gives what the BTO tab gave
 before the refactor. The browser test `documentation/audit/perf-harness/fire-bto-e2e.js` runs the
 whole loop against the mock (see that README).
 `webapp/components/fire/shared.test.ts` covers formatters and chart-label placement.
@@ -203,10 +203,11 @@ runFireEngine({ ...input, housing })     projectCpf (OA draws, refund ledger) + 
 - **Live link.** FIRE recalculates whenever the BTO plan changes: on the BTO tab (saved prefs
   dispatch `profile:changed`, and FirePage re-reads them), or in the **BTO what-if** on the BTO & home
   view. The what-if is an unsaved draft of the BTO planner's own `BtoPlannerPrefs` (price, rate,
-  tenure, grant, years to keys, loan type, staggered scheme, incomes). **Save to BTO plan** writes it
+  tenure, grant, years to keys, loan type, staggered scheme, minimum occupation period, incomes). **Save to BTO plan** writes it
   through the BTO planner's own `savePrefs` (profile + shared household plan); **Discard** drops it.
   While a draft is open, every FIRE view uses it and a banner says so.
 - Triggers that move the FIRE figures: price, downpayment (via the staggered scheme and loan type),
+  minimum occupation period (when the sale scenario is on),
   CPF OA balances and growth, tenure, rate, grants, years to keys / key collection date, both
   incomes (household income drives the CPF-first split and your default share), FIRE expenses and
   investing.
@@ -222,6 +223,7 @@ runFireEngine({ ...input, housing })     projectCpf (OA draws, refund ledger) + 
 | Grants (`schemes`, EHG) | `grantCredits` into OA, then out as part of the downpayment; never cash |
 | `payments` (logged rows) | stages already paid aren't drawn again; your logged OA use seeds the refund ledger (`cpfUsedBefore`) |
 | `tSal` / `pSal` | default share = your income ÷ household income (`autoHousingShare`) |
+| `mopYears` (shared household field, default 10) | `mop.endMonth` = keys + MOP; on the timeline; the earliest month a sale can be modelled |
 | `result.tOAAfterKC` | "Your OA right after key collection" |
 | — (FIRE settings) | share override, mortgage from OA, renovation, rent saved, home costs, investing after keys, appreciation, sell/downgrade |
 
@@ -271,7 +273,10 @@ isn't ignored.
 
 ### Sell or downgrade (optional)
 
-Off by default. At the chosen age (45–70), gross equity = value − loan; the CPF refund (principal
+Off by default. The sale happens at the chosen age (45–70), or when the **minimum occupation
+period** ends if that's later. The MOP comes from the BTO planner: 10 years from key collection by
+default (Plus and Prime flats), 5 for Standard flats. If the MOP ends after 70, the last age the
+CPF projection covers, the sale isn't modelled and the settings say so. Gross equity = value − loan; the CPF refund (principal
 + accrued, capped) goes back to OA; `releaseShare` of what's left goes to the portfolio; the rest is
 assumed to be in the next home, bought outright, and stays in net worth.
 
@@ -301,7 +306,7 @@ FIRE progress and FIRE age. Every other assumption is the same.
   grown at the chosen appreciation rate.
 - Rent today, renovation, S&CC and property tax aren't recorded elsewhere: they're FIRE housing
   settings (default 0).
-- The MOP, resale levy, HDB concessionary-rate changes, bank-loan refinancing after keys and selling
+- The resale levy, HDB concessionary-rate changes, bank-loan refinancing after keys and selling
   costs aren't modelled. The sale's CPF refund is modelled only up to age 70 (the CPF projection's end).
 - The partner's FIRE plan isn't modelled; only your share is.
 - The BTO tab's price finder doesn't apply logged payments the way the main projection does

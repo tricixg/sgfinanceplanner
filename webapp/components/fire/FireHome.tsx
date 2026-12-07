@@ -405,6 +405,22 @@ function WhatIfCard({ ctx }: { ctx: FireCtx }) {
             <input type="checkbox" checked={p.staggered} onChange={(e) => set({ staggered: e.target.checked })} />
             <span>Staggered Downpayment Scheme (5% at AFL, 20% at keys)</span>
           </label>
+          <div className="fire-field">
+            <div className="fire-field-top">
+              <label htmlFor="fire-mop">Minimum occupation period</label>
+              <select
+                id="fire-mop"
+                className="fire-select"
+                value={p.mopYears}
+                onChange={(e) => set({ mopYears: Number(e.target.value) })}
+              >
+                {p.mopYears !== 5 && p.mopYears !== 10 ? <option value={p.mopYears}>{p.mopYears} years</option> : null}
+                <option value={5}>5 years: Standard</option>
+                <option value={10}>10 years: Plus or Prime</option>
+              </select>
+            </div>
+            <div className="fire-field-hint">From key collection. The flat can’t be sold before it ends.</div>
+          </div>
         </div>
         <div>
           <RangeField
@@ -672,6 +688,14 @@ function TimelineColumns({ ctx, h, monthLabel }: { ctx: FireCtx; h: FireHousing;
           <li>
             <b>Investing {money(investAfterKeys(ctx, h))} a month</b>
             <small>while you work; after retirement the instalments come from OA, then the portfolio</small>
+          </li>
+          <li>
+            <b>Minimum occupation period ends</b>
+            <small>
+              {h.mop.ended
+                ? `Ended ${formatMonthLabel(h.mop.endYmd.slice(0, 7))}`
+                : `${formatMonthLabel(h.mop.endYmd.slice(0, 7))} · age ${ageLabel(Math.round(h.mop.endAge * 10) / 10)} · ${h.mop.years} years after keys; no sale before this`}
+            </small>
           </li>
           <li>
             <b>Loan paid off</b>
@@ -1004,7 +1028,7 @@ function WealthChart({ ctx, h }: { ctx: FireCtx; h: FireHousing }) {
       <p className="card-sub">
         CPF stops at 70: after that the Retirement Account is paid out as CPF LIFE income, which the portfolio line
         already includes. Property equity assumes {pctFlex(plan.housing.appreciation)} a year
-        {plan.housing.monetise ? `, and the flat is sold at ${plan.housing.monetiseAge}` : ""}.
+        {r.housing?.sale ? `, and the flat is sold at ${ageLabel(r.housing.sale.age)}` : ""}.
       </p>
     </>
   );
@@ -1015,6 +1039,22 @@ function SettingsCard({ ctx }: { ctx: FireCtx }) {
   const hs = plan.housing;
   const set = (patch: Partial<FireHousingSettings>) => update((p) => ({ ...p, housing: { ...p.housing, ...patch } }));
   const auto = bto.plan ? autoHousingShare(bto.plan) : 1;
+  const mop = bto.housing?.mop ?? null;
+  const st = bto.housing?.saleStatus ?? null;
+  const mopHint = mop
+    ? mop.ended
+      ? `The ${mop.years}-year minimum occupation period ended ${formatMonthLabel(mop.endYmd.slice(0, 7))}.`
+      : `Not before the ${mop.years}-year minimum occupation period ends: ${formatMonthLabel(mop.endYmd.slice(0, 7))}, age ${ageLabel(Math.round(mop.endAge * 10) / 10)}.`
+    : "After the minimum occupation period.";
+  const saleNote =
+    st?.reason === "after-mop" && st.age != null ? (
+      <b>Modelled at {ageLabel(st.age)}, when the minimum occupation period ends.</b>
+    ) : st?.reason === "mop-too-late" ? (
+      <b className="neg">
+        Not modelled: the minimum occupation period ends after {MONETISE_AGE_RANGE.max}, the last age the CPF projection
+        covers.
+      </b>
+    ) : null;
   return (
     <div className="card fire-controls">
       <div className="card-head">
@@ -1083,7 +1123,7 @@ function SettingsCard({ ctx }: { ctx: FireCtx }) {
           </label>
           {hs.monetise ? (
             <>
-              <RangeField label="Sell or downgrade at" kind="age" value={hs.monetiseAge} min={MONETISE_AGE_RANGE.min} max={MONETISE_AGE_RANGE.max} step={1} onChange={(v) => set({ monetiseAge: Math.round(v) })} hint="After the 5-year minimum occupation period." />
+              <RangeField label="Sell or downgrade at" kind="age" value={hs.monetiseAge} min={MONETISE_AGE_RANGE.min} max={MONETISE_AGE_RANGE.max} step={1} onChange={(v) => set({ monetiseAge: Math.round(v) })} hint={<>{mopHint}{saleNote ? <> {saleNote}</> : null}</>} />
               <RangeField label="Share of net proceeds released" kind="pct" value={hs.releaseShare} min={0} max={1} step={0.05} onChange={(v) => set({ releaseShare: v })} hint="100% = sell and rent; less = the rest buys a smaller home." />
             </>
           ) : null}

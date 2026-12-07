@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  BTO_DEFAULT_MOP_YEARS,
   btoLoanTerms,
+  btoMopEndYmd,
+  splitSharedBtoFields,
   computeBTO,
   resolveBTOMilestoneDates,
   resolveBTOMonthOffsets,
@@ -101,5 +104,25 @@ describe("btoLoanSchedule", () => {
     expect(flat.balanceAfter(60)).toBe(60_000);
     expect(flat.totalInterest).toBe(0);
     expect(btoLoanSchedule(0, 2.6, 25).balanceAfter(10)).toBe(0);
+  });
+});
+
+describe("minimum occupation period", () => {
+  it("defaults to 10 years, keeps 5, clamps nonsense, and is shared with the household", () => {
+    expect(samplePrefs().mopYears).toBe(BTO_DEFAULT_MOP_YEARS);
+    expect(BTO_DEFAULT_MOP_YEARS).toBe(10);
+    expect(samplePrefs({ mopYears: 5 }).mopYears).toBe(5);
+    expect(samplePrefs({ mopYears: -3 }).mopYears).toBe(0);
+    expect(samplePrefs({ mopYears: 99 }).mopYears).toBe(15);
+    expect(splitSharedBtoFields(samplePrefs({ mopYears: 5 })).mopYears).toBe(5);
+  });
+
+  it("ends MOP years after key collection", () => {
+    expect(btoMopEndYmd("2030-06-15", 10)).toBe("2040-06-15");
+    expect(btoMopEndYmd("2030-06-15", 5)).toBe("2035-06-15");
+    const plan = resolveBtoPlan(sampleSources());
+    expect(btoMopEndYmd(plan.milestones.keysYmd, plan.prefs.mopYears).slice(0, 4)).toBe(
+      String(Number(plan.milestones.keysYmd.slice(0, 4)) + 10)
+    );
   });
 });

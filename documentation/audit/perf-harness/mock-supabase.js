@@ -55,7 +55,7 @@ if (process.env.MOCK_SEED_BTO && !process.env.MOCK_NO_HOUSEHOLD) {
     data: { projectName: "Sample Grove", price: 810000, rate: 2.6, tenure: 25, yrsToKeys: 4, applicationYm: "2026-06",
       monthsToAFL: 9, optionFee: 2000, legalFee: 650, staggered: false, maxLoanEligible: 0,
       bookingDateActual: "2026-10-20", aflDateActual: "", keysDateActual: "", keysDateLatest: "",
-      loanAtKeys: "hdb", bankRate: 2.8, bankTenure: 30, queueNumber: 0, queueTotal: 0,
+      loanAtKeys: "hdb", bankRate: 2.8, bankTenure: 30, mopYears: 10, queueNumber: 0, queueTotal: 0,
       schemes: { ehg: { enabled: true, amountOverride: null } } },
   }];
 }
