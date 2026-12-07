@@ -34,6 +34,11 @@ export type AppDataContextValue = {
   ensureDomains: (domains: readonly import("@/lib/app/domains").DataDomain[]) => void;
   snapshotsLoading: boolean;
   configured: boolean;
+  /**
+   * Supabase isn't configured, so nobody is signed in: `state` is the user's own data, edited
+   * with `setState` and kept in the browser's localStorage (lib/app/local-profile).
+   */
+  localMode: boolean;
   /** Domains that failed to load. Editing them is blocked so an empty list can't overwrite real data. */
   loadErrors: import("@/lib/sync/explicit-delete").LoadErrors;
   reload: () => Promise<void>;

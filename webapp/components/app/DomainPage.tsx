@@ -18,13 +18,15 @@ type Props = {
 /** Domain tab content — reads session-cached app data from AppDataProvider. */
 export function DomainPage({ children }: Props) {
   const user = useAppSession();
-  const { state, setState, loading, snapshotsLoading, cardsApi } = useAppData();
+  const { state, setState, loading, snapshotsLoading, cardsApi, localMode } = useAppData();
 
   return (
     <>
       <DomainLoadErrorBanners />
       {children({
-        state: user?.id ? state : createEmptyState(),
+        // Signed out (about to be redirected to sign in): never show the last user's data.
+        // Local-only mode has no user at all; there `state` is this browser's own data.
+        state: user?.id || localMode ? state : createEmptyState(),
         setState,
         cardsApi,
         loading,

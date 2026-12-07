@@ -60,7 +60,7 @@ When Supabase env vars are missing, APIs return `{ configured: false }` and the 
 
 ### Local-only (no Supabase)
 
-- [webapp/hooks/usePersistedState.ts](../webapp/hooks/usePersistedState.ts) can persist a full dashboard JSON to `localStorage`.
+- Nobody signs in. `useAppData` keeps the profile fields edited through `setState` (CPF balances, salary, cash, …) in `localStorage` ([webapp/lib/app/local-profile.ts](../webapp/lib/app/local-profile.ts)), so they survive navigation and reloads.
 - Domain APIs are unavailable; feature tabs show “sign in” or empty state.
 - Useful for offline UI development without a database.
 
