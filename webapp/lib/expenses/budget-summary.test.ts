@@ -203,6 +203,22 @@ describe("buildBudgetExpenseSummary", () => {
     expect(ilp.remaining).toBe(30);
   });
 
+  it("adds a Buy Now Pay Later bucket when a bnpl allocation is given", () => {
+    const summary = buildBudgetExpenseSummary(
+      "2025-05",
+      [],
+      [expense({ id: "b1", amount: 120, autoCategory: "bnpl", bnplId: "plan-1" })],
+      [],
+      { debt: 0, insurance: 0, ilp: 0, bnpl: 200 }
+    );
+    const bnpl = summary.computedCategories.find((c) => c.autoCategory === "bnpl")!;
+    expect(bnpl.category).toBe("Buy Now Pay Later");
+    expect(bnpl.allocated).toBe(200);
+    expect(bnpl.spent).toBe(120);
+    expect(bnpl.remaining).toBe(80);
+    expect(summary.uncategorized.spent).toBe(0);
+  });
+
   it("routes a linked subscription expense into its real category, not a computed bucket", () => {
     const summary = buildBudgetExpenseSummary(
       "2025-05",

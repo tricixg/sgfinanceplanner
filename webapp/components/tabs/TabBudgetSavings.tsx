@@ -31,6 +31,7 @@ import { DecimalInput } from "@/components/DecimalInput";
 import { AppDataContext } from "@/contexts/app-data-contexts";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import {
+  COMPUTED_BNPL_LABEL,
   COMPUTED_DEBT_LABEL,
   budgetBalanceLabel,
   computedDebtMonthly,
@@ -231,7 +232,11 @@ export function TabBudgetSavings({
   const insurancePrem = viewComputed.insurance;
   const ilpPrem = viewComputed.ilp;
   const savingsPrem = computedSavingsMonthly(savingsGoals, savingsBundle.myUserId, viewYm);
-  const { alloc, left, invPct } = budgetVerdict(budgetState, viewYm, savingsPrem);
+  // Buy Now Pay Later instalments due this month — computed server-side from the Recurring tab.
+  const bnpl = lookupComputedSpend(expenseSummary, "bnpl")?.allocated ?? 0;
+  const verdictBase = budgetVerdict(budgetState, viewYm, savingsPrem);
+  const { alloc, invPct } = verdictBase;
+  const left = verdictBase.left - bnpl;
   // Includes ILP premiums so the allocation projection grows them as investments.
   const monthlyInv = monthlyInvestContributionWithIlp(budgetState);
   const proj = budgetProjection(
@@ -395,14 +400,15 @@ export function TabBudgetSavings({
   const computedUsedTotal =
     (lookupComputedSpend(expenseSummary, "debt")?.spent ?? 0) +
     (lookupComputedSpend(expenseSummary, "insurance")?.spent ?? 0) +
-    (lookupComputedSpend(expenseSummary, "ilp")?.spent ?? 0);
+    (lookupComputedSpend(expenseSummary, "ilp")?.spent ?? 0) +
+    (lookupComputedSpend(expenseSummary, "bnpl")?.spent ?? 0);
 
   const categoryUsedTotal = allocatedRows.reduce((sum, row) => {
     const spend = lookupCategorySpend(expenseSummary, row.b);
     return sum + (spend?.spent ?? 0);
   }, 0);
 
-  const tableAmountTotal = debt + insurancePrem + ilpPrem + savingsPrem + alloc;
+  const tableAmountTotal = debt + insurancePrem + ilpPrem + bnpl + savingsPrem + alloc;
   const tableUsedTotal = computedUsedTotal + categoryUsedTotal;
   const tableRemainingTotal = tableAmountTotal - tableUsedTotal;
 
@@ -514,6 +520,7 @@ export function TabBudgetSavings({
       color: categoryColor(null, COMPUTED_INSURANCE_LABEL),
     },
     { label: COMPUTED_ILP_LABEL, amount: ilpPrem, color: categoryColor(null, COMPUTED_ILP_LABEL) },
+    { label: COMPUTED_BNPL_LABEL, amount: bnpl, color: categoryColor(null, COMPUTED_BNPL_LABEL) },
     {
       label: COMPUTED_SAVINGS_LABEL,
       amount: savingsPrem,
@@ -675,7 +682,7 @@ export function TabBudgetSavings({
       <div className="callout tip">
         Take-home: <b>{fmt(income)}</b>. <b>Remaining</b> (or over-allocated) = take-home − your
         categories − loans ({fmt(debt)}) − insurance ({fmt(insurancePrem)}) − ILP (
-        {fmt(ilpPrem)}) − savings ({fmt(savingsPrem)}).
+        {fmt(ilpPrem)}) − Buy Now Pay Later ({fmt(bnpl)}) − savings ({fmt(savingsPrem)}).
       </div>
 
       {viewBudget.length === 0 && !editingAllocation ? (
@@ -709,6 +716,15 @@ export function TabBudgetSavings({
                 <td>{renderAutoTags("ilp")}</td>
                 <td className="num">{fmt2(ilpPrem)}</td>
               </tr>
+              {bnpl > 0 ? (
+                <tr className="computed-row">
+                  <td>{COMPUTED_BNPL_LABEL}</td>
+                  <td>
+                    <span className="tag t-soon">auto</span>
+                  </td>
+                  <td className="num">{fmt2(bnpl)}</td>
+                </tr>
+              ) : null}
               <tr className="computed-row">
                 <td>{COMPUTED_SAVINGS_LABEL}</td>
                 <td>
@@ -789,6 +805,16 @@ export function TabBudgetSavings({
                 <span></span>
               </div>
             </div>
+            {bnpl > 0 ? (
+              <div className="table-scroll">
+                <div className="editrow budget-line computed-line">
+                  <span>{COMPUTED_BNPL_LABEL}</span>
+                  <span className="tag t-soon">auto</span>
+                  <span className="num">{fmt2(bnpl)}</span>
+                  <span></span>
+                </div>
+              </div>
+            ) : null}
             <div className="table-scroll">
               <div className="editrow budget-line computed-line">
                 <span>{COMPUTED_SAVINGS_LABEL}</span>
@@ -847,6 +873,9 @@ export function TabBudgetSavings({
                 {renderComputedViewRow("debt", COMPUTED_DEBT_LABEL, debt)}
                 {renderComputedViewRow("insurance", COMPUTED_INSURANCE_LABEL, insurancePrem)}
                 {renderComputedViewRow("ilp", COMPUTED_ILP_LABEL, ilpPrem)}
+                {bnpl > 0 || (lookupComputedSpend(expenseSummary, "bnpl")?.spent ?? 0) > 0
+                  ? renderComputedViewRow("bnpl", COMPUTED_BNPL_LABEL, bnpl)
+                  : null}
                 {renderComputedAllocationRow(
                   "computed-savings",
                   COMPUTED_SAVINGS_LABEL,
