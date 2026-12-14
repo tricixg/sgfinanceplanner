@@ -100,7 +100,8 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
   const [program, setProgram] = useState<MilesProgram>("krisflyer");
   const [earned, setEarned] = useState(monthToInput(now));
   const [expiry, setExpiry] = useState("");
-  const [amount, setAmount] = useState("");
+  // null = untouched, so the field shows the suggested figure; "" = the user cleared it.
+  const [amount, setAmount] = useState<string | null>(null);
   const [uobMode, setUobMode] = useState<"balance" | "expiry">("balance");
   const keyRef = useRef(new SubmitKey());
   const save = useSave(mutate);
@@ -118,13 +119,13 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
 
   // Woman's World and UOB balance start from the current figure so you only overwrite it.
   const amountValue =
-    amount !== "" ? amount : program === "dbs_womans_world" && bucket ? String(avail(bucket)) : program === "uob" && uobMode === "balance" ? String(uobTracked) : "";
+    amount !== null ? amount : program === "dbs_womans_world" && bucket ? String(avail(bucket)) : program === "uob" && uobMode === "balance" ? String(uobTracked) : "";
   const n = parseAmount(amountValue);
 
   const switchProgram = (p: MilesProgram) => {
     setProgram(p);
     setExpiry("");
-    setAmount("");
+    setAmount(null);
     save.clear();
   };
 
@@ -175,7 +176,7 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
     if (action.action === "addLot") action.clientRequestId = keyRef.current.keyFor(action);
     if (await save.run(action, doneText)) {
       keyRef.current.reset();
-      setAmount("");
+      setAmount(null);
       setExpiry("");
     }
   };
@@ -209,7 +210,7 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
               value={uobMode}
               onChange={(v) => {
                 setUobMode(v);
-                setAmount("");
+                setAmount(null);
                 setExpiry("");
                 save.clear();
               }}
@@ -232,7 +233,7 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
             <input
               type="month"
               value={expiryValue}
-              onChange={(e) => (setExpiry(e.target.value), program === "dbs_womans_world" ? setAmount("") : null)}
+              onChange={(e) => (setExpiry(e.target.value), program === "dbs_womans_world" ? setAmount(null) : null)}
               disabled={disabled}
             />
           </label>
@@ -263,14 +264,15 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
 function ConvertForm({ lots, now, mutate, disabled }: Props) {
   const [program, setProgram] = useState<CardProgram>("dbs_womans_world");
   const [month, setMonth] = useState(monthToInput(now));
-  const [points, setPoints] = useState("");
+  // null = untouched, so the field shows the largest block; "" = the user cleared it.
+  const [points, setPoints] = useState<string | null>(null);
   const keyRef = useRef(new SubmitKey());
   const save = useSave(mutate);
   const rule = MILES_PROGRAMS[program];
   const m = monthFromYmd(month) ?? now;
   const available = useMemo(() => availableAt(lots, program, m), [lots, program, m]);
   const largest = Math.floor(available / rule.block) * rule.block;
-  const value = points !== "" ? points : largest ? String(largest) : "";
+  const value = points !== null ? points : largest ? String(largest) : "";
   const n = parseAmount(value);
 
   const submit = async (e: FormEvent) => {
@@ -280,7 +282,7 @@ function ConvertForm({ lots, now, mutate, disabled }: Props) {
     action.clientRequestId = keyRef.current.keyFor(action);
     if (await save.run(action, `Converted ${fmt(n)} ${rule.short} points into ${fmt(n * rule.ratio)} KrisFlyer miles.`)) {
       keyRef.current.reset();
-      setPoints("");
+      setPoints(null);
     }
   };
 
@@ -289,7 +291,7 @@ function ConvertForm({ lots, now, mutate, disabled }: Props) {
       <div className="mt-form-row">
         <label className="mt-field">
           From card
-          <select value={program} onChange={(e) => (setProgram(e.target.value as CardProgram), setPoints(""), save.clear())} disabled={disabled}>
+          <select value={program} onChange={(e) => (setProgram(e.target.value as CardProgram), setPoints(null), save.clear())} disabled={disabled}>
             {CARD_PROGRAMS.map((p) => (
               <option key={p} value={p}>
                 {MILES_PROGRAMS[p].name}
@@ -299,7 +301,7 @@ function ConvertForm({ lots, now, mutate, disabled }: Props) {
         </label>
         <label className="mt-field">
           Month converted
-          <input type="month" value={month} max={monthToInput(now)} onChange={(e) => (setMonth(e.target.value), setPoints(""))} disabled={disabled} />
+          <input type="month" value={month} max={monthToInput(now)} onChange={(e) => (setMonth(e.target.value), setPoints(null))} disabled={disabled} />
         </label>
         <label className="mt-field">
           Points to convert
