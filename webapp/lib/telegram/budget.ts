@@ -10,6 +10,8 @@ import { loadIlpPolicies, loadInsurancePolicies } from "@/lib/profile/load";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import { resolveComputedLinesForMonth } from "@/lib/budget/computed-months-load";
 import { currentYm } from "@/lib/finance/helpers";
+import { loadBnplPlans } from "@/lib/recurring/load";
+import { bnplMonthlyForMonth } from "@/lib/finance/bnpl";
 
 export type MonthBudgetSummary = ReturnType<typeof buildBudgetExpenseSummary>;
 
@@ -31,6 +33,7 @@ export async function loadMonthBudgetSummary(
     otherLoans,
     insurancePolicies,
     ilpPolicies,
+    bnplPlans,
   ] = await Promise.all([
     loadBudgetLineRowsForMonth(supabase, userId, ym),
     supabase
@@ -51,6 +54,7 @@ export async function loadMonthBudgetSummary(
     loadOtherLoans(supabase, userId),
     loadInsurancePolicies(supabase, userId),
     loadIlpPolicies(supabase, userId),
+    loadBnplPlans(supabase, userId),
   ]);
 
   if (expensesRes.error) throw new Error(expensesRes.error.message);
@@ -66,7 +70,7 @@ export async function loadMonthBudgetSummary(
     transactionType: String(r.transaction_type ?? "expense"),
   }));
 
-  const computedAlloc = await resolveComputedLinesForMonth(
+  const frozenOrLive = await resolveComputedLinesForMonth(
     supabase,
     userId,
     ym,
@@ -77,6 +81,14 @@ export async function loadMonthBudgetSummary(
     },
     currentYm()
   );
+  // BNPL instalments: plans still running, plus any paid off by a payment this month.
+  const bnplPaidInMonth = new Set(
+    expenses.filter((e) => e.autoCategory === "bnpl" && e.bnplId).map((e) => e.bnplId!)
+  );
+  const computedAlloc = {
+    ...frozenOrLive,
+    bnpl: bnplMonthlyForMonth(bnplPlans, ym, bnplPaidInMonth),
+  };
 
   const reimbursements = await loadReimbursementTotals(supabase, userId);
   return buildBudgetExpenseSummary(

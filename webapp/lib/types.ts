@@ -166,6 +166,8 @@ export type BnplPlan = {
   monthsPaid: number;
   deductionDay?: number;
   defaultFinancialAccountId?: string;
+  /** ISO timestamp the plan was added — read-only, used to keep it out of earlier months' budgets. */
+  createdAt?: string;
 };
 
 export type BudgetItem = {

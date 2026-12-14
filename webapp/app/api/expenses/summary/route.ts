@@ -13,6 +13,8 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { resolveComputedLinesForMonth } from "@/lib/budget/computed-months-load";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { currentYm } from "@/lib/finance/helpers";
+import { loadBnplPlans } from "@/lib/recurring/load";
+import { bnplMonthlyForMonth } from "@/lib/finance/bnpl";
 import { loadReimbursementTotals } from "@/lib/transactions/reimburse-totals";
 import { withRequestId } from "@/lib/api/with-request-id";
 
@@ -56,6 +58,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     insurancePolicies,
     ilpPolicies,
     reimbursements,
+    bnplPlans,
   ] = await Promise.all([
     loadBudgetLineRowsForMonth(supabase, user.id, ym).catch((e: unknown) => e as Error),
     // Paged: PostgREST silently truncates at 1,000 rows (DATA-004).
@@ -88,6 +91,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     loadInsurancePolicies(supabase, user.id),
     loadIlpPolicies(supabase, user.id),
     loadReimbursementTotals(supabase, user.id),
+    loadBnplPlans(supabase, user.id),
   ]);
 
   if (budgetLines instanceof Error) {
@@ -114,7 +118,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
   }));
 
   // A finished month uses its frozen insurance / ILP / loan figures when it has them.
-  const computedAlloc = await resolveComputedLinesForMonth(
+  const frozenOrLive = await resolveComputedLinesForMonth(
     supabase,
     user.id,
     ym,
@@ -125,6 +129,14 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     },
     currentYm()
   );
+  // BNPL instalments: plans still running, plus any paid off by a payment this month.
+  const bnplPaidInMonth = new Set(
+    expenses.filter((e) => e.autoCategory === "bnpl" && e.bnplId).map((e) => e.bnplId!)
+  );
+  const computedAlloc = {
+    ...frozenOrLive,
+    bnpl: bnplMonthlyForMonth(bnplPlans, ym, bnplPaidInMonth),
+  };
 
   const summary = buildBudgetExpenseSummary(
     ym,

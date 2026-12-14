@@ -169,6 +169,7 @@ function mapBnplPlan(row: Record<string, unknown>): BnplPlan {
     defaultFinancialAccountId: row.default_financial_account_id
       ? String(row.default_financial_account_id)
       : undefined,
+    createdAt: row.created_at ? String(row.created_at) : undefined,
   };
 }
 
