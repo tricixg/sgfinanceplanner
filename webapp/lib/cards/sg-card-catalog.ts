@@ -36,7 +36,7 @@ export type CardCatalogEntry = {
   notes?: string;
 };
 
-export const CATALOG_AS_OF = "2026-05";
+export const CATALOG_AS_OF = "2026-12";
 
 export const SPEND_CATEGORY_LABELS: Record<SpendCategory, string> = {
   general: "General spend",
@@ -92,12 +92,27 @@ const CATALOG: CardCatalogEntry[] = [
     bank: "DBS",
     name: "DBS Live Fresh",
     rewardType: "cashback",
-    headline: "Up to 10% on online & eco categories",
+    headline: "6% on shopping & transport with $800/mo spend; 0.3% other",
     rules: [
-      r("online", "5% online", { cashbackPct: 5, cap: "$20/mo category" }),
-      r("contactless", "5% contactless", { cashbackPct: 5, cap: "$20/mo" }),
-      r("general", "0.3% all spend", { cashbackPct: 0.3 }),
+      r("online", "6% shopping (online & in-store)", {
+        cashbackPct: 6,
+        minSpend: "$800/calendar month",
+        cap: "$70/mo bonus (shopping + transport)",
+      }),
+      r("petrol", "6% transport (ride-hailing, public transport)", {
+        cashbackPct: 6,
+        minSpend: "$800/calendar month",
+        cap: "$70/mo bonus (shopping + transport)",
+      }),
+      r("contactless", "6% in-store shopping incl. contactless", {
+        cashbackPct: 6,
+        minSpend: "$800/calendar month",
+        cap: "$70/mo bonus (shopping + transport)",
+      }),
+      r("general", "0.3% unlimited on other spend", { cashbackPct: 0.3 }),
     ],
+    notes:
+      "Below $800/month min spend, all spend earns 0.3% only. Bonus cap often quoted as $50 shopping + $20 transport.",
   },
   {
     id: "dbs-ww-mastercard",
@@ -128,6 +143,51 @@ const CATALOG: CardCatalogEntry[] = [
       r("travel", "4 mpd hotels & flights (selected)", { milesPerDollar: 4 }),
       r("general", "1.4 mpd local", { milesPerDollar: 1.4 }),
     ],
+  },
+  {
+    id: "uob-preferred-visa",
+    bank: "UOB",
+    name: "UOB Preferred Visa",
+    rewardType: "miles",
+    headline: "4 mpd on online & mobile contactless ($600/mo cap each)",
+    rules: [
+      r("online", "4 mpd selected online spend", {
+        milesPerDollar: 4,
+        cap: "$600/mo",
+      }),
+      r("contactless", "4 mpd mobile contactless (Apple/Google Pay, SimplyGo)", {
+        milesPerDollar: 4,
+        cap: "$600/mo",
+      }),
+      r("general", "0.4 mpd other (incl. physical card taps)", { milesPerDollar: 0.4 }),
+    ],
+    notes:
+      "Formerly UOB Preferred Platinum Visa (renamed Mar 2026). Separate $600 caps per category from Oct 2025. UNI$ → KrisFlyer.",
+  },
+  {
+    id: "singtel-uob-card",
+    bank: "UOB",
+    name: "Singtel-UOB Card",
+    rewardType: "cashback",
+    headline: "12% Singtel bills; 10% online & mobile contactless ($800 min spend)",
+    rules: [
+      r("online", "10% local online", {
+        cashbackPct: 10,
+        minSpend: "$800/statement month",
+        cap: "$30/mo (shared w/ contactless); $80/mo total",
+      }),
+      r("contactless", "10% local mobile contactless", {
+        cashbackPct: 10,
+        minSpend: "$800/statement month",
+        cap: "$30/mo (shared w/ online); $80/mo total",
+      }),
+      r("general", "0.3% other local spend", {
+        cashbackPct: 0.3,
+        cap: "$20/mo",
+      }),
+    ],
+    notes:
+      "Visa Signature card. 12% on Singtel/GOMO bills on recurring charge (cap $30/mo). Below $800 min spend, all spend earns 0.3%. Total cap $80/mo.",
   },
   {
     id: "uob-one-card",
@@ -345,6 +405,27 @@ const CATALOG: CardCatalogEntry[] = [
         cap: "Partner limits",
       }),
     ],
+  },
+  // GXS
+  {
+    id: "gxs-credit-card",
+    bank: "GXS",
+    name: "GXS Credit Card",
+    rewardType: "cashback",
+    headline: "1.75% unlimited local + Singtel; 3%+ on Grab (GrabCoins)",
+    rules: [
+      r("general", "1.75% local non-Grab spend", {
+        cashbackPct: 1.75,
+        minSpend: "$500/billing cycle non-Grab",
+      }),
+      r("petrol", "3% on Grab rides/food (GrabCoins)", {
+        cashbackPct: 3,
+        minSpend: "$500 non-Grab spend",
+        cap: "Higher tiers up to 10% need big Grab spend",
+      }),
+    ],
+    notes:
+      "Launched Aug 2026 with Grab & Singtel. 1.75% on Singtel bills with no min spend and no cap. Replaces GXS FlexiCard.",
   },
   // Maybank (popular miles entry)
   {
