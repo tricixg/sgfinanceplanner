@@ -129,7 +129,6 @@ const ROUTE_DOMAINS: Readonly<Record<string, readonly DataDomain[]>> = {
   "/bto": ["profile", "loans", "otherLoans", "cards", "cpfContributions", "cpfTransactions"],
   // Net worth inputs (as /financial-health) plus prefs, where the planner's inputs are saved.
   "/fire": ["prefs", "profile", "loans", "otherLoans", "budget", "cards", "holdings"],
-  "/bto/price-finder": ["profile", "loans", "otherLoans", "cards", "cpfContributions", "cpfTransactions"],
   "/expenses": [],
   "/recurring": ["budget"],
   "/transactions": [],
@@ -180,7 +179,6 @@ const ROUTE_LAZY: Readonly<Record<string, readonly LazyDomain[]>> = {
   "/wealth": SAVINGS_SET,
   "/financial-health": SAVINGS_SET,
   "/fire": SAVINGS_SET,
-  "/bto/price-finder": [...SAVINGS_SET, "household"],
   "/bto": ["household"],
   "/me": ["household", ...SAVINGS_SET],
   "/debt": ["financialAccounts"],

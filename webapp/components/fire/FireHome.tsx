@@ -191,7 +191,6 @@ function HomeBody({ ctx }: { ctx: FireCtx }) {
               <span>
                 At about {ageLabel(r.sim.preRetirementShortfallAge)} your housing payments need more cash than your
                 accessible portfolio holds ({money(r.sim.preRetirementShortfallReal)} in today’s dollars over the plan).
-                The BTO planner’s price finder shows which prices CPF and your savings can cover.
               </span>
             </div>
           ) : null}

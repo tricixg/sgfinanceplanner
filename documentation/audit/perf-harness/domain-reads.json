@@ -267,28 +267,6 @@
       "otherLoans"
     ]
   },
-  "/bto/price-finder": {
-    "cards": [
-      "cardsApi"
-    ],
-    "profile": [
-      "btoPlanner",
-      "monthlySal",
-      "oa"
-    ],
-    "cpfTransactions": [
-      "cpfTransactions"
-    ],
-    "cpfContributions": [
-      "cpfContributions"
-    ],
-    "loans": [
-      "loans"
-    ],
-    "otherLoans": [
-      "otherLoans"
-    ]
-  },
   "/financial-health": {
     "cards": [
       "cardsApi"

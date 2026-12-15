@@ -205,6 +205,8 @@ export type BtoOAGrowthMode = "salary" | "manual" | "contributions";
 export type BtoPlannerPrefs = {
   /** BTO project name, e.g. "Tengah Garden Walk". */
   projectName: string;
+  /** The flat's unit address, e.g. "#05-12 123A Example St S(123123)"; "" = not set. */
+  address: string;
   price: number;
   rate: number;
   tenure: number;
