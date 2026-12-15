@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { BtoOAGrowthMode, BtoPlannerPrefs, DashboardState } from "@/lib/types";
+import type { BtoLoanType, BtoOAGrowthMode, BtoPlannerPrefs, DashboardState } from "@/lib/types";
 import {
   BTO_SCHEME_DEFS,
   addMonthsYm,
@@ -21,6 +20,7 @@ import { BtoPaymentsPanel } from "@/components/bto/BtoPaymentsPanel";
 import { reconcileBtoPayments } from "@/lib/finance/bto-reconcile";
 import { resolveBtoPlan } from "@/lib/finance/bto-plan";
 import { btoMopEndYmd } from "@/lib/finance/bto";
+import { BANK_LOAN_RULES } from "@/lib/finance/bto-bank-loan";
 import type { CpfBtoStage } from "@/lib/cpf/types";
 import { useBtoPlannerData } from "@/hooks/useBtoPlannerData";
 import { sgtTodayYmd } from "@/lib/time/sgt";
@@ -381,12 +381,12 @@ export function TabBTO({ state: S, setState }: Props) {
         </LoadErrorCallout>
       ) : null}
       <div className="bto-page-head">
-        <div className="kicker">
-          {p.projectName} · {formatMonthLabel(p.applicationYm)} launch
+        <div>
+          <div className="kicker">
+            {p.projectName} · {formatMonthLabel(p.applicationYm)} launch
+          </div>
+          {p.address ? <div className="note">{p.address}</div> : null}
         </div>
-        <Link href="/bto/price-finder" className="btn ghost sm">
-          Price finder
-        </Link>
       </div>
 
       <div className="callout tip">
@@ -459,6 +459,15 @@ export function TabBTO({ state: S, setState }: Props) {
             />
           </label>
           <label className="bto-field" style={{ marginTop: 12 }}>
+            Unit address
+            <input
+              type="text"
+              placeholder="e.g. #05-12 123A Example St S(123123)"
+              value={p.address}
+              onChange={(e) => updatePrefs({ address: e.target.value })}
+            />
+          </label>
+          <label className="bto-field" style={{ marginTop: 12 }}>
             Flat price (list)
             <DecimalInput value={p.price} onChange={(v) => updatePrefs({ price: v })} />
           </label>
@@ -484,13 +493,42 @@ export function TabBTO({ state: S, setState }: Props) {
               </select>
             </label>
             <label className="bto-field">
-              Loan interest % p.a.
-              <DecimalInput value={p.rate} onChange={(v) => updatePrefs({ rate: v })} />
+              Loan at key collection
+              <select
+                value={p.loanAtKeys}
+                onChange={(e) => updatePrefs({ loanAtKeys: e.target.value as BtoLoanType })}
+              >
+                <option value="hdb">HDB loan</option>
+                <option value="bank">Bank loan</option>
+              </select>
             </label>
-            <label className="bto-field">
-              Tenure (years)
-              <DecimalInput value={p.tenure} onChange={(v) => updatePrefs({ tenure: v })} />
-            </label>
+            {p.loanAtKeys === "bank" ? (
+              <>
+                <label className="bto-field">
+                  Bank rate % p.a.
+                  <DecimalInput value={p.bankRate} onChange={(v) => updatePrefs({ bankRate: v })} />
+                </label>
+                <label className="bto-field">
+                  Bank tenure (years, max {BANK_LOAN_RULES.maxTenureYears})
+                  <DecimalInput
+                    value={p.bankTenure}
+                    max={BANK_LOAN_RULES.maxTenureYears}
+                    onChange={(v) => updatePrefs({ bankTenure: v })}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="bto-field">
+                  HDB loan interest % p.a.
+                  <DecimalInput value={p.rate} onChange={(v) => updatePrefs({ rate: v })} />
+                </label>
+                <label className="bto-field">
+                  HDB tenure (years)
+                  <DecimalInput value={p.tenure} onChange={(v) => updatePrefs({ tenure: v })} />
+                </label>
+              </>
+            )}
             <label className="bto-field">
               Max loan eligible (from your AIP/HLE letter, 0 = not set)
               <DecimalInput
@@ -815,7 +853,7 @@ export function TabBTO({ state: S, setState }: Props) {
             {p.loanAtKeys === "bank" && (
               <div className="note">
                 At {p.bankRate}% over {loanTerms.tenure} yrs, with at least 5% of the price in
-                cash. Change in the price finder.
+                cash. Change in Edit.
               </div>
             )}
           </div>

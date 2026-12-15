@@ -317,5 +317,3 @@ FIRE progress and FIRE age. Every other assumption is the same.
 - The resale levy, HDB concessionary-rate changes, bank-loan refinancing after keys and selling
   costs aren't modelled. The sale's CPF refund is modelled only up to age 70 (the CPF projection's end).
 - The partner's FIRE plan isn't modelled; only your share is.
-- The BTO tab's price finder doesn't apply logged payments the way the main projection does
-  (unchanged, predates this work).

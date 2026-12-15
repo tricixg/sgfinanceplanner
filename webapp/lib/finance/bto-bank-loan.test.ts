@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BANK_LOAN_RULES, bankLoanCapacity, loanFromPayment } from "./bto-bank-loan";
 import { btoLoanTerms, computeBTO, normalizeBtoPlannerPrefs } from "./bto";
-import { btoAffordabilityZone } from "./bto-price-finder";
 
 /** Standard annuity instalment — the inverse of loanFromPayment. */
 const instalment = (loan: number, ratePct: number, years: number) => {
@@ -89,11 +88,5 @@ describe("computeBTO with a bank loan's 5% cash minimum", () => {
     // CPF still covers everything it's allowed to.
     expect(bank.dpOK).toBe(true);
     expect(bank.latestKcOK).toBe(true);
-  });
-
-  it("is only 'CPF + 5% cash' when savings cover the mandatory cash", () => {
-    const bank = computeBTO({ ...base, minCashPct: 0.05 });
-    expect(btoAffordabilityZone(bank, 30000)).toBe("cpf");
-    expect(btoAffordabilityZone(bank, 10000)).toBe("stretch");
   });
 });

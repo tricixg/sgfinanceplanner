@@ -6,7 +6,7 @@ set -euo pipefail
 OUTDIR="$(mkdir -p "$1" && cd "$1" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WEBAPP="$HERE/../../../webapp"
-ROUTES_ALL="/dashboard,/now,/this-month,/this-month-cashflow,/past-cashflow,/year,/budget,/expenses,/transactions,/recurring,/cash-accounts,/savings,/wealth,/cpf,/debt,/cards,/bto,/bto/price-finder,/financial-health,/benefits,/miles,/oncall,/poker,/poker/stats,/travel,/me"
+ROUTES_ALL="/dashboard,/now,/this-month,/this-month-cashflow,/past-cashflow,/year,/budget,/expenses,/transactions,/recurring,/cash-accounts,/savings,/wealth,/cpf,/debt,/cards,/bto,/financial-health,/benefits,/miles,/oncall,/poker,/poker/stats,/travel,/me"
 ROUTES="${ROUTES:-$ROUTES_ALL}"
 export AUTH_HEADER_SECRET="${AUTH_HEADER_SECRET:-perf-harness-secret-0123456789abcdef}"
 cd "$WEBAPP"

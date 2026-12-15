@@ -14,7 +14,7 @@ import type { BtoPaymentRow } from "@/lib/finance/bto-reconcile";
  * Everything the BTO planner reads from the database — saved planner prefs
  * (personal profile + shared household plan), the partner's live CPF, and
  * logged CPF contributions — plus the save path. Shared by the BTO tab and
- * the price finder subpage so both see the same numbers.
+ * the FIRE planner so both see the same numbers.
  */
 export function useBtoPlannerData(
   S: DashboardState,

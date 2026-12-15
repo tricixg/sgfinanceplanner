@@ -37,6 +37,7 @@ const MAX_HDB_LTV = 0.75;
  */
 export const SHARED_BTO_FIELD_KEYS = [
   "projectName",
+  "address",
   "price",
   "rate",
   "tenure",
@@ -163,6 +164,7 @@ export function normalizeBtoPlannerPrefs(
       typeof raw.projectName === "string" && raw.projectName.trim().length > 0
         ? raw.projectName
         : base.projectName,
+    address: typeof raw.address === "string" ? raw.address.trim() : base.address,
     price: typeof raw.price === "number" ? raw.price : base.price,
     rate: typeof raw.rate === "number" ? raw.rate : base.rate,
     tenure: typeof raw.tenure === "number" ? raw.tenure : base.tenure,
@@ -327,6 +329,7 @@ export function defaultBtoPlannerPrefs(opts: {
   const pSal = 0;
   return {
     projectName: "My BTO",
+    address: "",
     price: 0,
     rate: 2.6,
     tenure: 25,
@@ -661,8 +664,8 @@ export function computeBTO(inputs: BTOInputs) {
   // bill right after AFL is paid, and to 0 once KC is paid too.
   const neededSeries = [dueAFL];
   // Month-by-month pooled OA (AFL drawn, KC *not* drawn) out to the latest
-  // key collection date, with the bill due next — lets the price finder
-  // show when OA catches up with the key-collection payment. `to`/`po` are
+  // key collection date, with the bill due next — lets the BTO tab's
+  // OA timeline show when OA catches up with the key-collection payment. `to`/`po` are
   // the same split at that point, so UI consumers can show a self/partner
   // breakdown per month without re-deriving it (to + po === balance always).
   const pooledSeries: { month: number; balance: number; due: number; to: number; po: number }[] =
