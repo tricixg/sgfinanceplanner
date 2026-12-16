@@ -133,6 +133,7 @@ export function normalizeBudgetItem(b: Partial<BudgetItem>): BudgetItem {
       b.type === "invest"
         ? b.type
         : "spend",
+    ...(b.ignoreFloor === true ? { ignoreFloor: true } : {}),
   };
 }
 

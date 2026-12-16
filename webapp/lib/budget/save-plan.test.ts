@@ -36,6 +36,17 @@ describe("planBudgetMonthSave", () => {
     });
     expect(p.lines.map((l) => l.amount)).toEqual([120, 0, 0, 10.01]);
   });
+  it("skips the floor for a line marked ignoreFloor", () => {
+    const p = planBudgetMonthSave({
+      ...base,
+      floors: new Map([[A, 133.5], [B, 40]]),
+      incoming: [
+        { id: A, cat: "A", amt: 0, type: "fixed", ignoreFloor: true },
+        { id: B, cat: "B", amt: 10, type: "spend" },
+      ],
+    });
+    expect(p.lines.map((l) => l.amount)).toEqual([0, 40]);
+  });
   it("drops save lines", () => {
     const p = planBudgetMonthSave({ ...base, incoming: [{ cat: "s", amt: 1, type: "save" }] });
     expect(p.lines).toEqual([]);

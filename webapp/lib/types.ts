@@ -175,6 +175,9 @@ export type BudgetItem = {
   cat: string;
   amt: number;
   type: "fixed" | "spend" | "save" | "invest";
+  /** Save this month's amount below the linked-recurring floor (e.g. the recurring cost is
+   *  reimbursed). Sent with a save, not stored: a saved amount under its floor implies it. */
+  ignoreFloor?: boolean;
 };
 
 /** Savings / cash account — local JSON or legacy; cloud uses user_savings_accounts. */

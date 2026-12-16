@@ -46,7 +46,7 @@ export function planBudgetMonthSave(args: {
       matchId: match?.id ?? null,
       category: b.cat.slice(0, 120),
       lineType: b.type,
-      amount: Math.max(clean, match ? (floors.get(match.id) ?? 0) : 0),
+      amount: Math.max(clean, match && !b.ignoreFloor ? (floors.get(match.id) ?? 0) : 0),
       sortOrder: i,
     });
   });
