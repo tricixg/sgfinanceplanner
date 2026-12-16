@@ -12,6 +12,7 @@ import {
 import { applyTransaction, deleteSavingsTransaction, getSavingsTransactionById } from "@/lib/savings/ledger";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import { applyReimbursementBudgetImpact } from "@/lib/transactions/reimburse-budget-impact";
+import { syncSettlementAfterDepositDelete } from "@/lib/travel/settlement-sync";
 import { formatReimbursementNote } from "@/lib/transactions/reimbursement-note";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
 import { findIncomeCategoryBySlug, verifyIncomeCategory } from "@/lib/income/load";
@@ -48,9 +49,11 @@ async function deleteLinkedReimbursements(
   if (budgetLinks.error) throw new Error(budgetLinks.error.message);
 
   for (const row of savingsLinks.data ?? []) {
+    const before = await getSavingsTransactionById(supabase, userId, String(row.id));
     await deleteBenefitClaimByLedgerRecord(supabase, userId, "savings", String(row.id));
     await reverseStatementCreditByLedgerRecord(supabase, userId, "savings", String(row.id));
     await deleteSavingsTransaction(supabase, userId, String(row.id));
+    if (before) await syncSettlementAfterDepositDelete(supabase, userId, before);
   }
   for (const row of budgetLinks.data ?? []) {
     await deleteBenefitClaimByLedgerRecord(supabase, userId, "budget", String(row.id));
@@ -89,6 +92,7 @@ export async function deleteTransactionWithLedger(
 
     await deleteBenefitClaimByLedgerRecord(supabase, userId, "savings", id);
     await deleteSavingsTransaction(supabase, userId, id);
+    await syncSettlementAfterDepositDelete(supabase, userId, existing);
     await syncStatementAfterPaymentTransactionDelete(supabase, userId, id, existing.amount);
 
     if (

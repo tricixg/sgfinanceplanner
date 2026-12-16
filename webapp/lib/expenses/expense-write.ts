@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Expense } from "@/lib/savings/types";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
+import { syncSettlementAfterExpenseDelete } from "@/lib/travel/settlement-sync";
 import type { ExpenseLedgerPlan } from "@/lib/expenses/ledger-sync";
 
 /** Migration that adds the expense create/delete functions used below. */
@@ -84,5 +85,14 @@ export async function deleteExpenseWithLedger(
     EXPENSE_LEDGER_MIGRATION
   );
   if (!result) return null;
+  const deleted = mapExpense(result.expense as Parameters<typeof mapExpense>[0]);
+  await syncSettlementAfterExpenseDelete(supabase, userId, {
+    id: deleted.id,
+    amount: deleted.amount,
+    category: deleted.category,
+    note: deleted.note ?? "",
+    spentAt: deleted.spentAt,
+    financialAccountId: deleted.financialAccountId ?? null,
+  });
   return { expense: result.expense };
 }
