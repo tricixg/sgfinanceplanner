@@ -6,6 +6,7 @@ import {
 } from "@/lib/expenses/budget-match";
 import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
 import {
+  expenseBudgetDeduction,
   netBudgetSpend,
   type ReimbursementTotalsBySource,
 } from "@/lib/transactions/reimburse-totals";
@@ -193,8 +194,7 @@ export function bucketSpendRows(input: {
     const lineType = lineId ? lineTypeById.get(lineId) : undefined;
     if (!shouldIncludeRow(input.scope, exp.autoCategory, lineType)) continue;
 
-    const reimbursed = input.reimbursements.expense.get(exp.id) ?? 0;
-    const net = netBudgetSpend(exp.amount, reimbursed);
+    const net = netBudgetSpend(exp.amount, expenseBudgetDeduction(input.reimbursements, exp.id));
     if (net <= 0) continue;
 
     const category = categoryMeta(lineId, exp.category, categoryLabels);

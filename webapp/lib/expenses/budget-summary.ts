@@ -12,6 +12,7 @@ import {
 } from "@/lib/expenses/computed-categories";
 import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
 import {
+  expenseBudgetDeduction,
   netBudgetSpend,
   type ReimbursementTotalsBySource,
 } from "@/lib/transactions/reimburse-totals";
@@ -124,11 +125,14 @@ export function buildBudgetExpenseSummary(
     if (lineId && categoryMap.has(lineId)) {
       const cat = categoryMap.get(lineId)!;
       const reimbursed = reimbursements.expense.get(exp.id) ?? 0;
-      cat.spent += netBudgetSpend(exp.amount, reimbursed);
+      cat.spent += netBudgetSpend(exp.amount, expenseBudgetDeduction(reimbursements, exp.id));
       cat.expenses.push({ ...exp, reimbursedAmount: reimbursed });
     } else {
       const reimbursed = reimbursements.expense.get(exp.id) ?? 0;
-      uncategorized.spent += netBudgetSpend(exp.amount, reimbursed);
+      uncategorized.spent += netBudgetSpend(
+        exp.amount,
+        expenseBudgetDeduction(reimbursements, exp.id)
+      );
       uncategorized.expenses.push({ ...exp, reimbursedAmount: reimbursed });
     }
   }
