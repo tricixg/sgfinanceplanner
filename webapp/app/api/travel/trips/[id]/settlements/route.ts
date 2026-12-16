@@ -7,6 +7,7 @@ import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import {
   createTripSettlement,
   listTripCompanions,
+  listTripExpenses,
   listTripSettlements,
   loadTrip,
 } from "@/lib/travel/load";
@@ -73,7 +74,8 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
   if (!trip) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const companions = await listTripCompanions(supabase, auth.user.id, id);
-  if (!companions.some((c) => c.id === companionId)) {
+  const companion = companions.find((c) => c.id === companionId);
+  if (!companion) {
     return NextResponse.json({ error: "Companion not on this trip" }, { status: 400 });
   }
 
@@ -89,6 +91,17 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
       return NextResponse.json({ error: "Account not found" }, { status: 400 });
     }
   }
+
+  // Load before the new settlement exists, so it is not counted as "prior".
+  const [tripExpenses, priorSettlements] = syncLedger
+    ? await Promise.all([
+        listTripExpenses(supabase, auth.user.id, trip),
+        listTripSettlements(supabase, auth.user.id, id),
+      ])
+    : [[], []];
+  const priorReceived = priorSettlements
+    .filter((s) => s.companionId === companionId && s.direction === "received")
+    .reduce((sum, s) => sum + s.amount, 0);
 
   const settlementNote =
     direction === "received" && syncLedger ? undefined : body.note?.trim() ?? "";
@@ -107,8 +120,12 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
       const deposit = await applyReceivedSettlementDeposit(supabase, auth.user.id, {
         financialAccountId,
         tripName: trip.name,
+        companionId,
+        companionName: companion.name,
         amount,
         settledAt,
+        expenses: tripExpenses,
+        priorReceived,
       });
 
       const { data: updated, error: updErr } = await supabase
@@ -136,7 +153,7 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
       console.info("[travel/settlements] received settlement recorded with deposit", {
         tripId: id,
         settlementId: item.id,
-        savingsTransactionId: deposit.savingsTransactionId,
+        savingsTransactionIds: deposit.savingsTransactionIds,
         financialAccountId,
       });
     } catch (err) {

@@ -131,9 +131,10 @@ export function TravelSettlementModal({ tripId, tripName, row, onClose, onSaved 
           </label>
           {syncLedger ? (
             <p className="note">
-              Deposit note: {depositNote}
+              The part that repays {row.name}&apos;s share of expenses you paid is linked to
+              those expenses (oldest first), so it reduces your Travel budget used.
               <br />
-              Income category: Others
+              Any extra is deposited as &ldquo;{depositNote}&rdquo; (Others income).
             </p>
           ) : (
             <label>
