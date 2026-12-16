@@ -1,7 +1,9 @@
+import { parseTravelExpenseParts } from "@/lib/travel/notes";
 import { describe, expect, it } from "vitest";
 import {
   allocateSettlementToExpenses,
   settlementDepositOccurredAt,
+  travelCompanionRepaymentNote,
   travelReimbursementDepositNote,
 } from "@/lib/travel/settlement-ledger";
 
@@ -94,5 +96,13 @@ describe("allocateSettlementToExpenses", () => {
       150
     );
     expect(r).toEqual({ allocations: [{ expenseId: "hotel", amount: 100 }], unallocated: 50 });
+  });
+});
+
+describe("travelCompanionRepaymentNote", () => {
+  it("is not picked up as a trip expense (no double count on the trip page)", () => {
+    const note = travelCompanionRepaymentNote("Japan 2026", "Amy");
+    expect(note).toBe("paid back Amy: Japan 2026");
+    expect(parseTravelExpenseParts("Japan 2026", note)).toBeNull();
   });
 });

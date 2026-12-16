@@ -5,18 +5,19 @@ export type ReimbursementTotalsBySource = {
   expense: Map<string, number>;
   budget: Map<string, number>;
   /**
-   * Travel expenses a companion paid: the other people's shares, keyed by
-   * expense id. Only your own share of such an expense is budget spend.
+   * Travel expenses a companion paid, keyed by expense id → full amount. None
+   * of it is your budget spend: your share counts when you pay them back (that
+   * repayment is its own Travel expense).
    */
-  othersShare?: Map<string, number>;
+  companionPaid?: Map<string, number>;
 };
 
-/** Amount to take off an expense's gross for budget "used" (reimbursed + others' shares). */
+/** Amount to take off an expense's gross for budget "used" (reimbursed, or all of it if a companion paid). */
 export function expenseBudgetDeduction(
   totals: ReimbursementTotalsBySource,
   expenseId: string
 ): number {
-  return (totals.expense.get(expenseId) ?? 0) + (totals.othersShare?.get(expenseId) ?? 0);
+  return (totals.expense.get(expenseId) ?? 0) + (totals.companionPaid?.get(expenseId) ?? 0);
 }
 
 const AMOUNT_EPS = 0.001;
@@ -94,7 +95,6 @@ export async function loadReimbursementTotals(
         .from("travel_expense_split_shares")
         .select("expense_id, share_amount")
         .eq("user_id", userId)
-        .not("companion_id", "is", null)
         .order("expense_id")
         .order("companion_id")
         .range(from, to)
@@ -118,21 +118,22 @@ export async function loadReimbursementTotals(
   }
 
   const companionPaid = new Set(companionPaidRows.map((r) => String(r.expense_id)));
-  const othersShare = new Map<string, number>();
+  // Sum of every share (yours included) = the expense's full amount.
+  const companionPaidTotals = new Map<string, number>();
   for (const row of companionShareRows) {
     const id = String(row.expense_id);
     if (!companionPaid.has(id)) continue;
-    addToMap(othersShare, id, Number(row.share_amount ?? 0));
+    addToMap(companionPaidTotals, id, Number(row.share_amount ?? 0));
   }
 
   console.info("[reimburse-totals] loaded", {
     userId,
     expenseSources: expense.size,
     budgetSources: budget.size,
-    companionPaidExpenses: othersShare.size,
+    companionPaidExpenses: companionPaidTotals.size,
   });
 
-  return { expense, budget, othersShare };
+  return { expense, budget, companionPaid: companionPaidTotals };
 }
 
 export async function assertReimbursementAllowed(

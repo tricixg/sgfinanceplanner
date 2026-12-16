@@ -11,7 +11,10 @@ import {
   listTripSettlements,
   loadTrip,
 } from "@/lib/travel/load";
-import { applyReceivedSettlementDeposit } from "@/lib/travel/settlement-ledger";
+import {
+  applyReceivedSettlementDeposit,
+  recordCompanionRepaymentExpense,
+} from "@/lib/travel/settlement-ledger";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 type Params = { params: Promise<{ id: string }> };
@@ -80,8 +83,9 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
   }
 
   const syncLedger = direction === "received" && Boolean(financialAccountId);
+  const payFromAccountId = direction === "paid" && financialAccountId ? financialAccountId : null;
 
-  if (syncLedger) {
+  if (syncLedger || payFromAccountId) {
     const accountOk = await verifyFinancialAccount(
       supabase,
       auth.user.id,
@@ -112,7 +116,7 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     amount,
     settledAt,
     note: settlementNote,
-    financialAccountId: syncLedger ? financialAccountId : null,
+    financialAccountId: syncLedger || payFromAccountId ? financialAccountId : null,
   });
 
   if (syncLedger) {
@@ -169,6 +173,46 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
         .eq("id", item.id)
         .eq("user_id", auth.user.id);
       return apiError("api/travel/trips/[id]/settlements", message, { fallback: "Deposit failed" });
+    }
+  } else if (direction === "paid") {
+    // Paying them back is when your share counts toward the monthly Travel budget.
+    try {
+      const repayment = await recordCompanionRepaymentExpense(supabase, auth.user.id, {
+        tripName: trip.name,
+        companionName: companion.name,
+        amount,
+        settledAt,
+        financialAccountId: payFromAccountId,
+      });
+      if (!item.note) {
+        const { error: updErr } = await supabase
+          .from("travel_companion_settlements")
+          .update({ note: repayment.note, updated_at: new Date().toISOString() })
+          .eq("id", item.id)
+          .eq("user_id", auth.user.id);
+        if (!updErr) item = { ...item, note: repayment.note };
+      }
+      console.info("[travel/settlements] paid settlement recorded as Travel expense", {
+        tripId: id,
+        settlementId: item.id,
+        expenseId: repayment.expenseId,
+        financialAccountId: payFromAccountId,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to record expense";
+      console.error("[travel/settlements] repayment expense failed, rolling back settlement", {
+        tripId: id,
+        settlementId: item.id,
+        message,
+      });
+      await supabase
+        .from("travel_companion_settlements")
+        .delete()
+        .eq("id", item.id)
+        .eq("user_id", auth.user.id);
+      return apiError("api/travel/trips/[id]/settlements", message, {
+        fallback: "Failed to record payment",
+      });
     }
   } else if (direction === "received") {
     console.info("[travel/settlements] received settlement recorded without ledger", {

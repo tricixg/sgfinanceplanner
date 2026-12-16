@@ -123,11 +123,11 @@ describe("buildBudgetExpenseSummary", () => {
     expect(summary.categories[0].expenses[0].reimbursedAmount).toBe(40);
   });
 
-  it("counts only your share of an expense a travel companion paid", () => {
+  it("does not count an expense a travel companion paid", () => {
     const reimbursements = {
       expense: new Map(),
       budget: new Map(),
-      othersShare: new Map([["e1", 70]]),
+      companionPaid: new Map([["e1", 100]]),
     };
     const summary = buildBudgetExpenseSummary(
       "2025-05",
@@ -137,7 +137,7 @@ describe("buildBudgetExpenseSummary", () => {
       undefined,
       reimbursements
     );
-    expect(summary.categories[0].spent).toBe(30);
+    expect(summary.categories[0].spent).toBe(0);
     expect(summary.categories[0].expenses[0].reimbursedAmount).toBe(0);
   });
 

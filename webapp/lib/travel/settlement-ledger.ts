@@ -1,5 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
+import { syncExpenseLedgerAfterCreate } from "@/lib/expenses/expense-ledger-api";
+import { mapExpense } from "@/lib/savings/db-mappers";
+import { TRAVEL_CATEGORY } from "@/lib/travel/notes";
 import { findIncomeCategoryBySlug } from "@/lib/income/load";
 import { applyTransaction, deleteSavingsTransaction } from "@/lib/savings/ledger";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
@@ -184,4 +187,62 @@ export async function applyReceivedSettlementDeposit(
       : travelReimbursementDepositNote(input.tripName);
 
   return { savingsTransactionId: ids[0], note, savingsTransactionIds: ids };
+}
+
+/** Note on the Travel expense created when you pay a companion back. */
+export function travelCompanionRepaymentNote(tripName: string, companionName: string): string {
+  // Must not start with "<trip> - ", or the trip page would list it as a trip expense.
+  return `paid back ${companionName.trim()}: ${tripName.trim()}`;
+}
+
+/**
+ * Paying a companion back for your share of what they paid is when that money
+ * counts toward your monthly Travel budget (companion-paid expenses do not).
+ * Records it as a Travel expense on the payment date, taken from the chosen
+ * account when there is one.
+ */
+export async function recordCompanionRepaymentExpense(
+  supabase: SupabaseClient,
+  userId: string,
+  input: {
+    tripName: string;
+    companionName: string;
+    amount: number;
+    settledAt: string;
+    financialAccountId: string | null;
+  }
+): Promise<{ expenseId: string; note: string }> {
+  const note = travelCompanionRepaymentNote(input.tripName, input.companionName);
+  const occurredAt = settlementDepositOccurredAt(input.settledAt);
+  const spentTime = occurredAt.slice(11, 19);
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .insert({
+      user_id: userId,
+      amount: roundMoney(input.amount),
+      category: TRAVEL_CATEGORY,
+      budget_line_id: null,
+      spent_at: input.settledAt.slice(0, 10),
+      spent_time: spentTime,
+      note,
+      financial_account_id: input.financialAccountId,
+    })
+    .select("*")
+    .single();
+  if (error || !data) throw new Error(error?.message ?? "Failed to record expense");
+
+  const expense = mapExpense(data);
+  const ledger = await syncExpenseLedgerAfterCreate(supabase, userId, expense, { occurredAt });
+  if (!ledger.ok) {
+    await supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", userId);
+    throw new Error(ledger.error);
+  }
+
+  console.info("[travel-settlement-ledger] repayment expense recorded", {
+    userId,
+    expenseId: expense.id,
+    financialAccountId: input.financialAccountId,
+  });
+  return { expenseId: expense.id, note };
 }

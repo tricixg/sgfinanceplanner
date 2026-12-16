@@ -37,6 +37,7 @@ export function TravelSettlementModal({ tripId, tripName, row, onClose, onSaved 
 
   const depositNote = travelReimbursementDepositNote(tripName);
   const syncLedger = direction === "received" && Boolean(financialAccountId);
+  const paid = direction === "paid";
 
   const save = async () => {
     const amt = Number(amount || 0);
@@ -58,11 +59,8 @@ export function TravelSettlementModal({ tripId, tripName, row, onClose, onSaved 
             direction,
             amount: amt,
             settledAt,
-            financialAccountId:
-              direction === "received" && financialAccountId ? financialAccountId : undefined,
-            note: direction === "paid" || (direction === "received" && !financialAccountId)
-              ? note
-              : undefined,
+            financialAccountId: financialAccountId || undefined,
+            note: paid || !financialAccountId ? note : undefined,
           }),
         }
       );
@@ -77,7 +75,9 @@ export function TravelSettlementModal({ tripId, tripName, row, onClose, onSaved 
         financialAccountId: direction === "received" ? financialAccountId : null,
       });
       if (syncLedger) {
-        dispatchDomainEvent(["savings:changed", "accounts:changed"]);
+        dispatchDomainEvent(["savings:changed", "accounts:changed", "expense:changed"]);
+      } else if (paid) {
+        dispatchDomainEvent(["expense:changed", "accounts:changed", "savings:changed"]);
       }
       onSaved();
       onClose();
@@ -99,7 +99,10 @@ export function TravelSettlementModal({ tripId, tripName, row, onClose, onSaved 
             Direction
             <select
               value={direction}
-              onChange={(e) => setDirection(e.target.value as TravelSettlementDirection)}
+              onChange={(e) => {
+                setDirection(e.target.value as TravelSettlementDirection);
+                setFinancialAccountId("");
+              }}
             >
               <option value="received">They paid me</option>
               <option value="paid">I paid them</option>
@@ -120,6 +123,27 @@ export function TravelSettlementModal({ tripId, tripName, row, onClose, onSaved 
                 ))}
               </select>
             </label>
+          ) : (
+            <label>
+              Pay from
+              <select
+                value={financialAccountId}
+                onChange={(e) => setFinancialAccountId(e.target.value)}
+              >
+                <option value="">None — not from a tracked account</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {paid ? (
+            <p className="note">
+              Recorded as a Travel expense on this date, so your share counts toward that
+              month&apos;s budget (expenses {row.name} paid don&apos;t count until you pay them back).
+            </p>
           ) : null}
           <label>
             Amount
