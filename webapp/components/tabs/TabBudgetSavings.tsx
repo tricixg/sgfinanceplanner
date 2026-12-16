@@ -258,7 +258,8 @@ export function TabBudgetSavings({
   const balanceLbl = budgetBalanceLabel(left);
 
   const renderBudgetEditItem = ({ b, i }: BudgetRow) => {
-    const floor = b.id ? floors.get(b.id) ?? 0 : 0;
+    const rawFloor = b.id ? floors.get(b.id) ?? 0 : 0;
+    const floor = b.ignoreFloor ? 0 : rawFloor;
     const linkedCount = b.id
       ? subscriptions.filter((s) => s.budgetLineId === b.id).length +
         investments.filter((inv) => inv.budgetLineId === b.id).length
@@ -312,6 +313,16 @@ export function TabBudgetSavings({
           <span className="note">
             Min {fmt2(floor)} — covers {linkedCount} linked recurring item{linkedCount === 1 ? "" : "s"}
           </span>
+        ) : null}
+        {rawFloor > 0 ? (
+          <label className="note" style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(b.ignoreFloor)}
+              onChange={(ev) => toggleIgnoreFloor(i, ev.target.checked, rawFloor)}
+            />
+            Bypass recurring floor this month (e.g. reimbursed)
+          </label>
         ) : null}
       </div>
     );
@@ -368,6 +379,8 @@ export function TabBudgetSavings({
     const spend = lookupCategorySpend(expenseSummary, b);
     const floor = b.id ? floors.get(b.id) ?? 0 : 0;
     const underFloor = b.amt < floor;
+    // Saves clamp up to the floor unless bypassed, so a current/next month under it was bypassed.
+    const bypassed = underFloor && isBudgetMonthEditable(viewYm, todayYm);
     return (
       <tr key={i}>
         <td>{b.cat?.trim() || "Unnamed"}</td>
@@ -378,7 +391,7 @@ export function TabBudgetSavings({
           {fmt2(b.amt)}
           {underFloor ? (
             <span className="tag t-end" style={{ marginLeft: 6 }}>
-              below recurring floor
+              {bypassed ? "floor bypassed" : "below recurring floor"}
             </span>
           ) : null}
         </td>
@@ -416,7 +429,8 @@ export function TabBudgetSavings({
     setBudgetDraft(
       structuredClone(viewBudget).map((b: BudgetItem) => {
         const floor = b.id ? floors.get(b.id) ?? 0 : 0;
-        return floor > b.amt ? { ...b, amt: floor } : b;
+        // A saved amount under its floor was saved with the floor bypassed: keep it that way.
+        return floor > b.amt ? { ...b, ignoreFloor: true } : b;
       })
     );
     setSaveError("");
@@ -451,6 +465,15 @@ export function TabBudgetSavings({
       prev.map((b, j) => (j === i ? { ...b, ...patchItem } : b))
     );
     console.info("[TabBudgetSavings] updated budget draft line", i, patchItem);
+  };
+
+  const toggleIgnoreFloor = (i: number, on: boolean, floor: number) => {
+    setBudgetDraft((prev) =>
+      prev.map((b, j) =>
+        j !== i ? b : on ? { ...b, ignoreFloor: true } : { ...b, ignoreFloor: false, amt: Math.max(b.amt, floor) }
+      )
+    );
+    console.info("[TabBudgetSavings] recurring floor bypass", { line: i, on });
   };
 
   const addBudgetLine = () => {
