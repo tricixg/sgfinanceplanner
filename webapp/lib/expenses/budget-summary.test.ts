@@ -123,6 +123,24 @@ describe("buildBudgetExpenseSummary", () => {
     expect(summary.categories[0].expenses[0].reimbursedAmount).toBe(40);
   });
 
+  it("does not count an expense a travel companion paid", () => {
+    const reimbursements = {
+      expense: new Map(),
+      budget: new Map(),
+      companionPaid: new Map([["e1", 100]]),
+    };
+    const summary = buildBudgetExpenseSummary(
+      "2025-05",
+      lines,
+      [expense({ id: "e1", amount: 100, budgetLineId: "a1" })],
+      [],
+      undefined,
+      reimbursements
+    );
+    expect(summary.categories[0].spent).toBe(0);
+    expect(summary.categories[0].expenses[0].reimbursedAmount).toBe(0);
+  });
+
   it("attaches zero reimbursedAmount when no reimbursements exist", () => {
     const summary = buildBudgetExpenseSummary(
       "2025-05",

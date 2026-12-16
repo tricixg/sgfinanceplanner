@@ -13,6 +13,20 @@ export function myShareFromSplit(split: TravelExpenseSplit | null, fullAmount: n
   return mine ? mine.shareAmount : fullAmount;
 }
 
+/**
+ * How much of an expense's linked reimbursements comes back to your own share.
+ * Reimbursements first cover the other people's shares (companion settlements
+ * are linked to the expense too); only the rest reduces what you spent.
+ */
+export function myReimbursedShare(
+  fullAmount: number,
+  myShare: number,
+  reimbursed: number
+): number {
+  const othersShare = Math.max(0, fullAmount - myShare);
+  return roundMoney(Math.min(myShare, Math.max(0, reimbursed - othersShare)));
+}
+
 export function validateSplitInput(
   totalAmount: number,
   companionIds: Set<string>,

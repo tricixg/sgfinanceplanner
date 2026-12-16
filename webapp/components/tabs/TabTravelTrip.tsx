@@ -20,6 +20,7 @@ import { fmt2 } from "@/lib/finance/helpers";
 import { fetchJson } from "@/lib/fetch-json";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { reimbursementStatus } from "@/lib/transactions/reimburse-totals";
+import { myReimbursedShare } from "@/lib/travel/split";
 import { formatTravelSpentAtTable } from "@/lib/travel/expense-input";
 import { sgtNowInputDateTime } from "@/lib/time/sgt";
 import type {
@@ -376,7 +377,7 @@ export function TabTravelTrip({ tripId, enabled }: Props) {
     const out = new Map<string, number>();
     for (const e of expenses) {
       if (!(e.reimbursedAmount > 0)) continue;
-      const reimbursedShare = e.amount > 0 ? (e.reimbursedAmount * e.budgetAmount) / e.amount : 0;
+      const reimbursedShare = myReimbursedShare(e.amount, e.budgetAmount, e.reimbursedAmount);
       out.set(e.subCategory, (out.get(e.subCategory) ?? 0) + reimbursedShare);
     }
     return out;

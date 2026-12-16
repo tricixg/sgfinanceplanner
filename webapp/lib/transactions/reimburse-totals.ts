@@ -4,7 +4,21 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 export type ReimbursementTotalsBySource = {
   expense: Map<string, number>;
   budget: Map<string, number>;
+  /**
+   * Travel expenses a companion paid, keyed by expense id → full amount. None
+   * of it is your budget spend: your share counts when you pay them back (that
+   * repayment is its own Travel expense).
+   */
+  companionPaid?: Map<string, number>;
 };
+
+/** Amount to take off an expense's gross for budget "used" (reimbursed, or all of it if a companion paid). */
+export function expenseBudgetDeduction(
+  totals: ReimbursementTotalsBySource,
+  expenseId: string
+): number {
+  return (totals.expense.get(expenseId) ?? 0) + (totals.companionPaid?.get(expenseId) ?? 0);
+}
 
 const AMOUNT_EPS = 0.001;
 
@@ -40,7 +54,9 @@ export async function loadReimbursementTotals(
     amount: unknown;
   };
   // Paged: PostgREST silently truncates at 1,000 rows (DATA-004).
-  const [savingsRows, budgetRows] = await Promise.all([
+  type SplitRow = { expense_id: unknown };
+  type ShareRow = { expense_id: unknown; share_amount: unknown };
+  const [savingsRows, budgetRows, companionPaidRows, companionShareRows] = await Promise.all([
     fetchAllRows<SourceRow>((from, to) =>
       supabase
         .from("savings_transactions")
@@ -65,6 +81,24 @@ export async function loadReimbursementTotals(
         .order("id")
         .range(from, to)
     ),
+    fetchAllRows<SplitRow>((from, to) =>
+      supabase
+        .from("travel_expense_splits")
+        .select("expense_id")
+        .eq("user_id", userId)
+        .not("paid_by_companion_id", "is", null)
+        .order("expense_id")
+        .range(from, to)
+    ),
+    fetchAllRows<ShareRow>((from, to) =>
+      supabase
+        .from("travel_expense_split_shares")
+        .select("expense_id, share_amount")
+        .eq("user_id", userId)
+        .order("expense_id")
+        .order("companion_id")
+        .range(from, to)
+    ),
   ]);
 
   for (const row of savingsRows) {
@@ -83,13 +117,23 @@ export async function loadReimbursementTotals(
     else if (type === "budget") addToMap(budget, id, amt);
   }
 
+  const companionPaid = new Set(companionPaidRows.map((r) => String(r.expense_id)));
+  // Sum of every share (yours included) = the expense's full amount.
+  const companionPaidTotals = new Map<string, number>();
+  for (const row of companionShareRows) {
+    const id = String(row.expense_id);
+    if (!companionPaid.has(id)) continue;
+    addToMap(companionPaidTotals, id, Number(row.share_amount ?? 0));
+  }
+
   console.info("[reimburse-totals] loaded", {
     userId,
     expenseSources: expense.size,
     budgetSources: budget.size,
+    companionPaidExpenses: companionPaidTotals.size,
   });
 
-  return { expense, budget };
+  return { expense, budget, companionPaid: companionPaidTotals };
 }
 
 export async function assertReimbursementAllowed(

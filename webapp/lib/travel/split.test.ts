@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { myShareFromSplit, validateSplitInput } from "@/lib/travel/split";
+import { myReimbursedShare, myShareFromSplit, validateSplitInput } from "@/lib/travel/split";
 
 const companions = new Set(["alex-id"]);
 
@@ -59,5 +59,20 @@ describe("myShareFromSplit", () => {
         100
       )
     ).toBe(50);
+  });
+});
+
+describe("myReimbursedShare", () => {
+  it("is the whole reimbursement when the expense is not split", () => {
+    expect(myReimbursedShare(100, 100, 40)).toBe(40);
+  });
+
+  it("counts a companion repaying their share as nothing back to you", () => {
+    expect(myReimbursedShare(300, 150, 150)).toBe(0);
+  });
+
+  it("gives you what is left after the other shares are covered", () => {
+    expect(myReimbursedShare(300, 150, 200)).toBe(50);
+    expect(myReimbursedShare(300, 150, 300)).toBe(150);
   });
 });
