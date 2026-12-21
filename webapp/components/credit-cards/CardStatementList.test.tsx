@@ -76,12 +76,28 @@ describe("CardStatementList cashback column", () => {
     expect(render(stmt({}))).toContain("Enter cashback");
   });
 
-  it("doesn't nudge on a miles card", () => {
-    expect(render(stmt({}), [{ ...card, rewardType: "miles" }])).not.toContain("Enter cashback");
+  it("has no cashback field on a miles card", () => {
+    const html = render(stmt({}), [{ ...card, rewardType: "miles" }]);
+    expect(html).not.toContain("Enter cashback");
+    expect(html).not.toContain("Cashback credited on");
   });
 
-  it("shows $0 as none this month, and a saved amount in the field", () => {
-    expect(render(stmt({ cashbackAmount: 0 }))).toContain("none this month");
+  it("keeps balance transfer and previous balance notes in the detail line", () => {
+    const html = render(
+      stmt({ carriedForwardIn: 4000, balanceTransferPortion: 4000, actualAmount: 5420.55 })
+    );
+    const details = html.slice(html.indexOf('class="stmt-details"'));
+    expect(details).toContain("Includes balance transfer $4,000.00 at 0%");
+    expect(details).toContain("Previous balance $4,000.00 included in total");
+  });
+
+  it("keeps Save on a paid statement only while its cashback is being changed", () => {
+    const paid = stmt({ paidAt: "2026-12-15", amountPaid: 500, cashbackAmount: 10 });
+    expect(render(paid)).not.toContain(">Save<");
+  });
+
+  it("shows $0 as no cashback this month, and a saved amount in the field", () => {
+    expect(render(stmt({ cashbackAmount: 0 }))).toContain("No cashback this month");
     const html = render(stmt({ cashbackAmount: 20 }));
     expect(html).toContain('value="20"');
     expect(html).not.toContain("Enter cashback");
