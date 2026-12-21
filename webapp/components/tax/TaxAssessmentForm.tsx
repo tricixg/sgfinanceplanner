@@ -46,7 +46,7 @@ export function newTaxAssessment(ya: number, budgetCategory = ""): TaxAssessment
 function keepIds(plan: TaxInstalment[], previous: TaxInstalment[]): TaxInstalment[] {
   return plan.map((p) => {
     const old = previous.find((o) => o.dueMonth === p.dueMonth);
-    return old ? { ...p, id: old.id, payment: old.payment } : p;
+    return old ? { ...p, id: old.id, payment: old.payment, markedPaidOn: old.markedPaidOn } : p;
   });
 }
 
@@ -369,7 +369,7 @@ export function TaxAssessmentForm({ initial, categories, saving, onSave, onCance
                         />
                       </td>
                       <td>
-                        {inst.payment ? (
+                        {inst.payment || inst.markedPaidOn ? (
                           <span className="tag t-live">Paid</span>
                         ) : (
                           <button

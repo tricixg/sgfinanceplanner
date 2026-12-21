@@ -19,6 +19,7 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "Tax instalment not found",
   "This instalment is already paid",
   "Invalid body",
+  "Pick the date it was paid",
   // supabase/migrations/078 and lib/miles/ledger.ts — miles tracker.
   "Activity not found",
   "Enter 0 or more UNI$",

@@ -142,8 +142,16 @@ export function instalmentsTotal(list: TaxInstalment[]): number {
   return sum(list.map((i) => i.amount));
 }
 
+/** Paid by a linked expense, or marked paid without one. */
+export function isInstalmentPaid(i: Pick<TaxInstalment, "payment" | "markedPaidOn">): boolean {
+  return Boolean(i.payment || i.markedPaidOn);
+}
+
+/** Linked payments count at their amount; marked-paid instalments at the instalment amount. */
 export function paidTotal(list: TaxInstalment[]): number {
-  return sum(list.filter((i) => i.payment).map((i) => i.payment!.amount));
+  return sum(
+    list.map((i) => (i.payment ? i.payment.amount : i.markedPaidOn ? i.amount : 0))
+  );
 }
 
 /** Instalments due in `ym`, across every assessment, for the Recurring page. */
@@ -166,6 +174,7 @@ export function taxRowsForMonth(assessments: TaxAssessment[], ym: string): TaxDu
         budgetCategory: a.budgetCategory,
         paymentMethod: a.paymentMethod,
         payment: inst.payment ?? null,
+        markedPaidOn: inst.markedPaidOn ?? null,
       });
     }
   }

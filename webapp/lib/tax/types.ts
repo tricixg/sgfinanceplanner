@@ -28,6 +28,8 @@ export type TaxInstalment = {
   dueMonth: string;
   amount: number;
   payment?: TaxPaymentInfo | null;
+  /** Marked paid on this date without a transaction (paid outside the app). */
+  markedPaidOn?: string | null;
 };
 
 export type TaxAssessment = {
@@ -63,4 +65,5 @@ export type TaxDueRow = {
   budgetCategory: string;
   paymentMethod: TaxPaymentMethod;
   payment: TaxPaymentInfo | null;
+  markedPaidOn: string | null;
 };

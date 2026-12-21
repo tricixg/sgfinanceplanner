@@ -6,6 +6,7 @@ import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { fmt2, formatMonthLabel, currentYm } from "@/lib/finance/helpers";
 import { formatDeductionDayLabel } from "@/lib/recurring/prefill";
 import {
+  isInstalmentPaid,
   chargeableIncome,
   computeResidentTax,
   estimatedTaxPayable,
@@ -18,6 +19,7 @@ import {
 import type { TaxAssessment, TaxDeductionGroup, TaxDueRow } from "@/lib/tax/types";
 import { errorMessage, notifyError } from "@/lib/ui/notify";
 import { TaxPaymentForm } from "@/components/tax/TaxPaymentForm";
+import { defaultMarkedPaidOn, setInstalmentMarkedPaid } from "@/components/tax/mark-paid";
 
 const GROUP_LABEL: Record<TaxDeductionGroup, string> = {
   expense: "Expenses",
@@ -51,8 +53,8 @@ export function TaxAssessmentView({ assessment: a, accountName, categories }: Pr
   const paid = paidTotal(a.instalments);
   const balance = Math.max(0, roundCents(a.taxPayable - paid));
   const nowYm = currentYm();
-  const next = a.instalments.find((i) => !i.payment);
-  const paidCount = a.instalments.filter((i) => i.payment).length;
+  const next = a.instalments.find((i) => !isInstalmentPaid(i));
+  const paidCount = a.instalments.filter(isInstalmentPaid).length;
   const groups = (["expense", "donation", "relief"] as TaxDeductionGroup[]).filter((g) =>
     a.deductionLines.some((l) => l.group === g)
   );
@@ -68,6 +70,17 @@ export function TaxAssessmentView({ assessment: a, accountName, categories }: Pr
       dispatchDomainEvent(["expense:changed", "tax:changed", "recurring:changed", "accounts:changed"]);
     } catch (e) {
       notifyError(errorMessage(e, "Failed to undo payment"));
+    } finally {
+      setUndoingId(null);
+    }
+  };
+
+  const toggleMark = async (id: string, paidOn: string | null) => {
+    setUndoingId(id);
+    try {
+      await setInstalmentMarkedPaid(id, paidOn);
+    } catch (e) {
+      notifyError(errorMessage(e, "Failed to update"));
     } finally {
       setUndoingId(null);
     }
@@ -232,8 +245,9 @@ export function TaxAssessmentView({ assessment: a, accountName, categories }: Pr
             </thead>
             <tbody>
               {a.instalments.map((inst) => {
-                const amtPaid = inst.payment?.amount ?? 0;
-                const due = !inst.payment && inst.dueMonth <= nowYm;
+                const amtPaid = inst.payment?.amount ?? (inst.markedPaidOn ? inst.amount : 0);
+                const paid = isInstalmentPaid(inst);
+                const due = !paid && inst.dueMonth <= nowYm;
                 const expenseId = inst.payment?.expenseId ?? null;
                 const row: TaxDueRow | null = inst.id
                   ? {
@@ -249,6 +263,7 @@ export function TaxAssessmentView({ assessment: a, accountName, categories }: Pr
                       budgetCategory: a.budgetCategory,
                       paymentMethod: a.paymentMethod,
                       payment: inst.payment ?? null,
+                      markedPaidOn: inst.markedPaidOn ?? null,
                     }
                   : null;
                 return (
@@ -259,7 +274,7 @@ export function TaxAssessmentView({ assessment: a, accountName, categories }: Pr
                       <td className="num">{fmt2(amtPaid)}</td>
                       <td className="num">{fmt2(Math.max(0, roundCents(inst.amount - amtPaid)))}</td>
                       <td>
-                        {inst.payment ? (
+                        {paid ? (
                           <span className="tag t-live">Paid</span>
                         ) : due ? (
                           <span className="tag t-warn">Due</span>
@@ -270,7 +285,9 @@ export function TaxAssessmentView({ assessment: a, accountName, categories }: Pr
                       <td className="note">
                         {inst.payment
                           ? `${formatDate(inst.payment.spentAt)}${inst.payment.accountName ? ` · ${inst.payment.accountName}` : ""}`
-                          : ""}
+                          : inst.markedPaidOn
+                            ? `${formatDate(inst.markedPaidOn)} · marked paid, no transaction`
+                            : ""}
                       </td>
                       <td className="recurring-actions">
                         {expenseId ? (
@@ -282,14 +299,39 @@ export function TaxAssessmentView({ assessment: a, accountName, categories }: Pr
                           >
                             {undoingId === expenseId ? "Undo-ing…" : "Undo"}
                           </button>
-                        ) : row && payingId !== inst.id ? (
+                        ) : inst.markedPaidOn && inst.id ? (
                           <button
                             type="button"
                             className="btn ghost sm"
-                            onClick={() => setPayingId(inst.id ?? null)}
+                            disabled={undoingId === inst.id}
+                            onClick={() => void toggleMark(inst.id!, null)}
                           >
-                            Record payment
+                            {undoingId === inst.id ? "Undo-ing…" : "Undo"}
                           </button>
+                        ) : row && payingId !== inst.id ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              onClick={() => setPayingId(inst.id ?? null)}
+                            >
+                              Record payment
+                            </button>
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              title="Paid outside the app: counts as paid, no expense is created"
+                              disabled={undoingId === inst.id}
+                              onClick={() =>
+                                void toggleMark(
+                                  inst.id!,
+                                  defaultMarkedPaidOn(inst.dueMonth, a.deductionDay)
+                                )
+                              }
+                            >
+                              Mark paid
+                            </button>
+                          </>
                         ) : null}
                       </td>
                     </tr>

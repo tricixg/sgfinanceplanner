@@ -85,3 +85,14 @@ describe("tax calc", () => {
     expect(taxRowsForMonth([withPlan], "2027-05")).toEqual([]);
   });
 });
+
+describe("marked paid", () => {
+  it("counts a marked instalment as paid at its amount", () => {
+    const list = [
+      { seq: 1, dueMonth: "2026-05", amount: 57.45, markedPaidOn: "2026-05-06" },
+      { seq: 2, dueMonth: "2026-06", amount: 57.45, payment: { expenseId: "e", spentAt: "2026-06-06", amount: 57.45, financialAccountId: null, accountName: null } },
+      { seq: 3, dueMonth: "2026-07", amount: 57.45 },
+    ];
+    expect(paidTotal(list)).toBe(114.9);
+  });
+});

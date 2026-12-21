@@ -115,6 +115,7 @@ export async function loadTaxAssessments(
       dueMonth: String(r.due_month),
       amount: num(r.amount),
       payment: paymentByInstalment.get(String(r.id)) ?? null,
+      markedPaidOn: r.marked_paid_on ? String(r.marked_paid_on).slice(0, 10) : null,
     });
     byAssessment.set(String(r.assessment_id), list);
   }
@@ -304,4 +305,24 @@ export async function verifyTaxInstalment(
 
 function duplicateYaMessage(error: { code?: string; message: string }): string {
   return error.code === "23505" ? "That year of assessment already exists" : error.message;
+}
+
+/** Marks an instalment paid on `paidOn` without a transaction, or clears the mark (null). */
+export async function setTaxInstalmentMarkedPaid(
+  supabase: SupabaseClient,
+  userId: string,
+  instalmentId: string,
+  paidOn: string | null
+): Promise<void> {
+  if (paidOn !== null && !YMD_RE.test(paidOn)) throw new Error("Pick the date it was paid");
+  const { data, error } = await supabase
+    .from("tax_instalments")
+    .update({ marked_paid_on: paidOn, updated_at: new Date().toISOString() })
+    .eq("id", instalmentId)
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Tax instalment not found");
+  console.info("[lib/tax] instalment marked paid", { userId, instalmentId, paidOn });
 }

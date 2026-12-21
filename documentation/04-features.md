@@ -239,7 +239,7 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 
 **Purpose:** One record per Year of Assessment, laid out like the IRAS notice: income lines, deductions (expenses, donations, reliefs), chargeable income, the resident tax computation (YA 2017–2023 and YA 2024+ rates; shown as an estimate next to the notice's figure), rebate and tax payable with its due date. The payment plan is GIRO instalments (built by splitting the tax evenly with the last instalment taking the rounding difference, e.g. 11 × 57.45 + 57.42, then editable) or one payment. The plan table shows amount, paid, balance and status per month.
 
-Each month's instalment appears on **Recurring** in the **Income Tax** table, where it is recorded like other recurring payments: an ordinary expense in the YA's budget category (e.g. "Tax"), paid from the chosen account, linked by `expenses.tax_instalment_id`. Undo deletes that expense. Deleting a YA keeps its payment expenses (unlinked).
+Each month's instalment appears on **Recurring** in the **Income Tax** table, where it is recorded like other recurring payments: an ordinary expense in the YA's budget category (e.g. "Tax"), paid from the chosen account, linked by `expenses.tax_instalment_id`. Undo deletes that expense. **Mark paid** instead marks an instalment paid without any transaction (for payments made before using the app); Undo clears the mark. Deleting a YA keeps its payment expenses (unlinked).
 
 | Layer | Location |
 |-------|----------|

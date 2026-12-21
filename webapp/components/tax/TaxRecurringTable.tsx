@@ -13,6 +13,7 @@ import { formatDeductionDayLabel } from "@/lib/recurring/prefill";
 import { taxRowsForMonth } from "@/lib/tax/calc";
 import { notifyError, errorMessage } from "@/lib/ui/notify";
 import { TaxPaymentForm } from "@/components/tax/TaxPaymentForm";
+import { defaultMarkedPaidOn, setInstalmentMarkedPaid } from "@/components/tax/mark-paid";
 
 /** Income tax instalments due in `ym` — GIRO deductions are logged here. */
 export function TaxRecurringTable({ enabled, ym }: { enabled: boolean; ym: string }) {
@@ -45,6 +46,17 @@ export function TaxRecurringTable({ enabled, ym }: { enabled: boolean; ym: strin
       dispatchDomainEvent(["expense:changed", "tax:changed", "recurring:changed", "accounts:changed"]);
     } catch (e) {
       notifyError(errorMessage(e, "Failed to undo payment"));
+    } finally {
+      setUndoingId(null);
+    }
+  };
+
+  const toggleMark = async (id: string, paidOn: string | null) => {
+    setUndoingId(id);
+    try {
+      await setInstalmentMarkedPaid(id, paidOn);
+    } catch (e) {
+      notifyError(errorMessage(e, "Failed to update"));
     } finally {
       setUndoingId(null);
     }
@@ -107,6 +119,10 @@ export function TaxRecurringTable({ enabled, ym }: { enabled: boolean; ym: strin
                             Paid {r.payment.spentAt.slice(5)}
                             {r.payment.accountName ? ` · ${r.payment.accountName}` : ""}
                           </span>
+                        ) : r.markedPaidOn ? (
+                          <span className="tag t-live" title="Marked paid, no transaction">
+                            Paid {r.markedPaidOn.slice(5)} · marked
+                          </span>
                         ) : (
                           <span className="tag t-warn">Unpaid</span>
                         )}
@@ -121,14 +137,39 @@ export function TaxRecurringTable({ enabled, ym }: { enabled: boolean; ym: strin
                           >
                             {undoingId === expenseId ? "Undo-ing…" : "Undo"}
                           </button>
-                        ) : paying ? null : (
+                        ) : r.markedPaidOn ? (
                           <button
                             type="button"
                             className="btn ghost sm"
-                            onClick={() => setPayingId(r.instalmentId)}
+                            disabled={undoingId === r.instalmentId}
+                            onClick={() => void toggleMark(r.instalmentId, null)}
                           >
-                            Record payment
+                            {undoingId === r.instalmentId ? "Undo-ing…" : "Undo"}
                           </button>
+                        ) : paying ? null : (
+                          <>
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              onClick={() => setPayingId(r.instalmentId)}
+                            >
+                              Record payment
+                            </button>
+                            <button
+                              type="button"
+                              className="btn ghost sm"
+                              title="Paid outside the app: counts as paid, no expense is created"
+                              disabled={undoingId === r.instalmentId}
+                              onClick={() =>
+                                void toggleMark(
+                                  r.instalmentId,
+                                  defaultMarkedPaidOn(r.dueMonth, r.deductionDay)
+                                )
+                              }
+                            >
+                              Mark paid
+                            </button>
+                          </>
                         )}
                       </td>
                     </tr>

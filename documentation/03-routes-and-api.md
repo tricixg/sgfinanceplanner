@@ -152,6 +152,7 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | GET, PUT | `/api/recurring-subscriptions` | `app/api/recurring-subscriptions/route.ts` | Subscription definitions |
 | PATCH | `/api/recurring/deduction-day` | `app/api/recurring/deduction-day/route.ts` | `kind`, `sourceId`, `deductionDay` |
 | GET, POST | `/api/tax` | `app/api/tax/route.ts` | Years of assessment with plans and payments; POST creates/updates one (with `id` = update) and replaces its plan |
+| PATCH | `/api/tax/instalments/[id]` | `app/api/tax/instalments/[id]/route.ts` | `{ markedPaidOn: "YYYY-MM-DD" \| null }` — mark paid without a transaction, or clear |
 | DELETE | `/api/tax/[id]` | `app/api/tax/[id]/route.ts` | Delete a YA and its plan (payment expenses stay) |
 
 **POST /api/expenses** body (high level):
