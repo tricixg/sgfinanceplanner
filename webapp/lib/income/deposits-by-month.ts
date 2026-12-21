@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { loadCashbackRows } from "@/lib/credit-cards/cashback";
+import { CASHBACK_INCOME_SLUG } from "@/lib/income/types";
 
 function addMonthsYm(ym: string, n: number): string {
   const [y, m] = ym.split("-").map(Number);
@@ -50,7 +52,7 @@ async function loadIncomeByYmForFlag(
 
   const { data: categories, error: catErr } = await supabase
     .from("income_categories")
-    .select("id")
+    .select("id, slug")
     .eq("user_id", userId)
     .eq(flagColumn, true);
 
@@ -89,6 +91,17 @@ async function loadIncomeByYmForFlag(
   );
 
   addAdditiveRowsToMonths(result, rows, flagColumn === "counts_as_additive");
+
+  // Card cashback isn't a cash deposit (the bank takes it off the statement), but it
+  // counts as income in the "Cashback" category in the month it was credited.
+  if ((categories ?? []).some((c) => c.slug === CASHBACK_INCOME_SLUG)) {
+    const cashback = await loadCashbackRows(supabase, userId, { from, to });
+    addAdditiveRowsToMonths(
+      result,
+      cashback.map((r) => ({ occurred_at: r.creditedAt, amount: r.amount })),
+      false
+    );
+  }
 
   console.info("[income] deposits by month", { userId, startYm, count, flagColumn, result });
   return result;

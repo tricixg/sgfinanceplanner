@@ -3901,6 +3901,218 @@ footer {
 .cs-paid-chip.part { color: var(--gold); background: rgba(192, 138, 46, 0.18); }
 .cs-paid-chip.unpaid { color: var(--rust); background: #f3ddd5; }
 
+/* Card statements: one aligned grid row per card (Cards → Statements). Columns:
+   card | statement amount | min due | cashback | outstanding | actions, then a
+   full-width detail line, so notes never push the entry fields out of line. */
+.stmt-list {
+  padding: 4px 18px;
+}
+.stmt-row {
+  display: grid;
+  /* Fixed tracks (only the card column flexes) so every row lines up with the others. */
+  grid-template-columns: minmax(0, 1fr) repeat(3, 124px) 124px 168px;
+  grid-template-areas: "card amount min cashback owed actions" "card details details details details details";
+  column-gap: 14px;
+  row-gap: 6px;
+  align-items: start;
+  padding: 16px 0 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.stmt-row:last-child {
+  border-bottom: none;
+}
+.stmt-row.is-overdue .stmt-card-name::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--rust);
+  vertical-align: middle;
+}
+.stmt-card {
+  grid-area: card;
+  min-width: 0;
+}
+.stmt-card-name {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.stmt-card-sub,
+.stmt-card-cycle {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.stmt-card-cycle {
+  font-size: 12px;
+}
+.stmt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.stmt-field-amount { grid-area: amount; }
+.stmt-field-min { grid-area: min; }
+.stmt-field-cashback { grid-area: cashback; }
+.stmt-field > label:first-child {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.stmt-field input.decimal-input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.stmt-field input.stmt-input-missing {
+  border-color: var(--gold);
+}
+.stmt-value {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.stmt-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stmt-check input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+.stmt-flag {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gold);
+  background: var(--gold-soft);
+  border-radius: var(--r-pill);
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+.stmt-owed {
+  grid-area: owed;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.stmt-owed-lbl {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.stmt-owed-val {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.stmt-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding-top: 21px;
+}
+.stmt-details {
+  grid-area: details;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.stmt-detail-warn {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+/* Below 1280px (sidebar takes room): card name on its own line, fields under it. */
+@media (max-width: 1279px) {
+  .stmt-row {
+    grid-template-columns: repeat(3, minmax(0, 140px)) minmax(0, 1fr);
+    grid-template-areas:
+      "card card card card"
+      "amount min cashback owed"
+      "details details details actions";
+    row-gap: 8px;
+  }
+  .stmt-card-sub,
+  .stmt-card-cycle {
+    display: inline;
+  }
+  .stmt-card-cycle::before {
+    content: " · ";
+  }
+  .stmt-actions {
+    padding-top: 0;
+  }
+}
+
+/* Phones: the three fields side by side, then owed, then actions on their own line. */
+@media (max-width: 640px) {
+  .stmt-list {
+    padding: 2px 14px;
+  }
+  .stmt-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "card card card"
+      "amount min cashback"
+      "details details details"
+      "owed owed owed"
+      "actions actions actions";
+    row-gap: 10px;
+  }
+  .stmt-card-sub,
+  .stmt-card-cycle {
+    display: block;
+  }
+  .stmt-card-cycle::before {
+    content: none;
+  }
+  .stmt-owed {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    text-align: left;
+  }
+  .stmt-owed-val {
+    line-height: 1.3;
+  }
+  .stmt-actions {
+    justify-content: flex-start;
+  }
+  .stmt-actions .btn {
+    min-height: 40px;
+    padding-inline: 16px;
+  }
+  .stmt-field input.decimal-input {
+    font-size: 16px;
+  }
+}
+
 .bto-pf-chart-head {
   display: flex;
   flex-wrap: wrap;

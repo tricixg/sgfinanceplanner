@@ -22,6 +22,7 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
     actualAmount?: number;
     minimumDue?: number | null;
     amountIncludesPriorBalance?: boolean;
+    cashbackAmount?: number | null;
   };
   try {
     body = await req.json();
@@ -32,11 +33,25 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
   const hasActual = body.actualAmount != null;
   const hasMinDue = body.minimumDue !== undefined;
   const hasIncludesPrior = typeof body.amountIncludesPriorBalance === "boolean";
-  if (!hasActual && !hasMinDue && !hasIncludesPrior) {
+  const hasCashback = body.cashbackAmount !== undefined;
+  if (!hasActual && !hasMinDue && !hasIncludesPrior && !hasCashback) {
     return NextResponse.json(
-      { error: "actualAmount, minimumDue and/or amountIncludesPriorBalance required" },
+      {
+        error:
+          "actualAmount, minimumDue, amountIncludesPriorBalance and/or cashbackAmount required",
+      },
       { status: 400 }
     );
+  }
+
+  if (
+    hasCashback &&
+    body.cashbackAmount !== null &&
+    (typeof body.cashbackAmount !== "number" ||
+      !Number.isFinite(body.cashbackAmount) ||
+      body.cashbackAmount < 0)
+  ) {
+    return NextResponse.json({ error: "Invalid cashbackAmount" }, { status: 400 });
   }
 
   if (
@@ -72,6 +87,7 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
       ...(hasIncludesPrior
         ? { amountIncludesPriorBalance: body.amountIncludesPriorBalance }
         : {}),
+      ...(hasCashback ? { cashbackAmount: body.cashbackAmount ?? null } : {}),
     }, card);
 
     console.info("[api/credit-cards/statements] PATCH", {
@@ -79,6 +95,7 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
       actualAmount: body.actualAmount,
       minimumDue: body.minimumDue,
       amountIncludesPriorBalance: body.amountIncludesPriorBalance,
+      cashbackChanged: hasCashback,
     });
     return NextResponse.json({ statement });
   } catch (e) {

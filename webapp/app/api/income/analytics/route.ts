@@ -5,6 +5,9 @@ import { currentYm } from "@/lib/finance/helpers";
 import { DEFAULT_ANALYTICS_MONTHS, monthRangeForWindow } from "@/lib/spending/analytics";
 import { buildIncomeAnalytics, type LeanDepositRow } from "@/lib/income/analytics";
 import { loadIncomeCategories } from "@/lib/income/load";
+import { CASHBACK_INCOME_SLUG } from "@/lib/income/types";
+import { loadCashbackRows } from "@/lib/credit-cards/cashback";
+import { loadCreditCards } from "@/lib/credit-cards/load";
 import { loadAccountsBundle } from "@/lib/savings/load-accounts";
 import {
   savingsOccurredAtLowerBound,
@@ -47,7 +50,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
   const started = Date.now();
   const supabase = await createAuthedSupabaseClient();
 
-  const [depositsRes, categories, accountsBundle] = await Promise.all([
+  const [depositsRes, categories, accountsBundle, cashbackRes, cards] = await Promise.all([
     // Paged: PostgREST silently truncates at 1,000 rows (DATA-004).
     fetchAllRows<DepositDbRow>((from, to) =>
       supabase
@@ -64,11 +67,18 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     ).catch((e: unknown) => e as Error),
     loadIncomeCategories(supabase, user.id),
     loadAccountsBundle(supabase, user.id),
+    loadCashbackRows(supabase, user.id, { from: window.from, to: window.to }).catch((e: unknown) => e as Error),
+    loadCreditCards(supabase, user.id),
   ]);
 
   if (depositsRes instanceof Error) {
     console.error("[api/income/analytics] deposits load failed", depositsRes.message);
     return apiError("api/income/analytics", depositsRes);
+  }
+
+  if (cashbackRes instanceof Error) {
+    console.error("[api/income/analytics] cashback load failed", cashbackRes.message);
+    return apiError("api/income/analytics", cashbackRes);
   }
 
   const deposits: LeanDepositRow[] = depositsRes.map((row) => ({
@@ -79,12 +89,30 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     sourceRecordId: row.source_record_id ? String(row.source_record_id) : null,
   }));
 
+  // Card cashback counts as "Cashback" income, shown against the card it was credited on.
+  const cashbackCategoryId =
+    categories.find((c) => c.slug === CASHBACK_INCOME_SLUG)?.id ?? null;
+  if (cashbackCategoryId) {
+    for (const r of cashbackRes) {
+      deposits.push({
+        amount: r.amount,
+        occurredAt: r.creditedAt,
+        incomeCategoryId: cashbackCategoryId,
+        accountId: r.creditCardId,
+        sourceRecordId: null,
+      });
+    }
+  }
+
   const sharedInput = {
     throughYm,
     months,
     deposits,
     categories: categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug })),
-    accounts: accountsBundle.accounts.map((a) => ({ id: a.id, name: a.name })),
+    accounts: [
+      ...accountsBundle.accounts.map((a) => ({ id: a.id, name: a.name })),
+      ...cards.map((c) => ({ id: c.id, name: c.name })),
+    ],
   };
 
   const analytics = buildIncomeAnalytics(sharedInput);

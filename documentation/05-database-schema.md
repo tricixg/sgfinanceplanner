@@ -88,6 +88,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 076 | `076_expense_delete_strict.sql` | Expense delete is refused ("Can't delete this payment: …") instead of skipping a restore it can't make; both delete paths restore BNPL and reverse funds (replaces `expense_delete_with_ledger`) |
 | 078 | `078_miles_lots.sql` | Miles tracker by lot: `miles_lots`, `miles_activity`, `miles_activity_lots` and the `miles_*` ledger functions (see [Ledger functions](#ledger-functions-and-audit-log-069074)). `miles_balances` (041) is left in place, unused |
 | 080 | `080_money_columns_2dp_all.sql` | Every remaining money column → `numeric(14,2)` (CPF, profile, expenses, loans, statements, snapshots, poker, travel…); holding prices/qty and poker FX → 6 dp. Rounds existing float noise like `34786.920000000006` |
+| 081 | `081_card_cashback.sql` | `card_cashback`: cashback credited per card statement (one row per statement; 0 = none that month). Adds the built-in **Cashback** income category |
 
 ---
 

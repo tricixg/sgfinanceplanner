@@ -141,6 +141,16 @@ New BTs (Debt → Other loans → Edit → Add balance transfer) must choose **D
 - The expense is excluded from budget and spending analytics (`isBtPrincipalExpense`) and from card interest while the BT promo is active (`loadBalanceTransferInterestExclusion`).
 - Deleting the BT removes both. BTs saved before 059 have neither link and are unchanged.
 
+## Cashback credited (migration 081)
+
+Each statement has a **Cashback** field on Cards → Statements (`PATCH .../statements/[id]` with `cashbackAmount`; `null` clears it). Stored in `card_cashback`, one row per statement, dated on the statement close date. Logic: [webapp/lib/credit-cards/cashback.ts](../webapp/lib/credit-cards/cashback.ts).
+
+- **No row** = not entered yet: cashback and hybrid cards show an "Enter cashback" badge. **0** = checked, none that month (often a missed minimum spend).
+- Editable on paid statements too (only the cashback field; the statement amounts stay locked).
+- **Doesn't change what's owed.** The bank total already has the cashback taken off. It is added back when working out *Untracked* (`actual − prior − tracked + cashback`), so it doesn't look like unrecorded spend.
+- **Counts as income** in the built-in **Cashback** income category, in the month it was credited, without moving a cash account: added in `loadIncomeByYmForFlag` (cashflow additive income) and `GET /api/income/analytics` (shown against the card).
+- **Totals:** `GET /api/credit-cards/cashback` → per card (this year, last 12 months, all time, statements logged, $0 months) and per month for the last 12 months; shown in the "Cashback earned" section of the Cards page.
+
 ## Card advisor (rewards)
 
 [webapp/lib/finance/card-rewards.ts](../webapp/lib/finance/card-rewards.ts) + [webapp/lib/cards/sg-card-catalog.ts](../webapp/lib/cards/sg-card-catalog.ts) — recommends card for spend category; does not write to DB.
