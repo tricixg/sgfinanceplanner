@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/ui/States";
 import { InlineConfirm } from "@/components/InlineConfirm";
 import { TaxAssessmentForm, newTaxAssessment } from "@/components/tax/TaxAssessmentForm";
 import { TaxAssessmentView } from "@/components/tax/TaxAssessmentView";
+import { TaxEstimatePanel } from "@/components/tax/TaxEstimatePanel";
 
 type Props = { enabled: boolean };
 
@@ -25,6 +26,9 @@ export function TabTax({ enabled }: Props) {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [estimating, setEstimating] = useState(false);
+  /** Next year's YA: income earned this calendar year. */
+  const estimateYa = Number(currentYm().slice(0, 4)) + 1;
 
   const categories = useMemo(() => {
     const names = budgetLinesForMonth(state, currentYm())
@@ -63,6 +67,7 @@ export function TabTax({ enabled }: Props) {
       const id = await tax.save(a);
       setSelectedId(id);
       setEditing(null);
+      setEstimating(false);
       notifySuccess(`YA ${a.yearOfAssessment} saved`);
     } catch (e) {
       notifySaveFailed(`YA ${a.yearOfAssessment}`, e);
@@ -89,10 +94,20 @@ export function TabTax({ enabled }: Props) {
     <section className="panel on">
       <div className="section-head">
         <h2>Income Tax</h2>
-        {!editing ? (
-          <button type="button" className="btn sm" onClick={startNew} disabled={!tax.configured}>
-            + Year of Assessment
-          </button>
+        {!editing && !estimating ? (
+          <div className="toolbar" style={{ margin: 0, gap: 8 }}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => setEstimating(true)}
+              disabled={!tax.configured}
+            >
+              Estimate YA {estimateYa}
+            </button>
+            <button type="button" className="btn sm" onClick={startNew} disabled={!tax.configured}>
+              + Year of Assessment
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -104,6 +119,16 @@ export function TabTax({ enabled }: Props) {
 
       {tax.loadError ? (
         <ErrorState message={tax.loadError} onRetry={() => void tax.reload()} />
+      ) : estimating ? (
+        <TaxEstimatePanel
+          yearOfAssessment={estimateYa}
+          dateOfBirth={state.dateOfBirth}
+          latest={tax.assessments[0] ?? null}
+          exists={tax.assessments.some((a) => a.yearOfAssessment === estimateYa)}
+          saving={saving}
+          onSaveDraft={(a) => void save(a)}
+          onClose={() => setEstimating(false)}
+        />
       ) : editing ? (
         <TaxAssessmentForm
           key={editing.id ?? "new"}

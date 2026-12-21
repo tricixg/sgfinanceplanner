@@ -8326,9 +8326,21 @@ button.fire-tile:active {
 .tax-line-row.tax-deduction-row {
   grid-template-columns: minmax(100px, 0.8fr) minmax(140px, 2fr) minmax(100px, 1fr) auto;
 }
+.tax-line-row.tax-extra-row {
+  grid-template-columns: minmax(140px, 2fr) minmax(100px, 1fr) minmax(100px, 1fr) auto;
+  align-items: end;
+}
 @media (max-width: 520px) {
   .tax-line-row,
-  .tax-line-row.tax-deduction-row {
+  .tax-line-row.tax-deduction-row,
+  .tax-line-row.tax-extra-row {
     grid-template-columns: 1fr 1fr;
   }
+}
+.tax-estimate-table td,
+.tax-estimate-table th {
+  white-space: nowrap;
+}
+.tax-estimate-table tr.tax-muted td {
+  color: var(--muted);
 }

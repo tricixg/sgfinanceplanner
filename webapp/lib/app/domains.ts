@@ -138,8 +138,8 @@ const ROUTE_DOMAINS: Readonly<Record<string, readonly DataDomain[]>> = {
   "/poker/stats": [],
   "/benefits": [],
   "/oncall": [],
-  // Budget lines for the category tax payments are logged under.
-  "/tax": ["budget"],
+  // Budget lines for the category tax payments are logged under; date of birth for the estimate.
+  "/tax": ["profile", "budget"],
   // The monthly net-worth snapshot is written from here and must only be written from fully
   // loaded data (lib/net-worth/snapshot-gate.ts), so this page declares every core domain.
   "/cash-accounts": CORE_AND_NET_WORTH,

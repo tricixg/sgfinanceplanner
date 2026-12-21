@@ -91,6 +91,8 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 081 | `081_card_cashback.sql` | `card_cashback`: cashback credited per card statement (one row per statement; 0 = none that month). Adds the built-in **Cashback** income category |
 | 083 | `083_tax_assessments.sql` | Income tax tracker: `tax_assessments` (one per user per Year of Assessment: income/deduction lines, rebate, tax payable, due date, GIRO or one payment, pay-from, budget category) and `tax_instalments` (the payment plan, one row per month); `expenses.tax_instalment_id` links a payment to its instalment |
 | 084 | `084_tax_instalment_marked_paid.sql` | `tax_instalments.marked_paid_on`: an instalment marked paid without a transaction (paid outside the app) |
+| 085 | `085_income_category_taxable.sql` | `income_categories.taxable`: categories added up for the Income Tax page's estimate of next year's tax |
+| 086 | `086_tax_income_extras.sql` | `tax_income_extras`: income for the tax estimate not recorded as deposits (e.g. payslips before using the app), gross and employee CPF per income year; moves no balance |
 
 ---
 
