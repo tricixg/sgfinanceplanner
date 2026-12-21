@@ -109,6 +109,9 @@ describe("TaxEstimatePanel", () => {
     expect(host.querySelector<HTMLInputElement>('input[aria-label="Scale Salary up to a full year"]')!.checked).toBe(false);
     expect(host.querySelector(".tax-payable .val")?.textContent).toBe("$734.24");
     expect(host.textContent).not.toContain("Save income lines");
+    const extraRow = host.querySelector(".tax-estimate-table tr.tax-extra-income");
+    expect(extraRow?.textContent).toContain("Salary Jan–Apr (payslips)");
+    expect(extraRow?.textContent).toContain("$18,180.00");
 
     const label = host.querySelector<HTMLInputElement>('input[aria-label="Income description"]')!;
     await act(async () => {

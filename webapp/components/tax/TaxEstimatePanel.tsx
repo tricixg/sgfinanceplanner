@@ -260,6 +260,24 @@ export function TaxEstimatePanel({
                   </tr>
                 );
               })}
+              {extras
+                .filter((x) => x.gross > 0)
+                .map((x, i) => (
+                  <tr key={`extra-${i}`} className="tax-extra-income">
+                    <td>
+                      <input type="checkbox" aria-label={`${x.label || "Income not in the app"} is taxable`} checked disabled />
+                    </td>
+                    <td>
+                      {x.label || "Income not recorded in the app"}
+                      <div className="note">Not in the app · gross, CPF {fmt2(x.employeeCpf)}</div>
+                    </td>
+                    <td className="num">{fmt2(x.gross)}</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td className="num">{fmt2(x.gross)}</td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
