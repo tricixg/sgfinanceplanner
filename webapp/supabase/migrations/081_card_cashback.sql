@@ -11,7 +11,7 @@ create table if not exists card_cashback (
   user_id uuid not null references auth.users (id) on delete cascade,
   credit_card_id uuid not null references credit_cards (id) on delete cascade,
   card_statement_id uuid not null references card_statements (id) on delete cascade,
-  amount numeric(12, 2) not null check (amount >= 0),
+  amount numeric(14, 2) not null check (amount >= 0),
   credited_at date not null,
   note text not null default '',
   created_at timestamptz not null default now(),
