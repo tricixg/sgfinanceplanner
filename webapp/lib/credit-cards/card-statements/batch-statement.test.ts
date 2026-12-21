@@ -14,6 +14,8 @@ function stmt(close: string): DbCardStatement {
     carriedForwardIn: 0,
     actualAmount: null,
     amountIncludesPriorBalance: false,
+    amountBeforeCashback: false,
+    statementAmount: null,
     minimumDue: null,
     trackedAmount: 0,
     amountPaid: 0,

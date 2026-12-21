@@ -9,9 +9,15 @@ export type DbCardStatement = {
   cycleEndDate: string;
   paymentDueDate: string;
   carriedForwardIn: number;
+  /** The amount to pay for this statement (after cashback). */
   actualAmount: number | null;
   /** Actual amount is the bank's full balance (includes previous balance / BT). */
   amountIncludesPriorBalance: boolean;
+  /** From Dec 2026 (migration 082): the statement amount is keyed in before cashback,
+   * kept in statementAmount, and actualAmount = statementAmount - cashback. */
+  amountBeforeCashback: boolean;
+  /** What was keyed in as the statement due (before cashback); amountBeforeCashback rows only. */
+  statementAmount: number | null;
   minimumDue: number | null;
   trackedAmount: number | null;
   amountPaid: number;
@@ -34,6 +40,8 @@ export function mapCardStatement(row: Record<string, unknown>): DbCardStatement 
     actualAmount:
       row.actual_amount == null ? null : Number(row.actual_amount),
     amountIncludesPriorBalance: Boolean(row.amount_includes_prior_balance),
+    amountBeforeCashback: Boolean(row.amount_before_cashback),
+    statementAmount: row.statement_amount == null ? null : Number(row.statement_amount),
     minimumDue:
       row.minimum_due == null ? null : Number(row.minimum_due),
     trackedAmount:
@@ -66,6 +74,8 @@ export function toCardStatementRow(
     carriedForwardIn: db.carriedForwardIn,
     actualAmount: db.actualAmount,
     amountIncludesPriorBalance: db.amountIncludesPriorBalance,
+    amountBeforeCashback: db.amountBeforeCashback,
+    statementAmount: db.statementAmount,
     minimumDue: db.minimumDue,
     trackedAmount: db.trackedAmount ?? 0,
     amountPaid: db.amountPaid,

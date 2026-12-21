@@ -19,6 +19,8 @@ const stmt = (over: Partial<CardStatementComputed>): CardStatementComputed => ({
   carriedForwardIn: 0,
   actualAmount: 500,
   amountIncludesPriorBalance: true,
+  amountBeforeCashback: false,
+  statementAmount: null,
   minimumDue: 50,
   trackedAmount: 520,
   amountPaid: 0,
@@ -79,7 +81,7 @@ describe("CardStatementList cashback column", () => {
   it("has no cashback field on a miles card", () => {
     const html = render(stmt({}), [{ ...card, rewardType: "miles" }]);
     expect(html).not.toContain("Enter cashback");
-    expect(html).not.toContain("Cashback credited on");
+    expect(html).not.toContain(`aria-label="Cashback credited on`);
   });
 
   it("keeps balance transfer and previous balance notes in the detail line", () => {
@@ -111,5 +113,34 @@ describe("cashbackDraftChanged", () => {
     expect(cashbackDraftChanged(stmt({ cashbackAmount: 20 }), { s1: "25" })).toBe(true);
     expect(cashbackDraftChanged(stmt({ cashbackAmount: 20 }), { s1: "" })).toBe(true);
     expect(cashbackDraftChanged(stmt({ cashbackAmount: null }), { s1: "0" })).toBe(true);
+  });
+});
+
+describe("statement amount before cashback (from Dec 2026)", () => {
+  const dec = stmt({
+    amountBeforeCashback: true,
+    statementAmount: 621.53,
+    actualAmount: 616.71,
+    cashbackAmount: 4.82,
+    outstandingBalance: 616.71,
+  });
+
+  it("shows the statement due in the box and the amount to pay after cashback", () => {
+    const html = render(dec);
+    expect(html).toContain('value="621.53"');
+    expect(html).toContain("To pay after cashback $616.71");
+  });
+
+  it("locks the cashback once a December statement is paid", () => {
+    const html = render({ ...dec, paidAt: "2027-01-05", amountPaid: 616.71, outstandingBalance: 0 });
+    expect(html).not.toContain(`aria-label="Cashback credited on`);
+    expect(html).toContain("$4.82");
+    expect(html).not.toContain(">Save<");
+  });
+
+  it("labels older statements as entered after cashback", () => {
+    const html = render(stmt({ cashbackAmount: 15.98, actualAmount: 1365.08 }));
+    expect(html).toContain('value="1365.08"');
+    expect(html).toContain("Amount entered after cashback");
   });
 });

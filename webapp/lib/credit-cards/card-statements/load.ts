@@ -99,6 +99,8 @@ function freshStatementRow(payload: NewStatementPayload): DbCardStatement {
     interest_accrued: 0,
     paid_at: null,
     amount_includes_prior_balance: false,
+    amount_before_cashback: true,
+    statement_amount: null,
     minimum_due: null,
   });
 }
@@ -643,6 +645,28 @@ export async function loadOutstandingStatements(
   return outstanding;
 }
 
+/**
+ * Which amount columns to write for a statement save.
+ *
+ * Before Dec 2026 (amountBeforeCashback = false) the keyed amount is the amount to pay
+ * and goes straight into actual_amount. From Dec 2026 the keyed amount is the statement
+ * due before cashback: it is kept in statement_amount and actual_amount becomes
+ * statement due minus cashback, recomputed whenever either changes. Pure.
+ */
+export function statementAmountPatch(
+  db: Pick<DbCardStatement, "amountBeforeCashback" | "statementAmount">,
+  change: { keyedAmount?: number; cashback: number | null; cashbackChanging: boolean }
+): { actual_amount?: number; statement_amount?: number } {
+  if (!db.amountBeforeCashback) {
+    return change.keyedAmount != null ? { actual_amount: roundMoney(change.keyedAmount) } : {};
+  }
+  const statementDue = change.keyedAmount ?? db.statementAmount;
+  if (statementDue == null || (change.keyedAmount == null && !change.cashbackChanging)) return {};
+  const toPay = roundMoney(statementDue - (change.cashback ?? 0));
+  if (toPay < 0) throw new Error("Cashback can't be more than the statement amount");
+  return { statement_amount: roundMoney(statementDue), actual_amount: toPay };
+}
+
 export async function updateStatementFields(
   supabase: SupabaseClient,
   userId: string,
@@ -675,7 +699,6 @@ export async function updateStatementFields(
     if (!Number.isFinite(fields.actualAmount) || fields.actualAmount < 0) {
       throw new Error("Invalid statement amount");
     }
-    patch.actual_amount = fields.actualAmount;
   }
 
   if (fields.minimumDue !== undefined) {
@@ -699,6 +722,24 @@ export async function updateStatementFields(
     throw new Error("Invalid cashback amount");
   }
 
+  const cashbackChanging = fields.cashbackAmount !== undefined;
+  if (db.amountBeforeCashback && cashbackChanging && db.paidAt) {
+    // The cashback is part of what was owed on these statements; changing it after
+    // payment would leave the statement over- or under-paid.
+    throw new Error("Undo the payment before changing this statement's cashback");
+  }
+  const currentCashback = db.amountBeforeCashback
+    ? (await loadCashbackByStatementIds(supabase, userId, [db.id])).get(db.id) ?? null
+    : null;
+  Object.assign(
+    patch,
+    statementAmountPatch(db, {
+      keyedAmount: fields.actualAmount,
+      cashback: cashbackChanging ? fields.cashbackAmount ?? null : currentCashback,
+      cashbackChanging,
+    })
+  );
+
   let tracked = db.trackedAmount ?? 0;
   if (fields.actualAmount != null && card.financialAccountId) {
     const spendIndex = await buildCardSpendIndex(
@@ -712,6 +753,10 @@ export async function updateStatementFields(
     patch.tracked_amount = tracked;
   }
 
+  if (cashbackChanging) {
+    await setStatementCashback(supabase, userId, db, fields.cashbackAmount ?? null);
+  }
+
   const { data: updated, error: updErr } = await supabase
     .from("card_statements")
     .update(patch)
@@ -721,10 +766,6 @@ export async function updateStatementFields(
 
   if (updErr) throw new Error(updErr.message);
   const mapped = mapCardStatement(updated);
-
-  if (fields.cashbackAmount !== undefined) {
-    await setStatementCashback(supabase, userId, mapped, fields.cashbackAmount);
-  }
   const cashback = (await loadCashbackByStatementIds(supabase, userId, [mapped.id])).get(
     mapped.id
   );
