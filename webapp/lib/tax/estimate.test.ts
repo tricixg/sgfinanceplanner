@@ -23,8 +23,7 @@ const base: TaxEstimateInput = {
   yearOfAssessment: 2026,
   categories: [salary],
   options: {},
-  extraIncome: 0,
-  extraIsTakeHome: true,
+  extras: [],
   employeeCpfRate: 0.2,
   earnedIncomeRelief: 1_000,
   otherDeductions: [{ group: "donation", label: "Donations", amount: 53 }],
@@ -61,15 +60,27 @@ describe("tax estimate", () => {
     expect(est.incomeLines.map((l) => l.label)).not.toContain("Reimbursement");
   });
 
-  it("adds income not recorded in the app, and non-take-home income without CPF", () => {
+  it("adds payslip income not in the app at gross, with its CPF as relief", () => {
+    // Jan–Apr from payslips (gross 4,545, employee CPF 909), May–Dec as take-home deposits.
+    const mayToDec: EstimateCategory = { ...salary, total: 8 * 3_636, months: salary.months.slice(4) };
     const est = estimateTax({
       ...base,
-      categories: [{ ...salary, total: 0 }, { id: "cc", name: "Content", slug: "x", taxable: true, total: 1_000, months: ["2025-07"] }],
+      categories: [mayToDec, { id: "cc", name: "Content", slug: "x", taxable: true, total: 1_000, months: ["2025-07"] }],
       options: { cc: { takeHome: false, annualise: false } },
-      extraIncome: 43_044,
+      extras: [{ label: "Salary Jan–Apr (payslips)", gross: 18_180, employeeCpf: 3_636 }],
     });
-    expect(est.income).toBe(53_805 + 1_000);
-    expect(est.employeeCpf).toBe(10_761);
+    // Salary not scaled up when extras exist: 8 × 3,636 / 0.8 = 36,360 gross, + 18,180 + 1,000.
+    expect(est.income).toBe(36_360 + 18_180 + 1_000);
+    expect(est.employeeCpf).toBe(7_272 + 3_636);
+    expect(est.incomeLines.map((l) => l.label)).toContain("Salary Jan–Apr (payslips)");
+  });
+
+  it("caps deposits' CPF so deposits and payslips together stay under the ceiling", () => {
+    const est = estimateTax({
+      ...base,
+      extras: [{ label: "Payslips", gross: 100_000, employeeCpf: 20_000 }],
+    });
+    expect(est.employeeCpf).toBe(20_400);
   });
 
   it("applies the rebate and the 80,000 relief cap", () => {

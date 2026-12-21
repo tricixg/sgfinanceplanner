@@ -34,14 +34,21 @@ export type EstimateCategoryOptions = {
   annualise: boolean;
 };
 
+/** Income not recorded in the app as deposits, e.g. from payslips. */
+export type EstimateExtra = {
+  label: string;
+  /** Gross (taxable) amount. */
+  gross: number;
+  /** Employee CPF on it (claimed as CPF relief). */
+  employeeCpf: number;
+};
+
 export type TaxEstimateInput = {
   yearOfAssessment: number;
   categories: EstimateCategory[];
   options: Record<string, EstimateCategoryOptions>;
   /** Income earned in the year but not recorded in the app (e.g. months before you started). */
-  extraIncome: number;
-  /** True when `extraIncome` is take-home salary (CPF is added back). */
-  extraIsTakeHome: boolean;
+  extras: EstimateExtra[];
   /** Employee CPF share, e.g. 0.2 at 55 and below. */
   employeeCpfRate: number;
   /** Earned income relief for the person's age. */
@@ -69,10 +76,16 @@ export type TaxEstimate = {
   monthly: number;
 };
 
-/** Default options: salary-type (baseline) income is take-home and is annualised. */
-export function defaultCategoryOptions(c: Pick<EstimateCategory, "slug">): EstimateCategoryOptions {
+/**
+ * Default options: salary is take-home pay. It is scaled up to a full year only when no
+ * income outside the app was entered (that usually is the missing months).
+ */
+export function defaultCategoryOptions(
+  c: Pick<EstimateCategory, "slug">,
+  hasExtras = false
+): EstimateCategoryOptions {
   const salary = c.slug === "salary";
-  return { takeHome: salary, annualise: salary };
+  return { takeHome: salary, annualise: salary && !hasExtras };
 }
 
 /** Category amount for the year: annualised from its months when asked. */
@@ -123,25 +136,35 @@ export function estimateTax(input: TaxEstimateInput): TaxEstimate {
   let takeHomeTotal = 0;
   let otherTotal = 0;
 
+  const extras = input.extras.filter((x) => x.gross > 0 || x.employeeCpf > 0);
   for (const c of input.categories) {
     if (!c.taxable) continue;
-    const opt = input.options[c.id] ?? defaultCategoryOptions(c);
+    const opt = input.options[c.id] ?? defaultCategoryOptions(c, extras.length > 0);
     const amount = categoryYearAmount(c, opt.annualise);
     if (amount <= 0) continue;
     if (opt.takeHome) takeHomeTotal += amount;
     else otherTotal += amount;
     incomeLines.push({ label: c.name, amount });
   }
-  const extra = roundCents(Math.max(0, input.extraIncome || 0));
-  if (extra > 0) {
-    incomeLines.push({ label: "Not recorded in the app", amount: extra });
-    if (input.extraIsTakeHome) takeHomeTotal += extra;
-    else otherTotal += extra;
+  let extraCpf = 0;
+  for (const x of extras) {
+    const gross = roundCents(Math.max(0, x.gross));
+    if (gross > 0) incomeLines.push({ label: x.label || "Not recorded in the app", amount: gross });
+    otherTotal += gross;
+    extraCpf += Math.max(0, x.employeeCpf);
   }
 
-  const { cpf } = grossUpTakeHome(takeHomeTotal, input.employeeCpfRate);
-  if (cpf > 0) incomeLines.push({ label: "Employee CPF (added back to take-home pay)", amount: cpf });
-  const income = roundCents(takeHomeTotal + otherTotal + cpf);
+  // Employee CPF is only due on the first $102,000 a year, deposits and extras together.
+  const cpfCap = CPF_ANNUAL_SALARY_CEILING * input.employeeCpfRate;
+  const depositCpf = Math.min(
+    grossUpTakeHome(takeHomeTotal, input.employeeCpfRate).cpf,
+    Math.max(0, cpfCap - extraCpf)
+  );
+  const cpf = roundCents(depositCpf + extraCpf);
+  if (depositCpf > 0) {
+    incomeLines.push({ label: "Employee CPF (added back to take-home pay)", amount: roundCents(depositCpf) });
+  }
+  const income = roundCents(takeHomeTotal + otherTotal + depositCpf);
 
   const earned = Math.min(input.earnedIncomeRelief, income);
   const reliefLines: TaxDeductionLine[] = [];

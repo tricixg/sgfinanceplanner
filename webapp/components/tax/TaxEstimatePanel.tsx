@@ -15,6 +15,7 @@ import {
   RELIEF_CAP,
   type EstimateCategory,
   type EstimateCategoryOptions,
+  type EstimateExtra,
 } from "@/lib/tax/estimate";
 import type { TaxAssessment, TaxDeductionGroup, TaxDeductionLine } from "@/lib/tax/types";
 import { errorMessage, notifyError } from "@/lib/ui/notify";
@@ -58,8 +59,9 @@ export function TaxEstimatePanel({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [options, setOptions] = useState<Record<string, EstimateCategoryOptions>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [extraIncome, setExtraIncome] = useState(0);
-  const [extraIsTakeHome, setExtraIsTakeHome] = useState(true);
+  const [extras, setExtras] = useState<EstimateExtra[]>([]);
+  const [extrasDirty, setExtrasDirty] = useState(false);
+  const [savingExtras, setSavingExtras] = useState(false);
   const [cpfRatePct, setCpfRatePct] = useState(employeeCpfRateForAge(age) * 100);
   const [earnedRelief, setEarnedRelief] = useState(earnedIncomeReliefForAge(age));
   const [rebate, setRebate] = useState(0);
@@ -77,12 +79,20 @@ export function TaxEstimatePanel({
       setLoading(true);
       setLoadError(null);
       try {
-        const { res, data } = await fetchJson<{ categories?: EstimateCategory[]; error?: string }>(
+        const { res, data } = await fetchJson<{
+          categories?: EstimateCategory[];
+          extras?: EstimateExtra[];
+          error?: string;
+        }>(
           `/api/tax/estimate?year=${incomeYear}`,
           { credentials: "include" }
         );
         if (!res.ok) throw new Error(data.error ?? "Couldn't load your income.");
-        if (!cancelled) setCategories(data.categories ?? []);
+        if (!cancelled) {
+          setCategories(data.categories ?? []);
+          setExtras(data.extras ?? []);
+          setExtrasDirty(false);
+        }
       } catch (e) {
         console.error("[TaxEstimatePanel] load failed", e);
         if (!cancelled) setLoadError(errorMessage(e, "Couldn't load your income."));
@@ -96,7 +106,32 @@ export function TaxEstimatePanel({
     };
   }, [incomeYear, reloadKey]);
 
-  const optionFor = (c: EstimateCategory) => options[c.id] ?? defaultCategoryOptions(c);
+  const hasExtras = extras.some((x) => x.gross > 0 || x.employeeCpf > 0);
+  const optionFor = (c: EstimateCategory) => options[c.id] ?? defaultCategoryOptions(c, hasExtras);
+
+  const editExtra = (i: number, patch: Partial<EstimateExtra>) => {
+    setExtras((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+    setExtrasDirty(true);
+  };
+
+  const saveExtras = async () => {
+    setSavingExtras(true);
+    try {
+      const { res, data } = await fetchJson<{ extras?: EstimateExtra[]; error?: string }>("/api/tax/estimate", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ year: incomeYear, extras }),
+      });
+      if (!res.ok) throw new Error(data.error ?? "Failed to save");
+      setExtras(data.extras ?? extras);
+      setExtrasDirty(false);
+    } catch (e) {
+      notifyError(errorMessage(e, "Failed to save"));
+    } finally {
+      setSavingExtras(false);
+    }
+  };
   const setOption = (c: EstimateCategory, patch: Partial<EstimateCategoryOptions>) =>
     setOptions((prev) => ({ ...prev, [c.id]: { ...optionFor(c), ...patch } }));
 
@@ -123,8 +158,7 @@ export function TaxEstimatePanel({
     yearOfAssessment: ya,
     categories,
     options,
-    extraIncome,
-    extraIsTakeHome,
+    extras,
     employeeCpfRate: cpfRatePct / 100,
     earnedIncomeRelief: earnedRelief,
     otherDeductions: others,
@@ -240,22 +274,73 @@ export function TaxEstimatePanel({
           : ""}
       </p>
 
-      <div className="tax-form-grid" style={{ marginTop: 12 }}>
-        <label className="field">
-          Income not recorded in the app
-          <DecimalInput value={extraIncome} step={0.01} onChange={setExtraIncome} />
-          <span className="note">e.g. salary for months before you started using the app.</span>
-        </label>
-        <label className="field">
-          That income is
-          <select
-            value={extraIsTakeHome ? "take-home" : "gross"}
-            onChange={(e) => setExtraIsTakeHome(e.target.value === "take-home")}
+      <h3>Income not recorded in the app</h3>
+      {extras.map((x, i) => (
+        <div className="tax-line-row tax-extra-row" key={i}>
+          <input
+            type="text"
+            value={x.label}
+            aria-label="Income description"
+            placeholder="e.g. Salary Jan–Apr (payslips)"
+            onChange={(e) => editExtra(i, { label: e.target.value })}
+          />
+          <label className="field">
+            Gross pay
+            <DecimalInput
+              value={x.gross}
+              step={0.01}
+              min={0}
+              aria-label="Gross pay"
+              onChange={(n) => editExtra(i, { gross: n })}
+            />
+          </label>
+          <label className="field">
+            Employee CPF
+            <DecimalInput
+              value={x.employeeCpf}
+              step={0.01}
+              min={0}
+              aria-label="Employee CPF"
+              onChange={(n) => editExtra(i, { employeeCpf: n })}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => {
+              setExtras(extras.filter((_, j) => j !== i));
+              setExtrasDirty(true);
+            }}
           >
-            <option value="take-home">Take-home pay (after CPF)</option>
-            <option value="gross">Gross / no CPF</option>
-          </select>
-        </label>
+            Remove
+          </button>
+        </div>
+      ))}
+      <div className="toolbar">
+        <button
+          type="button"
+          className="btn ghost sm"
+          onClick={() => {
+            setExtras([...extras, { label: "", gross: 0, employeeCpf: 0 }]);
+            setExtrasDirty(true);
+          }}
+        >
+          + Income line
+        </button>
+        {extrasDirty ? (
+          <button type="button" className="btn sm" disabled={savingExtras} onClick={() => void saveExtras()}>
+            {savingExtras ? "Saving…" : "Save income lines"}
+          </button>
+        ) : null}
+      </div>
+      <p className="note">
+        Pay from payslips for months not in the app, at gross (before CPF), with the employee CPF
+        shown on the payslip. It counts as income and its CPF as CPF relief; account balances
+        don&apos;t change. When you add lines here, salary in the app is no longer scaled up to a
+        full year.
+      </p>
+
+      <div className="tax-form-grid" style={{ marginTop: 12 }}>
         <label className="field">
           Employee CPF rate (%)
           <DecimalInput value={cpfRatePct} step={0.5} min={0} max={50} onChange={setCpfRatePct} />
@@ -276,7 +361,7 @@ export function TaxEstimatePanel({
         <div className="field">
           CPF relief
           <b>{fmt2(est.employeeCpf)}</b>
-          <span className="note">Your employee CPF on take-home income.</span>
+          <span className="note">Employee CPF on take-home income in the app, plus the CPF on your payslip lines.</span>
         </div>
       </div>
       {others.map((l, i) => (

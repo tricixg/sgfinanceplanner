@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { roundCents } from "@/lib/tax/calc";
-import type { EstimateCategory } from "@/lib/tax/estimate";
+import type { EstimateCategory, EstimateExtra } from "@/lib/tax/estimate";
 
 /**
  * Each income category with its deposits in calendar `year`. Deposits linked to an
@@ -78,4 +78,71 @@ export async function setIncomeCategoryTaxable(
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Income category not found");
   console.info("[lib/tax] income category taxable", { userId, categoryId, taxable });
+}
+
+/** Income for `year` that isn't recorded as deposits (e.g. from payslips). */
+export async function loadEstimateExtras(
+  supabase: SupabaseClient,
+  userId: string,
+  year: number
+): Promise<EstimateExtra[]> {
+  const { data, error } = await supabase
+    .from("tax_income_extras")
+    .select("label, gross_amount, employee_cpf, sort_order")
+    .eq("user_id", userId)
+    .eq("income_year", year)
+    .order("sort_order", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    label: String(r.label ?? ""),
+    gross: roundCents(Number(r.gross_amount ?? 0)),
+    employeeCpf: roundCents(Number(r.employee_cpf ?? 0)),
+  }));
+}
+
+/** Parse `{ year, extras }` for saving; returns a message string when invalid. */
+export function parseEstimateExtras(raw: unknown): EstimateExtra[] | string {
+  if (!Array.isArray(raw) || raw.length > 50) return "Invalid body";
+  const out: EstimateExtra[] = [];
+  for (const x of raw) {
+    if (!x || typeof x !== "object") return "Invalid body";
+    const o = x as Record<string, unknown>;
+    const gross = Number(o.gross ?? 0);
+    const cpf = Number(o.employeeCpf ?? 0);
+    if (!Number.isFinite(gross) || !Number.isFinite(cpf)) return "Invalid body";
+    if (gross < 0 || cpf < 0) return "Amounts can't be negative";
+    const label = typeof o.label === "string" ? o.label.trim().slice(0, 120) : "";
+    if (gross === 0 && cpf === 0 && !label) continue;
+    out.push({ label, gross: roundCents(gross), employeeCpf: roundCents(cpf) });
+  }
+  return out;
+}
+
+/** Replace the year's extra income lines. */
+export async function saveEstimateExtras(
+  supabase: SupabaseClient,
+  userId: string,
+  year: number,
+  extras: EstimateExtra[]
+): Promise<void> {
+  const { error: delErr } = await supabase
+    .from("tax_income_extras")
+    .delete()
+    .eq("user_id", userId)
+    .eq("income_year", year);
+  if (delErr) throw new Error(delErr.message);
+  if (extras.length) {
+    const { error } = await supabase.from("tax_income_extras").insert(
+      extras.map((x, i) => ({
+        user_id: userId,
+        income_year: year,
+        label: x.label,
+        gross_amount: x.gross,
+        employee_cpf: x.employeeCpf,
+        sort_order: i,
+      }))
+    );
+    if (error) throw new Error(error.message);
+  }
+  console.info("[lib/tax] estimate extras saved", { userId, year, lines: extras.length });
 }

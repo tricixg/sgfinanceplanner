@@ -153,7 +153,7 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | PATCH | `/api/recurring/deduction-day` | `app/api/recurring/deduction-day/route.ts` | `kind`, `sourceId`, `deductionDay` |
 | GET, POST | `/api/tax` | `app/api/tax/route.ts` | Years of assessment with plans and payments; POST creates/updates one (with `id` = update) and replaces its plan |
 | PATCH | `/api/tax/instalments/[id]` | `app/api/tax/instalments/[id]/route.ts` | `{ markedPaidOn: "YYYY-MM-DD" \| null }` — mark paid without a transaction, or clear |
-| GET, PATCH | `/api/tax/estimate` | `app/api/tax/estimate/route.ts` | `?year=` income categories with deposits that year; PATCH `{ categoryId, taxable }` |
+| GET, PATCH, PUT | `/api/tax/estimate` | `app/api/tax/estimate/route.ts` | `?year=` income categories with deposits that year and income not in the app; PATCH `{ categoryId, taxable }`; PUT `{ year, extras: [{ label, gross, employeeCpf }] }` replaces that year's income not in the app |
 | DELETE | `/api/tax/[id]` | `app/api/tax/[id]/route.ts` | Delete a YA and its plan (payment expenses stay) |
 
 **POST /api/expenses** body (high level):
