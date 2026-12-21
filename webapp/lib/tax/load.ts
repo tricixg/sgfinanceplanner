@@ -288,19 +288,19 @@ export async function deleteTaxAssessment(
   console.info("[lib/tax] deleted assessment", { userId, id });
 }
 
-/** True when the instalment exists and is the user's. */
+/** The user's instalment, or null; `markedPaid` when it was marked paid without a transaction. */
 export async function verifyTaxInstalment(
   supabase: SupabaseClient,
   userId: string,
   instalmentId: string
-): Promise<boolean> {
+): Promise<{ markedPaid: boolean } | null> {
   const { data } = await supabase
     .from("tax_instalments")
-    .select("id")
+    .select("id, marked_paid_on")
     .eq("id", instalmentId)
     .eq("user_id", userId)
     .maybeSingle();
-  return Boolean(data);
+  return data ? { markedPaid: Boolean(data.marked_paid_on) } : null;
 }
 
 function duplicateYaMessage(error: { code?: string; message: string }): string {
@@ -315,6 +315,16 @@ export async function setTaxInstalmentMarkedPaid(
   paidOn: string | null
 ): Promise<void> {
   if (paidOn !== null && !YMD_RE.test(paidOn)) throw new Error("Pick the date it was paid");
+  if (paidOn !== null) {
+    const { data: linked } = await supabase
+      .from("expenses")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("tax_instalment_id", instalmentId)
+      .limit(1)
+      .maybeSingle();
+    if (linked) throw new Error("This instalment is already paid");
+  }
   const { data, error } = await supabase
     .from("tax_instalments")
     .update({ marked_paid_on: paidOn, updated_at: new Date().toISOString() })

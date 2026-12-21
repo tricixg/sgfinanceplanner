@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { fetchJson } from "@/lib/fetch-json";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
@@ -10,13 +10,22 @@ import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
 import { budgetLinesForMonth } from "@/lib/finance/budget";
 import { fmt2 } from "@/lib/finance/helpers";
 import { formatDeductionDayLabel } from "@/lib/recurring/prefill";
-import { taxRowsForMonth } from "@/lib/tax/calc";
+import { isInstalmentPaid, taxRowsForMonth } from "@/lib/tax/calc";
 import { notifyError, errorMessage } from "@/lib/ui/notify";
 import { TaxPaymentForm } from "@/components/tax/TaxPaymentForm";
 import { defaultMarkedPaidOn, setInstalmentMarkedPaid } from "@/components/tax/mark-paid";
 
 /** Income tax instalments due in `ym` — GIRO deductions are logged here. */
-export function TaxRecurringTable({ enabled, ym }: { enabled: boolean; ym: string }) {
+export function TaxRecurringTable({
+  enabled,
+  ym,
+  onCounts,
+}: {
+  enabled: boolean;
+  ym: string;
+  /** Instalments due this month and how many are paid, for the page's totals. */
+  onCounts?: (counts: { items: number; paid: number }) => void;
+}) {
   const tax = useTax(enabled);
   const { state } = useAppData();
   const { accounts } = useFinancialAccounts();
@@ -24,6 +33,12 @@ export function TaxRecurringTable({ enabled, ym }: { enabled: boolean; ym: strin
   const [undoingId, setUndoingId] = useState<string | null>(null);
 
   const rows = useMemo(() => taxRowsForMonth(tax.assessments, ym), [tax.assessments, ym]);
+  const items = rows.length;
+  const paidCount = rows.filter(isInstalmentPaid).length;
+  useEffect(() => {
+    onCounts?.({ items, paid: paidCount });
+  }, [onCounts, items, paidCount]);
+
   const categories = useMemo(() => {
     const names = budgetLinesForMonth(state, ym)
       .filter((b) => b.type === "fixed" || b.type === "spend")

@@ -60,6 +60,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
   const [editingBnpl, setEditingBnpl] = useState(false);
   const [bnplDraft, setBnplDraft] = useState<BnplPlan[]>([]);
   const [savingBnpl, setSavingBnpl] = useState(false);
+  const [taxCounts, setTaxCounts] = useState({ items: 0, paid: 0 });
   // Both already live in the shared session cache — no need to fetch our own
   // copy. state.budget stays current via the same AppDataProvider instance
   // every save goes through; useFunds() lazy-loads + auto-refreshes on
@@ -525,18 +526,20 @@ export function TabRecurring({ enabled, onReload }: Props) {
               subscriptionPaymentRows.length +
               investPaymentRows.length +
               ilpPaymentRows.length +
-              bnplPaymentRows.length}
+              bnplPaymentRows.length +
+              taxCounts.items}
           </div>
         </div>
         <div className="stat">
           <div className="lbl">Paid this month</div>
           <div className="val">
-            {paidCount + subPaidCount + investPaidCount + bnplPaidCount}/
+            {paidCount + subPaidCount + investPaidCount + bnplPaidCount + taxCounts.paid}/
             {recurringPaymentRows.length +
               subscriptionPaymentRows.length +
               investPaymentRows.length +
               ilpPaymentRows.length +
-              bnplPaymentRows.length}
+              bnplPaymentRows.length +
+              taxCounts.items}
           </div>
         </div>
         <div className="stat">
@@ -576,7 +579,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
         </div>
       )}
 
-      <TaxRecurringTable enabled={enabled} ym={viewYm} />
+      <TaxRecurringTable enabled={enabled} ym={viewYm} onCounts={setTaxCounts} />
 
       <div className="section-head" style={{ marginTop: 24 }}>
         <h2>Other Recurring</h2>

@@ -331,8 +331,13 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
   const taxInstalmentId =
     typeof body.taxInstalmentId === "string" && body.taxInstalmentId ? body.taxInstalmentId : null;
   if (taxInstalmentId) {
-    if (!(await verifyTaxInstalment(supabase, user.id, taxInstalmentId))) {
+    const instalment = await verifyTaxInstalment(supabase, user.id, taxInstalmentId);
+    if (!instalment) {
       return NextResponse.json({ error: "Tax instalment not found" }, { status: 404 });
+    }
+    // Paid on another page (or marked paid) since this one loaded: don't pay twice.
+    if (instalment.markedPaid) {
+      return NextResponse.json({ error: "This instalment is already paid" }, { status: 409 });
     }
     // A retry with the same idempotency key replays below; anything else is a second payment.
     const { data: already } = await supabase
