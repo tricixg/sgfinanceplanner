@@ -64,6 +64,12 @@ const PATHS = {
       <path d="M9 8.5h6M9 12h6" />
     </>
   ),
+  tax: (
+    <>
+      <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
+      <path d="M9 15l6-6M9.5 9.5h.01M14.5 14.5h.01" />
+    </>
+  ),
   repeat: (
     <>
       <path d="M17 3.5 20 6.5l-3 3" />

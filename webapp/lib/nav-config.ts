@@ -23,6 +23,7 @@ export type AppRouteId =
   | "miles"
   | "benefits"
   | "oncall"
+  | "tax"
   | "me";
 
 /** Icon names resolve to `components/ui/Icon.tsx`. */
@@ -38,6 +39,7 @@ export type NavIcon =
   | "growth"
   | "building"
   | "receipt"
+  | "tax"
   | "repeat"
   | "list"
   | "plane"
@@ -221,6 +223,14 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         icon: "clock",
         summary:
           "On-call days, extra take-home and CPF — record payslip payments into On-call allowance income.",
+      },
+      {
+        id: "tax",
+        label: "Income Tax",
+        href: "/tax",
+        icon: "tax",
+        summary:
+          "Notice of assessment for each Year of Assessment — income, reliefs, tax payable and the GIRO instalment plan.",
       },
     ],
   },

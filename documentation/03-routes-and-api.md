@@ -21,6 +21,7 @@ Root redirect: `/` → `/dashboard` ([webapp/app/page.tsx](../webapp/app/page.ts
 | `/bto` | `app/(app)/bto/page.tsx` | `BtoRoute` | `TabBTO` |
 | `/expenses` | `app/(app)/expenses/page.tsx` | `ExpensesRoute` | `TabExpenses` |
 | `/recurring` | `app/(app)/recurring/page.tsx` | `RecurringRoute` | `TabRecurring` |
+| `/tax` | `app/(app)/tax/page.tsx` | `TaxRoute` | `TabTax` |
 | `/transactions` | `app/(app)/transactions/page.tsx` | `TransactionsRoute` | `TransactionsHistoryPage` |
 | `/travel` | `app/(app)/travel/page.tsx` | `TravelRoute` | `TabTravel` |
 | `/travel/[id]` | `app/(app)/travel/[id]/page.tsx` | `TravelTripRoute` | `TabTravelTrip` |
@@ -150,6 +151,8 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | GET | `/api/recurring` | `app/api/recurring/route.ts` | Month view `ym`; built rows + paid status |
 | GET, PUT | `/api/recurring-subscriptions` | `app/api/recurring-subscriptions/route.ts` | Subscription definitions |
 | PATCH | `/api/recurring/deduction-day` | `app/api/recurring/deduction-day/route.ts` | `kind`, `sourceId`, `deductionDay` |
+| GET, POST | `/api/tax` | `app/api/tax/route.ts` | Years of assessment with plans and payments; POST creates/updates one (with `id` = update) and replaces its plan |
+| DELETE | `/api/tax/[id]` | `app/api/tax/[id]/route.ts` | Delete a YA and its plan (payment expenses stay) |
 
 **POST /api/expenses** body (high level):
 

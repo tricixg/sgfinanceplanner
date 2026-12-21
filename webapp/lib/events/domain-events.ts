@@ -15,6 +15,7 @@ export type DomainEventName =
   | "profile:changed"
   | "benefits:changed"
   | "oncall:changed"
+  | "tax:changed"
   | "cpf:changed";
 
 export function dispatchDomainEvent(name: DomainEventName | DomainEventName[]): void {

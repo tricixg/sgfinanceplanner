@@ -24,6 +24,7 @@ import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import { useAppData } from "@/hooks/useAppData";
 import { useFunds } from "@/hooks/useFunds";
+import { TaxRecurringTable } from "@/components/tax/TaxRecurringTable";
 
 const KIND_LABEL: Record<RecurringRow["kind"], string> = {
   debt: "Debt",
@@ -489,7 +490,8 @@ export function TabRecurring({ enabled, onReload }: Props) {
       <div className="callout tip">
         Set <b>Due day</b> and <b>Pay from</b> when editing loans (Debts &amp; Loans), insurance (ME),
         or ILP (Investment). ILP premiums are listed under <b>Recurring Invest</b>. Add other recurring
-        items in the tables below and record those payments there.
+        items in the tables below and record those payments there. Income tax GIRO instalments come
+        from the <b>Income Tax</b> page.
       </div>
 
       <div className="toolbar" style={{ marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
@@ -573,6 +575,8 @@ export function TabRecurring({ enabled, onReload }: Props) {
           </table>
         </div>
       )}
+
+      <TaxRecurringTable enabled={enabled} ym={viewYm} />
 
       <div className="section-head" style={{ marginTop: 24 }}>
         <h2>Other Recurring</h2>

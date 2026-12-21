@@ -109,6 +109,7 @@ export function mapExpense(row: Record<string, unknown>): Expense {
     subscriptionId: row.subscription_id ? String(row.subscription_id) : null,
     investmentId: row.investment_id ? String(row.investment_id) : null,
     bnplId: row.bnpl_id ? String(row.bnpl_id) : null,
+    taxInstalmentId: row.tax_instalment_id ? String(row.tax_instalment_id) : null,
     fundId: row.fund_id ? String(row.fund_id) : null,
     financialAccountId: row.financial_account_id
       ? String(row.financial_account_id)
