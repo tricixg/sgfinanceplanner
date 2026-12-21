@@ -138,6 +138,8 @@ export type Expense = {
   subscriptionId: string | null;
   investmentId: string | null;
   bnplId: string | null;
+  /** Income tax instalment this expense paid (Tax tracker). */
+  taxInstalmentId?: string | null;
   fundId: string | null;
   financialAccountId: string | null;
   spentAt: string;

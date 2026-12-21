@@ -8241,3 +8241,94 @@ button.fire-tile:active {
   color: var(--muted, #7d7560);
 }
 .fire-inline-fields .fire-field-box--sm input { width: 96px; }
+
+/* --- Income tax tracker ------------------------------------------------ */
+.tax-ya-title {
+  margin: 0 0 12px;
+}
+.tax-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tax-box-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.tax-box-head b {
+  margin-left: auto;
+  font-size: 18px;
+}
+.tax-op {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--fill-strong);
+  font-size: 18px;
+  line-height: 1;
+}
+.tax-income .tax-op {
+  background: color-mix(in srgb, var(--moss) 18%, transparent);
+}
+.tax-deductions .tax-op {
+  background: color-mix(in srgb, #d9a400 22%, transparent);
+}
+.tax-lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tax-lines td {
+  padding: 4px 0;
+}
+.tax-lines .num {
+  text-align: right;
+}
+.tax-lines .tax-group td {
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.tax-lines .tax-sub td:first-child {
+  color: var(--muted);
+  padding-left: 8px;
+}
+.tax-payable {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--fill-strong);
+  text-align: center;
+}
+.tax-payable .val {
+  font-size: 22px;
+  font-weight: 700;
+}
+.tax-form h3 {
+  margin: 20px 0 8px;
+}
+.tax-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.tax-line-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 2fr) minmax(100px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.tax-line-row.tax-deduction-row {
+  grid-template-columns: minmax(100px, 0.8fr) minmax(140px, 2fr) minmax(100px, 1fr) auto;
+}
+@media (max-width: 520px) {
+  .tax-line-row,
+  .tax-line-row.tax-deduction-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}

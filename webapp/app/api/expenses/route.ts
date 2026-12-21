@@ -23,6 +23,7 @@ import { parseClientRequestId } from "@/lib/api/idempotency";
 import type { Expense } from "@/lib/savings/types";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
 import { withRequestId } from "@/lib/api/with-request-id";
+import { verifyTaxInstalment } from "@/lib/tax/load";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -127,6 +128,8 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     subscriptionId?: string;
     investmentId?: string;
     bnplId?: string;
+    /** Income tax instalment this payment settles (Tax tracker / Recurring). */
+    taxInstalmentId?: string;
     financialAccountId?: string;
     spentAt?: string;
     spentTime?: string;
@@ -325,6 +328,30 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     }
   }
 
+  const taxInstalmentId =
+    typeof body.taxInstalmentId === "string" && body.taxInstalmentId ? body.taxInstalmentId : null;
+  if (taxInstalmentId) {
+    const instalment = await verifyTaxInstalment(supabase, user.id, taxInstalmentId);
+    if (!instalment) {
+      return NextResponse.json({ error: "Tax instalment not found" }, { status: 404 });
+    }
+    // Paid on another page (or marked paid) since this one loaded: don't pay twice.
+    if (instalment.markedPaid) {
+      return NextResponse.json({ error: "This instalment is already paid" }, { status: 409 });
+    }
+    // A retry with the same idempotency key replays below; anything else is a second payment.
+    const { data: already } = await supabase
+      .from("expenses")
+      .select("id, client_request_id")
+      .eq("user_id", user.id)
+      .eq("tax_instalment_id", taxInstalmentId)
+      .limit(1)
+      .maybeSingle();
+    if (already && (!clientRequestId || already.client_request_id !== clientRequestId)) {
+      return NextResponse.json({ error: "This instalment is already paid" }, { status: 409 });
+    }
+  }
+
   const insertRow = {
     user_id: user.id,
     amount,
@@ -334,6 +361,7 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     spent_time: spentTime,
     note: body.note ?? "",
     financial_account_id: body.financialAccountId ?? null,
+    ...(taxInstalmentId ? { tax_instalment_id: taxInstalmentId } : {}),
   };
   let ledger: ExpenseLedgerPlan | null = null;
   try {
@@ -360,6 +388,7 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     replayed,
     spentAt,
     budgetLineId,
+    taxInstalmentId,
     financialAccountId: body.financialAccountId ?? null,
   });
   return NextResponse.json({ item: expense });

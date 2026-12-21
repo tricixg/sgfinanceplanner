@@ -89,6 +89,8 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 078 | `078_miles_lots.sql` | Miles tracker by lot: `miles_lots`, `miles_activity`, `miles_activity_lots` and the `miles_*` ledger functions (see [Ledger functions](#ledger-functions-and-audit-log-069074)). `miles_balances` (041) is left in place, unused |
 | 080 | `080_money_columns_2dp_all.sql` | Every remaining money column → `numeric(14,2)` (CPF, profile, expenses, loans, statements, snapshots, poker, travel…); holding prices/qty and poker FX → 6 dp. Rounds existing float noise like `34786.920000000006` |
 | 081 | `081_card_cashback.sql` | `card_cashback`: cashback credited per card statement (one row per statement; 0 = none that month). Adds the built-in **Cashback** income category |
+| 083 | `083_tax_assessments.sql` | Income tax tracker: `tax_assessments` (one per user per Year of Assessment: income/deduction lines, rebate, tax payable, due date, GIRO or one payment, pay-from, budget category) and `tax_instalments` (the payment plan, one row per month); `expenses.tax_instalment_id` links a payment to its instalment |
+| 084 | `084_tax_instalment_marked_paid.sql` | `tax_instalments.marked_paid_on`: an instalment marked paid without a transaction (paid outside the app) |
 
 ---
 
@@ -239,6 +241,13 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | `oncall_entries` | `start_date`, `end_date`, `daily_rate` | On-call stretches (both dates count) |
 | `oncall_payments` | `received_on`, `salary_month`, `amount`, `deposited`, `savings_transaction_id` | Payslip payments |
 | `oncall_payment_items` | `payment_id`, `entry_id`, `days` | Days of each stretch a payment covers (partial pay) |
+
+### Income tax
+
+| Table | Key columns | Purpose |
+|-------|-------------|---------|
+| `tax_assessments` | `year_of_assessment` (unique per user), `income_lines` / `deduction_lines` (jsonb), `rebate`, `tax_payable`, `due_date`, `payment_method`, `deduction_day`, `default_financial_account_id`, `budget_category` | One IRAS notice of assessment |
+| `tax_instalments` | `assessment_id`, `seq`, `due_month` (YYYY-MM), `amount`, `marked_paid_on` | Payment plan; paid when an expense has `tax_instalment_id` = its id, or when `marked_paid_on` is set (no transaction) |
 
 ---
 
