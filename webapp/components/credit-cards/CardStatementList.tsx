@@ -43,6 +43,12 @@ export function cashbackDraftChanged(
   return !Number.isFinite(n) || stmt.cashbackAmount == null || n !== stmt.cashbackAmount;
 }
 
+/** The statement amount as keyed in: the statement due (before cashback) from Dec 2026,
+ * the amount to pay on older statements. */
+export function keyedStatementAmount(stmt: CardStatementComputed): number | null {
+  return stmt.amountBeforeCashback ? stmt.statementAmount : stmt.actualAmount;
+}
+
 type Props = {
   cards: CreditCard[];
   statementByCardKey: Map<string, CardStatementComputed>;
@@ -180,13 +186,33 @@ function StatementRow({
   const locked = Boolean(stmt.paidAt);
   const status = paidStatusOf(stmt);
   const showCashback = earnsCashback(c) || stmt.cashbackAmount != null;
+  const keyed = keyedStatementAmount(stmt);
+  // From Dec 2026 the cashback is part of what's owed, so it locks with the amounts once paid.
+  const cashbackLocked = locked && stmt.amountBeforeCashback;
   const cashbackMissing = stmt.cashbackAmount == null && earnsCashback(c);
-  const canSave = !locked || cashbackDraftChanged(stmt, draftCashback);
+  const canSave =
+    !locked || (!stmt.amountBeforeCashback && cashbackDraftChanged(stmt, draftCashback));
   const canPay =
     !locked && (stmt.outstandingBalance > 0 || (stmt.actualAmount != null && stmt.actualAmount > 0));
   const fieldId = (name: string) => `stmt-${stmt.id}-${name}`;
 
   const details: React.ReactNode[] = [];
+  if (stmt.amountBeforeCashback && stmt.actualAmount != null && (stmt.cashbackAmount ?? 0) > 0) {
+    details.push(
+      <span key="topay" className="stmt-detail-strong">
+        To pay after cashback {fmt2(stmt.actualAmount)}
+      </span>
+    );
+  } else if (!stmt.amountBeforeCashback && (stmt.cashbackAmount ?? 0) > 0) {
+    details.push(
+      <span
+        key="legacy"
+        title="Statements before December 2026 were entered as the amount to pay, with cashback already taken off"
+      >
+        Amount entered after cashback
+      </span>
+    );
+  }
   details.push(<span key="tracked">Tracked spend {fmt2(stmt.trackedAmount)}</span>);
   if (stmt.untrackedAmount != null) {
     const off = Math.abs(stmt.untrackedAmount) >= 0.01;
@@ -229,15 +255,24 @@ function StatementRow({
       </div>
 
       <div className="stmt-field stmt-field-amount">
-        <label htmlFor={fieldId("amount")}>Statement amount</label>
+        <label
+          htmlFor={fieldId("amount")}
+          title={
+            stmt.amountBeforeCashback
+              ? "The statement due from your bank, before cashback. The amount to pay is this minus the cashback."
+              : "The amount to pay, with cashback already taken off (statements before December 2026)."
+          }
+        >
+          Statement amount
+        </label>
         {locked ? (
-          <div className="stmt-value">{fmt2(stmt.actualAmount ?? 0)}</div>
+          <div className="stmt-value">{fmt2(keyed ?? 0)}</div>
         ) : (
           <>
             <DecimalTextInput
               id={fieldId("amount")}
               disabled={rowSaving}
-              value={draftActual[stmt.id] ?? (stmt.actualAmount != null ? String(stmt.actualAmount) : "")}
+              value={draftActual[stmt.id] ?? (keyed != null ? String(keyed) : "")}
               placeholder="Add"
               onChange={(v) => onDraftActualChange((prev) => ({ ...prev, [stmt.id]: v }))}
             />
@@ -284,16 +319,22 @@ function StatementRow({
             >
               Cashback
             </label>
-            <DecimalTextInput
-              id={fieldId("cashback")}
-              className={cashbackMissing ? "stmt-input-missing" : undefined}
-              disabled={rowSaving}
-              value={cashbackDraftValue(stmt, draftCashback)}
-              placeholder="Add"
-              aria-label={`Cashback credited on ${c.name} statement`}
-              onChange={(v) => onDraftCashbackChange((prev) => ({ ...prev, [stmt.id]: v }))}
-            />
-            {cashbackMissing ? (
+            {cashbackLocked ? (
+              <div className="stmt-value" id={fieldId("cashback")}>
+                {stmt.cashbackAmount != null ? fmt2(stmt.cashbackAmount) : "—"}
+              </div>
+            ) : (
+              <DecimalTextInput
+                id={fieldId("cashback")}
+                className={cashbackMissing ? "stmt-input-missing" : undefined}
+                disabled={rowSaving}
+                value={cashbackDraftValue(stmt, draftCashback)}
+                placeholder="Add"
+                aria-label={`Cashback credited on ${c.name} statement`}
+                onChange={(v) => onDraftCashbackChange((prev) => ({ ...prev, [stmt.id]: v }))}
+              />
+            )}
+            {cashbackMissing && !cashbackLocked ? (
               <span
                 className="stmt-flag"
                 title="Cashback not entered for this statement yet. Enter 0 if there was none."

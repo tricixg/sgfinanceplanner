@@ -8,8 +8,13 @@ export type CardStatementRow = {
   cycleEndDate: string;
   paymentDueDate: string;
   carriedForwardIn: number;
+  /** The amount to pay (after cashback). */
   actualAmount: number | null;
   amountIncludesPriorBalance: boolean;
+  /** Statement amount is keyed in before cashback (statements from Dec 2026). */
+  amountBeforeCashback: boolean;
+  /** Statement due as keyed in, before cashback (amountBeforeCashback rows). */
+  statementAmount: number | null;
   minimumDue: number | null;
   trackedAmount: number;
   amountPaid: number;

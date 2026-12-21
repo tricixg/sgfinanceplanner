@@ -33,6 +33,7 @@ import {
   CardStatementList,
   cashbackDraftChanged,
   cashbackDraftValue,
+  keyedStatementAmount,
   statementIncludesPriorDraft,
 } from "@/components/credit-cards/CardStatementList";
 import { CardCashbackSummary } from "@/components/credit-cards/CardCashbackSummary";
@@ -184,8 +185,9 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
       const next = { ...prev };
       let changed = false;
       for (const s of bundle.statements) {
-        if (next[s.id] === undefined && s.actualAmount != null) {
-          next[s.id] = String(s.actualAmount);
+        const keyed = keyedStatementAmount(s);
+        if (next[s.id] === undefined && keyed != null) {
+          next[s.id] = String(keyed);
           changed = true;
         }
       }

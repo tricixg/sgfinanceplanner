@@ -96,6 +96,8 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "Invalid clientRequestId",
   "Invalid cash account",
   "Invalid cashback amount",
+  "Cashback can't be more than the statement amount",
+  "Undo the payment before changing this statement's cashback",
   "Invalid cashbackAmount",
   "Invalid date (use YYYY-MM-DD)",
   "Invalid date of birth",
