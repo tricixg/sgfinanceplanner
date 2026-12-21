@@ -20,6 +20,8 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "This instalment is already paid",
   "Invalid body",
   "Pick the date it was paid",
+  "Pick a year",
+  "Income category not found",
   // supabase/migrations/078 and lib/miles/ledger.ts — miles tracker.
   "Activity not found",
   "Enter 0 or more UNI$",

@@ -8332,3 +8332,10 @@ button.fire-tile:active {
     grid-template-columns: 1fr 1fr;
   }
 }
+.tax-estimate-table td,
+.tax-estimate-table th {
+  white-space: nowrap;
+}
+.tax-estimate-table tr.tax-muted td {
+  color: var(--muted);
+}
