@@ -36,15 +36,29 @@ function fakeClient(selects: Record<string, unknown>[][], upsertError: { message
 
 const row = { id: "c1", user_id: "u", name: "Salary", slug: "salary", sort_order: 0 };
 const interestRow = { id: "c8", user_id: "u", name: "Interest", slug: "interest", sort_order: 7 };
+const allDefaultRows = DEFAULT_INCOME_CATEGORIES.map((c, i) => ({
+  id: `d${i}`,
+  user_id: "u",
+  name: c.name,
+  slug: c.slug,
+  sort_order: c.sortOrder ?? i,
+}));
 
 describe("loadIncomeCategories (DATA-006)", () => {
   it("returns existing categories without seeding", async () => {
-    const { client, calls } = fakeClient([[row, interestRow]]);
-    expect((await loadIncomeCategories(client, "u")).map((c) => c.slug)).toEqual([
-      "salary",
-      "interest",
-    ]);
+    const { client, calls } = fakeClient([allDefaultRows]);
+    expect((await loadIncomeCategories(client, "u")).map((c) => c.slug)).toEqual(
+      DEFAULT_INCOME_CATEGORIES.map((c) => c.slug)
+    );
     expect(calls).toMatchObject({ select: 1, upsert: 0 });
+  });
+
+  it("adds the Cashback category once for users seeded before it existed", async () => {
+    const withoutCashback = allDefaultRows.filter((r) => r.slug !== "cashback");
+    const { client, calls } = fakeClient([withoutCashback, allDefaultRows]);
+    const slugs = (await loadIncomeCategories(client, "u")).map((c) => c.slug);
+    expect(slugs).toContain("cashback");
+    expect(calls).toMatchObject({ select: 2, upsert: 1 });
   });
 
   it("adds the Interest category once for users seeded before it existed", async () => {

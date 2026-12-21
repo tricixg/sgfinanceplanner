@@ -31,10 +31,20 @@ import { CardListSection } from "@/components/credit-cards/CardListSection";
 import { CardOpenCycleSection } from "@/components/credit-cards/CardOpenCycleSection";
 import {
   CardStatementList,
+  cashbackDraftChanged,
+  cashbackDraftValue,
   statementIncludesPriorDraft,
 } from "@/components/credit-cards/CardStatementList";
+import { CardCashbackSummary } from "@/components/credit-cards/CardCashbackSummary";
 import { CardRewardsAdvisor } from "@/components/credit-cards/CardRewardsAdvisor";
 import { LoadErrorCallout } from "@/components/app/LoadErrorCallout";
+type StatementPatchBody = {
+  actualAmount?: number;
+  minimumDue?: number | null;
+  amountIncludesPriorBalance?: boolean;
+  cashbackAmount?: number | null;
+};
+
 type CardsApi = {
   cards: CreditCard[];
   saveCards: (next: CreditCard[]) => Promise<void>;
@@ -86,6 +96,7 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
   const [draftActual, setDraftActual] = useState<Record<string, string>>({});
   const [draftMinDue, setDraftMinDue] = useState<Record<string, string>>({});
   const [draftIncludesPrior, setDraftIncludesPrior] = useState<Record<string, boolean>>({});
+  const [draftCashback, setDraftCashback] = useState<Record<string, string>>({});
   const [savingRow, setSavingRow] = useState<string | null>(null);
   const [undoingRow, setUndoingRow] = useState<string | null>(null);
   const [confirmUndoStatementId, setConfirmUndoStatementId] = useState<string | null>(null);
@@ -194,6 +205,21 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
   }, [bundle.statements]);
 
   const saveStatementRow = async (stmt: CardStatementComputed) => {
+    const cashbackRaw = cashbackDraftValue(stmt, draftCashback).trim();
+    const cashbackChanged = cashbackDraftChanged(stmt, draftCashback);
+    const cashbackAmount = cashbackRaw === "" ? null : parseFloat(cashbackRaw);
+    if (cashbackAmount != null && (!Number.isFinite(cashbackAmount) || cashbackAmount < 0)) {
+      snackbar.show("Enter cashback as an amount of 0 or more", { error: true });
+      return;
+    }
+
+    // A paid statement's amounts are locked; only its cashback can still change.
+    if (stmt.paidAt) {
+      if (!cashbackChanged) return;
+      await patchStatementRow(stmt, { cashbackAmount }, true);
+      return;
+    }
+
     const actualRaw = draftActual[stmt.id] ?? "";
     const minRaw = draftMinDue[stmt.id] ?? "";
     const actualAmount = actualRaw === "" ? undefined : parseFloat(actualRaw);
@@ -207,21 +233,27 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
     }
     const includesPrior = statementIncludesPriorDraft(stmt, draftIncludesPrior);
     const includesPriorChanged = includesPrior !== stmt.amountIncludesPriorBalance;
-    if (actualAmount === undefined && minRaw === "" && !includesPriorChanged) return;
+    if (actualAmount === undefined && minRaw === "" && !includesPriorChanged && !cashbackChanged) {
+      return;
+    }
 
+    const body: StatementPatchBody = {};
+    if (actualAmount !== undefined) body.actualAmount = actualAmount;
+    if (minRaw !== "" || stmt.minimumDue != null) body.minimumDue = minimumDue;
+    if (actualAmount !== undefined || includesPriorChanged) {
+      body.amountIncludesPriorBalance = includesPrior;
+    }
+    if (cashbackChanged) body.cashbackAmount = cashbackAmount;
+    await patchStatementRow(stmt, body, cashbackChanged);
+  };
+
+  const patchStatementRow = async (
+    stmt: CardStatementComputed,
+    body: StatementPatchBody,
+    cashbackChanged: boolean
+  ) => {
     setSavingRow(stmt.id);
     try {
-      const body: {
-        actualAmount?: number;
-        minimumDue?: number | null;
-        amountIncludesPriorBalance?: boolean;
-      } = {};
-      if (actualAmount !== undefined) body.actualAmount = actualAmount;
-      if (minRaw !== "" || stmt.minimumDue != null) body.minimumDue = minimumDue;
-      if (actualAmount !== undefined || includesPriorChanged) {
-        body.amountIncludesPriorBalance = includesPrior;
-      }
-
       const { res, data } = await fetchJson<{ error?: string }>(
         `/api/credit-cards/statements/${stmt.id}`,
         {
@@ -233,8 +265,17 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
       );
       if (!res.ok) throw new Error(data.error ?? "Failed to save");
       console.info("[TabCards] saved statement row", { id: stmt.id, body });
+      if (cashbackChanged) {
+        setDraftCashback((prev) => {
+          const next = { ...prev };
+          delete next[stmt.id];
+          return next;
+        });
+        // Cashback counts as income, so cashflow and income views refresh too.
+        dispatchDomainEvent(["cards:changed", "savings:changed"]);
+      }
       await reloadStatements({ silent: true });
-      snackbar.show("Statement saved");
+      snackbar.show(cashbackChanged && stmt.paidAt ? "Cashback saved" : "Statement saved");
     } catch (e) {
       console.error("[TabCards] save statement row failed", e);
       snackbar.show(
@@ -483,6 +524,8 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
             onDraftMinDueChange={setDraftMinDue}
             draftIncludesPrior={draftIncludesPrior}
             onDraftIncludesPriorChange={setDraftIncludesPrior}
+            draftCashback={draftCashback}
+            onDraftCashbackChange={setDraftCashback}
             savingRow={savingRow}
             undoingRow={undoingRow}
             savingConfig={savingConfig}
@@ -493,6 +536,16 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
             onRequestUndoPayment={(stmt) => setConfirmUndoStatementId(stmt.id)}
             onCancelUndoPayment={() => setConfirmUndoStatementId(null)}
           />
+
+          <div className="section-head" style={{ marginTop: 24 }}>
+            <h2>Cashback earned</h2>
+          </div>
+          <p className="note" style={{ marginBottom: 8 }}>
+            From the cashback you enter on each statement. Your bank total already has it taken
+            off, so it doesn&apos;t change what you owe; it counts as Cashback income in the
+            month it was credited.
+          </p>
+          <CardCashbackSummary />
         </>
       )}
 

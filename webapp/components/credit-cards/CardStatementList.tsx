@@ -19,6 +19,30 @@ export function statementIncludesPriorDraft(
   return drafts[stmt.id] ?? (stmt.actualAmount == null ? true : stmt.amountIncludesPriorBalance);
 }
 
+/** Cards whose statements should carry cashback (shows the "Enter cashback" nudge). */
+export function earnsCashback(card: CreditCard): boolean {
+  return card.rewardType === "cashback" || card.rewardType === "hybrid";
+}
+
+/** The cashback field's draft text, else the saved amount ("" = not entered). */
+export function cashbackDraftValue(
+  stmt: CardStatementComputed,
+  drafts: Record<string, string>
+): string {
+  return drafts[stmt.id] ?? (stmt.cashbackAmount != null ? String(stmt.cashbackAmount) : "");
+}
+
+/** Whether the cashback field differs from what is saved. */
+export function cashbackDraftChanged(
+  stmt: CardStatementComputed,
+  drafts: Record<string, string>
+): boolean {
+  const raw = cashbackDraftValue(stmt, drafts).trim();
+  if (raw === "") return stmt.cashbackAmount != null;
+  const n = parseFloat(raw);
+  return !Number.isFinite(n) || stmt.cashbackAmount == null || n !== stmt.cashbackAmount;
+}
+
 type Props = {
   cards: CreditCard[];
   statementByCardKey: Map<string, CardStatementComputed>;
@@ -28,6 +52,8 @@ type Props = {
   onDraftMinDueChange: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   draftIncludesPrior: Record<string, boolean>;
   onDraftIncludesPriorChange: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  draftCashback: Record<string, string>;
+  onDraftCashbackChange: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   savingRow: string | null;
   undoingRow: string | null;
   savingConfig: boolean;
@@ -48,6 +74,8 @@ export function CardStatementList({
   onDraftMinDueChange,
   draftIncludesPrior,
   onDraftIncludesPriorChange,
+  draftCashback,
+  onDraftCashbackChange,
   savingRow,
   undoingRow,
   savingConfig,
@@ -76,6 +104,12 @@ export function CardStatementList({
             <th>Due</th>
             <th className="num">Statement amt</th>
             <th className="num">Min due</th>
+            <th
+              className="num"
+              title="Cashback credited on this statement. The bank total already has it taken off, so it doesn't change what you owe; it counts as Cashback income. Enter 0 if there was none."
+            >
+              Cashback
+            </th>
             <th className="num">Outstanding</th>
             <th className="num">Tracked</th>
             <th className="num">Untracked</th>
@@ -171,6 +205,33 @@ export function CardStatementList({
                     "—"
                   )}
                 </td>
+                <td className="num">
+                  {stmt ? (
+                    <>
+                      <DecimalTextInput
+                        style={{ width: 88 }}
+                        disabled={rowSaving}
+                        value={cashbackDraftValue(stmt, draftCashback)}
+                        placeholder={earnsCashback(c) ? "Add" : "—"}
+                        aria-label={`Cashback credited on ${c.name} statement`}
+                        onChange={(v) =>
+                          onDraftCashbackChange((prev) => ({ ...prev, [stmt.id]: v }))
+                        }
+                      />
+                      {stmt.cashbackAmount == null && earnsCashback(c) ? (
+                        <div>
+                          <span className="tag t-soon" title="Cashback not entered for this statement yet. Enter 0 if there was none.">
+                            Enter cashback
+                          </span>
+                        </div>
+                      ) : stmt.cashbackAmount === 0 ? (
+                        <div className="note">none this month</div>
+                      ) : null}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td className="num">{stmt ? fmt2(stmt.outstandingBalance) : "—"}</td>
                 <td className="num">{stmt ? fmt2(stmt.trackedAmount) : "—"}</td>
                 <td className="num">
@@ -198,7 +259,7 @@ export function CardStatementList({
                 <td>
                   {stmt ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      {!stmt.paidAt ? (
+                      {!stmt.paidAt || cashbackDraftChanged(stmt, draftCashback) ? (
                         <button
                           type="button"
                           className="btn ghost sm"

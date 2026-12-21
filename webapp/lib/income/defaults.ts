@@ -57,4 +57,11 @@ export const DEFAULT_INCOME_CATEGORIES: IncomeCategoryInput[] = [
     countsInBaseline: false,
     countsAsAdditive: true,
   },
+  {
+    name: "Cashback",
+    slug: "cashback",
+    sortOrder: 8,
+    countsInBaseline: false,
+    countsAsAdditive: true,
+  },
 ];

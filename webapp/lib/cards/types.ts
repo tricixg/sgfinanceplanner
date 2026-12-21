@@ -20,6 +20,10 @@ export type CardStatementRow = {
 };
 
 export type CardStatementComputed = CardStatementRow & {
+  /** Cashback credited on this statement (card_cashback); null = not entered yet. */
+  cashbackAmount: number | null;
+  /** Bank amount not explained by tracked spend (cashback added back, since the bank
+   * total already has it taken off). */
   untrackedAmount: number | null;
   outstandingBalance: number;
   /** Interest-free balance transfer within the outstanding balance. */

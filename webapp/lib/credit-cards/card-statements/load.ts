@@ -31,6 +31,7 @@ import {
   type CardSpendIndex,
 } from "@/lib/cards/statement-spend-index";
 import { syncCreditCardFinancialAccountsFromRows } from "@/lib/financial-accounts/sync";
+import { loadCashbackByStatementIds, setStatementCashback } from "@/lib/credit-cards/cashback";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import type {
   CardStatementComputed,
@@ -291,7 +292,8 @@ function enrichStatement(
   meta: { creditCardKey: string; cardName: string },
   interest: number,
   tracked: number,
-  btInterestFree: number
+  btInterestFree: number,
+  cashback: number | null
 ): CardStatementComputed {
   const base = toCardStatementRow(
     { ...row, interestAccrued: interest, trackedAmount: tracked },
@@ -300,9 +302,11 @@ function enrichStatement(
   const today = sgtTodayYmd();
   // A bank-total amount also contains the previous balance, which isn't tracked spend.
   const priorInAmount = base.amountIncludesPriorBalance ? base.carriedForwardIn : 0;
+  // The bank amount already has the cashback taken off; add it back so cashback
+  // doesn't look like spend that was never recorded.
   const untracked =
     base.actualAmount != null
-      ? roundMoney(base.actualAmount - priorInAmount - base.trackedAmount)
+      ? roundMoney(base.actualAmount - priorInAmount - base.trackedAmount + (cashback ?? 0))
       : null;
   const outstanding = outstandingBalance({
     carriedForwardIn: statementCarryIn(base),
@@ -317,6 +321,7 @@ function enrichStatement(
 
   return {
     ...base,
+    cashbackAmount: cashback,
     untrackedAmount: untracked,
     outstandingBalance: outstanding,
     balanceTransferPortion: btPortion,
@@ -390,10 +395,16 @@ export async function loadCardStatementsBundle(
   const finIds = cards
     .map((c) => c.financialAccountId)
     .filter((id): id is string => Boolean(id));
-  const spendIndexMap =
+  const [spendIndexMap, cashbackByStatement] = await Promise.all([
     finIds.length > 0
-      ? await buildCardSpendIndexMap(supabase, userId, finIds, spendFrom, today)
-      : new Map();
+      ? buildCardSpendIndexMap(supabase, userId, finIds, spendFrom, today)
+      : Promise.resolve(new Map()),
+    loadCashbackByStatementIds(
+      supabase,
+      userId,
+      selections.flatMap((s) => (s.viewedClosed ? [s.viewedClosed.id] : []))
+    ),
+  ]);
 
   await Promise.all(
     cards.map(async (card, cardIdx) => {
@@ -436,7 +447,8 @@ export async function loadCardStatementsBundle(
             { creditCardKey: card.cardKey, cardName: card.name },
             interest,
             tracked,
-            btInterestFree
+            btInterestFree,
+            cashbackByStatement.get(viewedClosed.id) ?? null
           )
         );
       }
@@ -575,6 +587,12 @@ export async function loadOutstandingStatements(
       ? await buildCardSpendIndexMap(supabase, userId, finIds, spendFrom, today)
       : new Map();
 
+  const cashbackByStatement = await loadCashbackByStatementIds(
+    supabase,
+    userId,
+    perStatement.map((p) => p.row.id)
+  );
+
   const btFreeByCardId = new Map<string, number>();
   await Promise.all(
     [...new Set(perStatement.map((p) => p.card.id))].map(async (cardId) => {
@@ -603,7 +621,8 @@ export async function loadOutstandingStatements(
         { creditCardKey: card.cardKey, cardName: card.name },
         interest,
         tracked,
-        btFreeByCardId.get(card.id) ?? 0
+        btFreeByCardId.get(card.id) ?? 0,
+        cashbackByStatement.get(row.id) ?? null
       );
     })
   );
@@ -632,6 +651,8 @@ export async function updateStatementFields(
     actualAmount?: number;
     minimumDue?: number | null;
     amountIncludesPriorBalance?: boolean;
+    /** Cashback credited on this statement; null clears it. Omit to leave unchanged. */
+    cashbackAmount?: number | null;
   },
   card: DbCreditCard
 ): Promise<CardStatementComputed> {
@@ -671,6 +692,13 @@ export async function updateStatementFields(
     patch.amount_includes_prior_balance = fields.amountIncludesPriorBalance;
   }
 
+  if (
+    fields.cashbackAmount != null &&
+    (!Number.isFinite(fields.cashbackAmount) || fields.cashbackAmount < 0)
+  ) {
+    throw new Error("Invalid cashback amount");
+  }
+
   let tracked = db.trackedAmount ?? 0;
   if (fields.actualAmount != null && card.financialAccountId) {
     const spendIndex = await buildCardSpendIndex(
@@ -693,6 +721,14 @@ export async function updateStatementFields(
 
   if (updErr) throw new Error(updErr.message);
   const mapped = mapCardStatement(updated);
+
+  if (fields.cashbackAmount !== undefined) {
+    await setStatementCashback(supabase, userId, mapped, fields.cashbackAmount);
+  }
+  const cashback = (await loadCashbackByStatementIds(supabase, userId, [mapped.id])).get(
+    mapped.id
+  );
+
   const interest = await recomputeInterestForStatement(
     supabase,
     userId,
@@ -711,7 +747,8 @@ export async function updateStatementFields(
     { creditCardKey: card.cardKey, cardName: card.name },
     interest,
     mapped.trackedAmount ?? tracked,
-    btInterestFree
+    btInterestFree,
+    cashback ?? null
   );
 }
 
