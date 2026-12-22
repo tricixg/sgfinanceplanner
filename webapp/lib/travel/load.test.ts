@@ -33,6 +33,8 @@ describe("listTravelExpensesForTrips", () => {
     endDate: "2027-03-08",
     status: "planned",
     sortOrder: 0,
+    flights: [],
+    accommodation: "",
   };
   const expense = (id: string, note: string, spentAt: string, amount = 100, category = "Travel") => ({
     id,
