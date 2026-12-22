@@ -4,6 +4,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import type { Expense } from "@/lib/savings/types";
 import { loadReimbursementTotals } from "@/lib/transactions/reimburse-totals";
 import { DEFAULT_TRAVEL_SUBCATEGORIES } from "@/lib/travel/defaults";
+import { sanitizeFlights } from "@/lib/travel/itinerary";
 import { parseTravelExpenseParts, TRAVEL_CATEGORY } from "@/lib/travel/notes";
 import { mapSplitFromDb, myShareFromSplit } from "@/lib/travel/split";
 import type {
@@ -12,6 +13,7 @@ import type {
   TravelSettlement,
   TravelSettlementDirection,
   TravelTrip,
+  TravelFlight,
   TravelTripBudget,
   TravelTripStatus,
 } from "@/lib/travel/types";
@@ -26,6 +28,8 @@ function mapTrip(row: Record<string, unknown>): TravelTrip {
     endDate: String(row.end_date).slice(0, 10),
     status: (row.status ?? "planned") as TravelTripStatus,
     sortOrder: Number(row.sort_order ?? 0),
+    flights: sanitizeFlights(row.flights),
+    accommodation: String(row.accommodation ?? ""),
   };
 }
 
@@ -86,6 +90,25 @@ export async function listTripsForYear(
     .order("sort_order", { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => mapTrip(r));
+}
+
+/** The trip happening now or starting soonest on/after `today` (any year). */
+export async function loadNextTrip(
+  supabase: SupabaseClient,
+  userId: string,
+  today: string
+): Promise<TravelTrip | null> {
+  const { data, error } = await supabase
+    .from("travel_trips")
+    .select("*")
+    .eq("user_id", userId)
+    .gte("end_date", today)
+    .order("start_date", { ascending: true })
+    .order("sort_order", { ascending: true })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = data?.[0];
+  return row ? mapTrip(row) : null;
 }
 
 export async function createTrip(
@@ -153,6 +176,8 @@ export async function updateTrip(
     startDate: string;
     endDate: string;
     status: TravelTripStatus;
+    flights: TravelFlight[];
+    accommodation: string;
   }>
 ): Promise<TravelTrip> {
   const dbPatch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -161,6 +186,8 @@ export async function updateTrip(
   if (patch.startDate != null) dbPatch.start_date = patch.startDate;
   if (patch.endDate != null) dbPatch.end_date = patch.endDate;
   if (patch.status != null) dbPatch.status = patch.status;
+  if (patch.flights != null) dbPatch.flights = sanitizeFlights(patch.flights);
+  if (patch.accommodation != null) dbPatch.accommodation = patch.accommodation.trim().slice(0, 300);
 
   const { data, error } = await supabase
     .from("travel_trips")

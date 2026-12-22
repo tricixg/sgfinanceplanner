@@ -15,6 +15,8 @@ describe("buildTravelTripSummaries", () => {
         endDate: "2026-03-20",
         status: "planned",
         sortOrder: 0,
+        flights: [],
+        accommodation: "",
       },
     ];
     const budgets: TravelTripBudget[] = [

@@ -1,5 +1,20 @@
 export type TravelTripStatus = "planned" | "ongoing" | "completed";
 
+export type TravelFlight = {
+  id: string;
+  airline: string;
+  flightNo: string;
+  /** Airport code or city, e.g. SIN. */
+  from: string;
+  to: string;
+  /** Local wall-clock time at departure, YYYY-MM-DDTHH:mm ("" if unknown). */
+  departAt: string;
+  /** Local wall-clock time at arrival, YYYY-MM-DDTHH:mm ("" if unknown). */
+  arriveAt: string;
+  /** Booking reference / PNR. */
+  confirmation: string;
+};
+
 export type TravelTrip = {
   id: string;
   userId: string;
@@ -9,6 +24,8 @@ export type TravelTrip = {
   endDate: string;
   status: TravelTripStatus;
   sortOrder: number;
+  flights: TravelFlight[];
+  accommodation: string;
 };
 
 export type TravelTripBudget = {

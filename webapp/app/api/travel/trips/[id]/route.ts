@@ -1,6 +1,7 @@
 import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
+import { sanitizeFlights } from "@/lib/travel/itinerary";
 import { loadTrip, updateTrip, deleteTrip } from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
@@ -34,6 +35,8 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
     startDate?: string;
     endDate?: string;
     status?: "planned" | "ongoing" | "completed";
+    flights?: unknown;
+    accommodation?: string;
   };
   try {
     body = await req.json();
@@ -43,7 +46,15 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
   const supabase = await createAuthedSupabaseClient();
   const prev = await loadTrip(supabase, auth.user.id, id);
   if (!prev) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const item = await updateTrip(supabase, auth.user.id, id, body);
+  const item = await updateTrip(supabase, auth.user.id, id, {
+    name: body.name,
+    country: body.country,
+    startDate: body.startDate,
+    endDate: body.endDate,
+    status: body.status,
+    flights: body.flights === undefined ? undefined : sanitizeFlights(body.flights),
+    accommodation: typeof body.accommodation === "string" ? body.accommodation : undefined,
+  });
 
   if (body.name && body.name.trim() && body.name.trim() !== prev.name) {
     const prefixOld = `${prev.name} - `;

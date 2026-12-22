@@ -12,6 +12,7 @@ import {
   TravelExpenseSplitFields,
 } from "@/components/travel/TravelExpenseSplitFields";
 import { TravelCompanionsModal } from "@/components/travel/TravelCompanionsModal";
+import { TravelItineraryCard } from "@/components/travel/TravelItineraryCard";
 import { TravelExpenseActionModal } from "@/components/travel/TravelExpenseActionModal";
 import { TravelSettlementModal } from "@/components/travel/TravelSettlementModal";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
@@ -20,6 +21,7 @@ import { fmt2 } from "@/lib/finance/helpers";
 import { fetchJson } from "@/lib/fetch-json";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { reimbursementStatus } from "@/lib/transactions/reimburse-totals";
+import { countryFlag } from "@/lib/travel/country-flag";
 import { myReimbursedShare } from "@/lib/travel/split";
 import { formatTravelSpentAtTable } from "@/lib/travel/expense-input";
 import { sgtNowInputDateTime } from "@/lib/time/sgt";
@@ -458,7 +460,7 @@ export function TabTravelTrip({ tripId, enabled }: Props) {
   return (
     <section className="panel on">
       <div className="section-head">
-        <h2>{trip ? `${trip.name} (${trip.country})` : "Trip"}</h2>
+        <h2>{trip ? `${countryFlag(trip.country)} ${trip.name} (${trip.country})` : "Trip"}</h2>
         <div className="toolbar" style={{ marginTop: 0 }}>
           <Link href="/travel" className="btn ghost sm">
             Back to Travel
@@ -560,6 +562,8 @@ export function TabTravelTrip({ tripId, enabled }: Props) {
           </div>
         </div>
       ) : null}
+
+      {trip ? <TravelItineraryCard key={trip.id} trip={trip} onSaved={setTrip} /> : null}
 
       {companions.length > 0 ? (
         <div className="card table-scroll travel-settlements-card">

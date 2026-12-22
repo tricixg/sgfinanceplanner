@@ -8,16 +8,23 @@ import {
   createTrip,
   listTravelExpensesForTrips,
   listTripsForYear,
+  loadNextTrip,
   loadSplitsForExpenses,
 } from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
+import { sgtParts } from "@/lib/time/sgt";
 
 export const GET = withRequestId(async function GET(req: NextRequest) {
   try {
     if (!isSupabaseAuthConfigured()) {
-      return NextResponse.json({ configured: false, items: [], totals: { budgeted: 0, spent: 0 } });
+      return NextResponse.json({
+        configured: false,
+        items: [],
+        totals: { budgeted: 0, spent: 0 },
+        nextTrip: null,
+      });
     }
     const auth = await requireSessionUser();
     if ("response" in auth) return auth.response;
@@ -32,9 +39,12 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     // The budget-line ensure and the trips are independent. Expenses are matched to
     // trips by note prefix with no date window (a 2027 trip's flights may be dated
     // 2026), so they need the trips; budgets need the trip ids and splits the expense ids.
-    const [, trips] = await Promise.all([
+    const p = sgtParts();
+    const today = `${p.year}-${p.month}-${p.day}`;
+    const [, trips, nextTrip] = await Promise.all([
       ensureTravelBudgetLine(supabase, userId),
       listTripsForYear(supabase, userId, year),
+      loadNextTrip(supabase, userId, today),
     ]);
     const tripIds = trips.map((t) => t.id);
     const [{ data: budgetRows, error: budgetErr }, expenses] = await Promise.all([
@@ -66,7 +76,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
       budgeted: items.reduce((sum, t) => sum + t.budgeted, 0),
       spent: items.reduce((sum, t) => sum + t.spent, 0),
     };
-    return NextResponse.json({ configured: true, items, totals });
+    return NextResponse.json({ configured: true, items, totals, nextTrip, today });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed to load travel trips";
     console.error("[api/travel/trips] GET failed", msg);

@@ -8344,3 +8344,384 @@ button.fire-tile:active {
 .tax-estimate-table tr.tax-muted td {
   color: var(--muted);
 }
+
+/* ==========================================================================
+   Travel dashboard
+   ========================================================================== */
+.travel-year-nav {
+  align-items: center;
+  gap: 6px;
+}
+.travel-year-label {
+  min-width: 52px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.travel-kpis {
+  margin-bottom: 16px;
+}
+.travel-kpi-bar {
+  margin-top: 10px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.travel-kpi-bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: #fff;
+  transition: width 0.5s var(--ease);
+}
+.travel-kpi-bar i.over {
+  background: var(--gold);
+}
+.status-pill.travel-upcoming {
+  color: var(--sky);
+  background: var(--sky-soft);
+}
+.travel-trip-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.travel-trip-link:hover {
+  text-decoration: underline;
+}
+
+.travel-dash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.travel-dash-row > .card {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .travel-dash-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Next trip */
+.travel-next {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: linear-gradient(135deg, var(--sky-soft), transparent 70%), var(--card);
+}
+.travel-next--live {
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--card);
+}
+.travel-next--empty {
+  align-items: flex-start;
+  gap: 8px;
+}
+.travel-next-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.travel-next-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sky);
+}
+.travel-next--live .travel-next-kicker {
+  color: var(--moss);
+}
+.travel-next-title {
+  margin: 4px 0 2px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.travel-next-flag {
+  font-size: 34px;
+  line-height: 1;
+}
+.travel-next-flag-inline {
+  margin-right: 8px;
+}
+.travel-next-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  flex-shrink: 0;
+}
+.travel-next-num {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--sky);
+  font-variant-numeric: tabular-nums;
+}
+.travel-next-unit {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.travel-next-unit--solo {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+}
+.travel-next-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.travel-next-facts > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+}
+.travel-next-facts dt {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.travel-next-facts dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.travel-next-facts dd small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.travel-next-facts dd small.neg {
+  color: var(--rust);
+}
+.travel-next-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.travel-next-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+/* Year calendar */
+.travel-cal-card {
+  margin-bottom: 16px;
+}
+.travel-cal {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 20px;
+}
+@media (max-width: 1100px) {
+  .travel-cal {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .travel-cal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+  }
+}
+.travel-cal-month-name {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.travel-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.travel-cal-wd {
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+  padding-bottom: 2px;
+}
+.travel-cal-day {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--muted);
+  border-radius: var(--r-xs);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  line-height: 1;
+}
+.travel-cal-day.is-away {
+  background: var(--sky-soft);
+  font-size: clamp(11px, 1.15vw, 15px);
+  color: inherit;
+  transition: transform var(--dur) var(--ease);
+}
+.travel-cal-day.is-away:hover {
+  transform: scale(1.18);
+  background: color-mix(in srgb, var(--sky) 22%, transparent);
+}
+.travel-cal-day.is-past {
+  opacity: 0.75;
+}
+.travel-cal-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--moss);
+  color: var(--moss);
+  font-weight: 700;
+}
+.travel-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line-soft);
+}
+.travel-cal-legend a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.travel-cal-legend a:hover {
+  background: var(--fill-strong);
+}
+.travel-cal-legend small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Trip itinerary */
+.travel-flights {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.travel-flight {
+  display: grid;
+  grid-template-columns: minmax(140px, auto) minmax(0, 1fr);
+  gap: 6px 18px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+@media (max-width: 560px) {
+  .travel-flight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.travel-flight-route {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+}
+.travel-flight-line {
+  color: var(--sky);
+  font-size: 15px;
+}
+.travel-flight-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.travel-flight-meta > span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+.travel-flight-ref {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.travel-stay {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.travel-itin-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+.travel-itin-edit > .travel-field {
+  width: 100%;
+}
+.travel-itin-edit-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+}
+.travel-itin-edit-row legend {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 4px;
+}
+@media (max-width: 760px) {
+  .travel-itin-edit-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.travel-year-nav {
+  flex-wrap: nowrap;
+}
+.section-head .travel-year-nav .btn {
+  width: auto;
+  min-width: 36px;
+}
+.travel-itinerary .section-head h3,
+.travel-places .section-head h3,
+.travel-cal-card .section-head h3 {
+  flex: 1;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .travel-year-nav {
+    width: 100%;
+  }
+  .section-head .travel-year-nav .btn.sm:last-child {
+    margin-left: auto;
+  }
+}
