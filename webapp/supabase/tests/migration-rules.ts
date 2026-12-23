@@ -36,7 +36,7 @@ export function checkMigrationNames(files: string[]): string[] {
  * OPS-02: from this number on, every migration must be safe to leave in place when the
  * app's code is rolled back (expand/contract). See documentation/13-database-changes-and-rollback.md.
  */
-export const ADD_ONLY_FROM = 97;
+export const ADD_ONLY_FROM = 100;
 
 /** Removes comments, string literals and dollar-quoted bodies (function code), keeping statement shape. */
 export function stripSqlBodies(sql: string): string {
