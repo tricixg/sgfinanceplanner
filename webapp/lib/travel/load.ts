@@ -443,13 +443,37 @@ export async function createTripSettlement(
   return mapSettlement(data);
 }
 
+type SplitMap = Map<string, ReturnType<typeof mapSplitFromDb>>;
+
+function buildSplitMap(
+  splits: Record<string, unknown>[],
+  shares: Record<string, unknown>[],
+  keep: (expenseId: string) => boolean = () => true
+): SplitMap {
+  const out: SplitMap = new Map();
+  const sharesByExpense = new Map<string, Record<string, unknown>[]>();
+  for (const row of shares) {
+    const eid = String(row.expense_id);
+    if (!keep(eid)) continue;
+    const list = sharesByExpense.get(eid) ?? [];
+    list.push(row);
+    sharesByExpense.set(eid, list);
+  }
+
+  for (const row of splits) {
+    const eid = String(row.expense_id);
+    if (!keep(eid)) continue;
+    out.set(eid, mapSplitFromDb(row, sharesByExpense.get(eid) ?? []));
+  }
+  return out;
+}
+
 export async function loadSplitsForExpenses(
   supabase: SupabaseClient,
   userId: string,
   expenseIds: string[]
-): Promise<Map<string, ReturnType<typeof mapSplitFromDb>>> {
-  const out = new Map<string, ReturnType<typeof mapSplitFromDb>>();
-  if (expenseIds.length === 0) return out;
+): Promise<SplitMap> {
+  if (expenseIds.length === 0) return new Map();
 
   const [{ data: splits, error: splitErr }, { data: shares, error: shareErr }] = await Promise.all([
     supabase
@@ -465,20 +489,64 @@ export async function loadSplitsForExpenses(
   ]);
   if (splitErr) throw new Error(splitErr.message);
   if (shareErr) throw new Error(shareErr.message);
+  return buildSplitMap(splits ?? [], shares ?? []);
+}
 
-  const sharesByExpense = new Map<string, Record<string, unknown>[]>();
-  for (const row of shares ?? []) {
-    const eid = String(row.expense_id);
-    const list = sharesByExpense.get(eid) ?? [];
-    list.push(row);
-    sharesByExpense.set(eid, list);
-  }
+/**
+ * Every split of the user, with its shares, keyed by expense id. Loaded without waiting for
+ * the expense list so it can run alongside it (PERF-06); pick the trip's expenses out of it
+ * with `pickSplits`. Paged: shares can pass PostgREST's 1,000-row cap.
+ */
+export async function loadAllTravelSplits(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ splits: Record<string, unknown>[]; shares: Record<string, unknown>[] }> {
+  const [splits, shares] = await Promise.all([
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("travel_expense_splits")
+        .select("*")
+        .eq("user_id", userId)
+        .order("expense_id")
+        .range(from, to)
+    ),
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("travel_expense_split_shares")
+        .select("*")
+        .eq("user_id", userId)
+        .order("expense_id")
+        .order("id")
+        .range(from, to)
+    ),
+  ]);
+  return { splits, shares };
+}
 
-  for (const row of splits ?? []) {
-    const eid = String(row.expense_id);
-    out.set(eid, mapSplitFromDb(row, sharesByExpense.get(eid) ?? []));
-  }
-  return out;
+/** The same map `loadSplitsForExpenses(expenseIds)` returns, from `loadAllTravelSplits` rows. */
+export function pickSplits(
+  all: { splits: Record<string, unknown>[]; shares: Record<string, unknown>[] },
+  expenseIds: string[]
+): SplitMap {
+  const wanted = new Set(expenseIds);
+  return buildSplitMap(all.splits, all.shares, (eid) => wanted.has(eid));
+}
+
+/** Every budget row of the user's trips (paged), for picking out a set of trips in memory. */
+export async function listAllTripBudgets(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<TravelTripBudget[]> {
+  const rows = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("travel_trip_budgets")
+      .select("*")
+      .eq("user_id", userId)
+      .order("trip_id")
+      .order("id")
+      .range(from, to)
+  );
+  return rows.map((r) => mapBudget(r));
 }
 
 export async function listTripExpenses(
@@ -543,6 +611,17 @@ export async function listTravelExpensesForTrips(
   trips: TravelTrip[]
 ): Promise<Expense[]> {
   if (trips.length === 0) return [];
+  return filterExpensesTaggedToTrips(trips, await listAllTravelExpenses(supabase, userId));
+}
+
+/**
+ * Every Travel-category expense of the user, oldest first. The query doesn't need the trips,
+ * so callers can run it alongside the trip load and then `filterExpensesTaggedToTrips`.
+ */
+export async function listAllTravelExpenses(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<Expense[]> {
   const rows = await fetchAllRows<Record<string, unknown>>((from, to) =>
     supabase
       .from("expenses")
@@ -553,7 +632,7 @@ export async function listTravelExpensesForTrips(
       .order("id", { ascending: true })
       .range(from, to)
   );
-  return filterExpensesTaggedToTrips(trips, rows.map((r) => mapExpense(r)));
+  return rows.map((r) => mapExpense(r));
 }
 
 export function filterExpensesTaggedToTrips(trips: TravelTrip[], expenses: Expense[]): Expense[] {

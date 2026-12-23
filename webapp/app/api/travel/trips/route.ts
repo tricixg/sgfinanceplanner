@@ -6,10 +6,13 @@ import { formatTravelExpenseNote } from "@/lib/travel/notes";
 import { buildTravelTripSummaries } from "@/lib/travel/summary";
 import {
   createTrip,
-  listTravelExpensesForTrips,
+  filterExpensesTaggedToTrips,
+  listAllTravelExpenses,
+  listAllTripBudgets,
   listTripsForYear,
+  loadAllTravelSplits,
   loadNextTrip,
-  loadSplitsForExpenses,
+  pickSplits,
 } from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
@@ -36,41 +39,27 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     }
 
     const supabase = await createAuthedSupabaseClient();
-    // The budget-line ensure and the trips are independent. Expenses are matched to
-    // trips by note prefix with no date window (a 2027 trip's flights may be dated
-    // 2026), so they need the trips; budgets need the trip ids and splits the expense ids.
+    // Everything is loaded in one round (PERF-06). Expenses are matched to trips by note
+    // prefix with no date window (a 2027 trip's flights may be dated 2026), and budgets and
+    // splits are picked by trip and expense id, all in memory once the trips are known; the
+    // queries themselves don't need the trips.
     const p = sgtParts();
     const today = `${p.year}-${p.month}-${p.day}`;
-    const [, trips, nextTrip] = await Promise.all([
+    const [, trips, nextTrip, travelExpenses, allBudgets, allSplits] = await Promise.all([
       ensureTravelBudgetLine(supabase, userId),
       listTripsForYear(supabase, userId, year),
       loadNextTrip(supabase, userId, today),
+      listAllTravelExpenses(supabase, userId),
+      listAllTripBudgets(supabase, userId),
+      loadAllTravelSplits(supabase, userId),
     ]);
-    const tripIds = trips.map((t) => t.id);
-    const [{ data: budgetRows, error: budgetErr }, expenses] = await Promise.all([
-      supabase
-        .from("travel_trip_budgets")
-        .select("*")
-        .eq("user_id", userId)
-        .in("trip_id", tripIds.length ? tripIds : ["00000000-0000-0000-0000-000000000000"]),
-      listTravelExpensesForTrips(supabase, userId, trips),
-    ]);
-    if (budgetErr) {
-      return apiError("api/travel/trips", budgetErr);
-    }
-    const splitMap = await loadSplitsForExpenses(
-      supabase,
-      userId,
+    const tripIds = new Set(trips.map((t) => t.id));
+    const expenses = filterExpensesTaggedToTrips(trips, travelExpenses);
+    const budgets = allBudgets.filter((b) => tripIds.has(b.tripId));
+    const splitMap = pickSplits(
+      allSplits,
       expenses.map((e) => e.id)
     );
-    const budgets = (budgetRows ?? []).map((r) => ({
-      id: String(r.id),
-      userId: String(r.user_id),
-      tripId: String(r.trip_id),
-      subCategory: String(r.sub_category ?? ""),
-      budgetAmount: Number(r.budget_amount ?? 0),
-      sortOrder: Number(r.sort_order ?? 0),
-    }));
     const items = buildTravelTripSummaries(trips, budgets, expenses, splitMap);
     const totals = {
       budgeted: items.reduce((sum, t) => sum + t.budgeted, 0),
