@@ -1,11 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { Chart } from "react-chartjs-2";
-import { Chart as ChartJS, type ChartOptions, type Plugin } from "chart.js";
-import { ensureChartsRegistered } from "@/components/chart-setup";
-
-ensureChartsRegistered();
+import type { ChartOptions, Plugin } from "chart.js";
+import { LazyChart as Chart } from "@/components/LazyChart";
 
 const GOAL_COLORS = ["#2f5d3a", "#3d6b8e", "#c08a2e", "#6b5a8e", "#b5482e", "#7a9eb5"];
 
@@ -49,20 +46,13 @@ const goalsBarLabelsPlugin: Plugin<"bar"> = {
   },
 };
 
-let goalsPluginReady = false;
-function ensureGoalsBarPlugin() {
-  if (goalsPluginReady) return;
-  ChartJS.register(goalsBarLabelsPlugin);
-  goalsPluginReady = true;
-}
+const GOALS_PLUGINS = [goalsBarLabelsPlugin];
 
 type Props = {
   goals: { name: string; savedAmount: number; targetAmount: number }[];
 };
 
 export function GoalsProgressBar({ goals }: Props) {
-  ensureGoalsBarPlugin();
-
   const segments = useMemo((): Segment[] => {
     return goals
       .filter((g) => g.targetAmount > 0 || g.savedAmount > 0)
@@ -170,7 +160,9 @@ export function GoalsProgressBar({ goals }: Props) {
       className="goals-progress-bar"
       style={{ marginTop: 12, height: chartHeight }}
     >
-      <Chart type="bar" data={chartData} options={options} />
+      {/* Passed to this chart only (it was registered for every chart, but only this one sets
+          its options); keeps Chart.js out of the page's first load (PERF-01). */}
+      <Chart type="bar" data={chartData} options={options} plugins={GOALS_PLUGINS} />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { ChartData, ChartOptions } from "chart.js";
 import { ChartBox } from "@/components/ChartBox";
-import { chartOptionsBase } from "@/components/chart-setup";
+import { chartOptionsBase } from "@/components/chart-options";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { addDays, commissionSeries, commissionStatus } from "@/lib/content/commission";
 import type { CommissionWeek } from "@/lib/content/types";

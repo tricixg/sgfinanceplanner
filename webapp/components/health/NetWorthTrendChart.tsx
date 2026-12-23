@@ -1,9 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { Chart } from "react-chartjs-2";
+import { LazyChart as Chart } from "@/components/LazyChart";
 import type { ChartData, ChartOptions } from "chart.js";
-import "@/components/chart-setup";
 import { fmt } from "@/lib/finance/helpers";
 import { shortMonth } from "@/lib/dashboard/cashflow";
 import type { NetWorthPoint } from "@/lib/dashboard/health";
