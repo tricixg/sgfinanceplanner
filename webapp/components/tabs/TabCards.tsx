@@ -309,7 +309,7 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
     setUndoingRow(stmt.id);
     try {
       const { res, data } = await fetchJson<{ error?: string }>(
-        `/api/credit-cards/statements/${stmt.id}/pay`,
+        `/api/credit-cards/statements/${stmt.id}/pay?paymentTransactionId=${encodeURIComponent(stmt.paymentSavingsTransactionId)}`,
         { method: "DELETE", credentials: "include" }
       );
       if (!res.ok) throw new Error(data.error ?? "Failed to undo payment");

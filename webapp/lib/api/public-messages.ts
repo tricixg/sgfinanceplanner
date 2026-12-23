@@ -8,6 +8,17 @@
  * text. `public-messages.test.ts` scans the source and fails until it is listed.
  */
 export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
+  // supabase/migrations/096 and lib/credit-cards/card-statements/pay.ts — card payments.
+  "This statement has changed since the page loaded. Refresh and try again.",
+  "The balance transfer has changed since this page loaded. Refresh and try again.",
+  "Balance transfer not found for this card",
+  "This payment was recorded before the app kept its balance transfer split, so it can't be undone automatically. Adjust the statement and balance transfer by hand instead.",
+  "This card credit was recorded before the app kept its balance transfer split, so it can't be reversed automatically. Adjust the statement and balance transfer by hand instead.",
+  "Can't undo this payment: the balance transfer it paid no longer exists.",
+  "Payment not found",
+  "This payment has already been undone. Refresh to see the latest.",
+  "Request key already used for another statement",
+  "Invalid paymentTransactionId",
   // lib/content/load.ts — content tracker.
   "Enter a name for this job",
   "Unknown stage",

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { computeBTO } from "./bto";
 
-// Everything happens at month 0 so no bills are drawn; only the "latest keys"
-// path (undrawn OA growing to month 23) is exercised. Calendar starts 2026-01,
-// so month 11 is December 2026 and month 23 is December 2027.
+// Both bills are already logged as paid, so nothing is drawn from OA and only
+// the "latest keys" path (undrawn OA growing to month 23) is exercised.
+// (This used to rely on month-0 bills never being drawn, which was the FIN-03
+// bug.) Calendar starts 2026-01, so month 11 is December 2026 and month 23 is
+// December 2027.
 const base = {
   price: 500000,
   rate: 2.6,
@@ -24,6 +26,8 @@ const base = {
   tOAMonthly: 0,
   pOAMonthly: 0,
   todayYm: "2026-01",
+  alreadyPaidAFL: 1_000_000,
+  alreadyPaidKC: 1_000_000,
 };
 
 const balanceAt = (b: ReturnType<typeof computeBTO>, month: number) =>
@@ -65,6 +69,8 @@ describe("BTO OA growth uses CPF's interest model (FIN-003)", () => {
       aflOffsetMonths: 5,
       kcOffsetMonths: 14,
       latestKcOffsetMonths: 20,
+      alreadyPaidAFL: 0,
+      alreadyPaidKC: 0,
       pOA: 40_000,
       tOAMonthly: 500,
       pOAMonthly: 300,

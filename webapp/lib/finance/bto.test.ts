@@ -14,9 +14,49 @@ const noGrantSchemes = { ehg: { enabled: false, amountOverride: null } };
 
 describe("BTO schemes", () => {
   it("EHG tiers by household income", () => {
-    expect(calcEhgFamilyGrant(1400)).toBe(80000);
+    expect(calcEhgFamilyGrant(1400)).toBe(120000);
     expect(calcEhgFamilyGrant(6500 + 4300)).toBe(0);
     expect(calcEhgFamilyGrant(4000)).toBeGreaterThan(0);
+  });
+
+  // FIN-02: every band edge of HDB's Aug 2024 EHG sheet for couples and
+  // families (the old table topped out at $80,000 and undercounted the grant).
+  it.each([
+    [0, 120000],
+    [1500, 120000],
+    [1501, 110000],
+    [2000, 110000],
+    [2001, 105000],
+    [2500, 105000],
+    [2501, 95000],
+    [3000, 95000],
+    [3001, 90000],
+    [3500, 90000],
+    [3501, 80000],
+    [4000, 80000],
+    [4001, 70000],
+    [4500, 70000],
+    [4501, 65000],
+    [5000, 65000],
+    [5001, 55000],
+    [5500, 55000],
+    [5501, 50000],
+    [6000, 50000],
+    [6001, 40000],
+    [6500, 40000],
+    [6501, 30000],
+    [7000, 30000],
+    [7001, 25000],
+    [7500, 25000],
+    [7501, 20000],
+    [8000, 20000],
+    [8001, 10000],
+    [8500, 10000],
+    [8501, 5000],
+    [9000, 5000],
+    [9001, 0],
+  ])("EHG for household income %i is %i (HDB, Aug 2024)", (income, grant) => {
+    expect(calcEhgFamilyGrant(income)).toBe(grant);
   });
 
   it("normalizeBTOSchemes fills the ehg key and preserves overrides", () => {
@@ -529,5 +569,91 @@ describe("defaultBtoPlannerPrefs", () => {
     });
     expect(Number.isFinite(b.loan)).toBe(true);
     expect(b.loan).toBe(0);
+  });
+});
+
+// FIN-03: a bill due this month (offset 0) must be drawn from today's OA, the
+// same way it would be a month later. Before the fix the loop started at
+// month 1: an AFL bill due now was never taken out of OA (key collection two
+// months later saw 125,000 left instead of 66,750 here), and a key-collection
+// bill due now was shown as all cash even with enough CPF.
+describe("computeBTO bills due this month (month 0)", () => {
+  const base = {
+    price: 500000,
+    rate: 2.6,
+    tenure: 25,
+    bookingOffsetMonths: 0,
+    optionFee: 2000,
+    legalFee: 650,
+    staggered: false,
+    maxLoanEligible: 0,
+    schemes: noGrantSchemes,
+    tSal: 6000,
+    pSal: 4000,
+    pOA: 0,
+    tOA: 200000,
+    // No inflow, and no December in the window, so nothing but the bills
+    // changes the OA balance and offsets 0 and 1 should draw identically.
+    tOAMonthly: 0,
+    pOAMonthly: 0,
+    todayYm: "2026-06",
+  };
+
+  it("takes an AFL bill due now out of OA before key collection", () => {
+    const b = computeBTO({ ...base, aflOffsetMonths: 0, kcOffsetMonths: 2 });
+    expect(b.cpfUsedAFL).toBeCloseTo(b.dueAFL, 6);
+    expect(b.cpfUsedKC).toBeCloseTo(b.dueKC, 6);
+    expect(b.cashKC).toBeCloseTo(0, 6);
+    expect(b.balAfterKC).toBeCloseTo(200000 - b.dueAFL - b.dueKC, 6);
+    expect(b.balAfterKC).toBeCloseTo(66750, 6);
+    // The plotted month-0 balance is after today's AFL draw.
+    expect(b.pooledSeries[0].balance).toBeCloseTo(200000 - b.dueAFL, 6);
+    expect(b.pooledSeries[0].to + b.pooledSeries[0].po).toBeCloseTo(b.pooledSeries[0].balance, 6);
+  });
+
+  it("pays a key-collection bill due now from CPF when OA covers it", () => {
+    const b = computeBTO({ ...base, aflOffsetMonths: 0, kcOffsetMonths: 0 });
+    expect(b.cpfUsedKC).toBeCloseTo(b.dueKC, 6);
+    expect(b.cashKC).toBeCloseTo(0, 6);
+    expect(b.dpOK).toBe(true);
+    expect(b.balAfterKC).toBeCloseTo(200000 - b.dueAFL - b.dueKC, 6);
+    // Month 0 shows the balance available for the key-collection bill.
+    expect(b.pooledSeries[0].balance).toBeCloseTo(b.cpfAvailKC, 6);
+  });
+
+  const sameDraws = (
+    now: { aflOffsetMonths: number; kcOffsetMonths: number },
+    nextMonth: { aflOffsetMonths: number; kcOffsetMonths: number }
+  ) => {
+    const a = computeBTO({ ...base, ...now });
+    const b = computeBTO({ ...base, ...nextMonth });
+    for (const key of [
+      "cpfUsedAFL",
+      "cashAFL",
+      "cpfUsedKC",
+      "cashKC",
+      "balAfterAFL",
+      "balAfterKC",
+      "totalCash",
+      "totalCpf",
+      "cpfUsedAFLSelf",
+      "cpfUsedKCSelf",
+    ] as const) {
+      expect(a[key], key).toBeCloseTo(b[key], 6);
+    }
+  };
+
+  it("offsets 0 and 1 give the same draws with no inflow (AFL due now)", () => {
+    sameDraws({ aflOffsetMonths: 0, kcOffsetMonths: 2 }, { aflOffsetMonths: 1, kcOffsetMonths: 2 });
+  });
+
+  it("offsets 0 and 1 give the same draws with no inflow (AFL and keys due now)", () => {
+    sameDraws({ aflOffsetMonths: 0, kcOffsetMonths: 0 }, { aflOffsetMonths: 1, kcOffsetMonths: 1 });
+  });
+
+  it("splits a month-0 draw between you and your partner by today's balances", () => {
+    const b = computeBTO({ ...base, tOA: 150000, pOA: 50000, aflOffsetMonths: 0, kcOffsetMonths: 0 });
+    expect(b.cpfUsedAFLSelf).toBeCloseTo(b.cpfUsedAFL * 0.75, 6);
+    expect(b.cpfUsedKCSelf).toBeCloseTo(b.cpfUsedKC * 0.75, 6);
   });
 });

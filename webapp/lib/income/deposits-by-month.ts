@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { loadCashbackRows } from "@/lib/credit-cards/cashback";
 import { CASHBACK_INCOME_SLUG } from "@/lib/income/types";
+import { sgtDayStartIso, sgtNextDayStartIso, sgtYmOfStored } from "@/lib/time/sgt";
 
 function addMonthsYm(ym: string, n: number): string {
   const [y, m] = ym.split("-").map(Number);
@@ -27,9 +28,10 @@ export function addAdditiveRowsToMonths(
     // as additive income would double it. A deposit is a reimbursement purely because it's
     // linked to a specific expense/transaction, regardless of its category.
     if (excludeReimbursements && row.source_record_id != null) continue;
-    const occurred = String(row.occurred_at ?? "");
-    const ym = occurred.slice(0, 7);
-    if (!(ym in result)) continue;
+    // Bucket by the Singapore month (FIN-04): a deposit at 07:00 SGT on the
+    // 1st is stored as 23:00 UTC the day before and must not slip a month back.
+    const ym = sgtYmOfStored(String(row.occurred_at ?? ""));
+    if (ym == null || !(ym in result)) continue;
     const amt = Number(row.amount ?? 0);
     if (!Number.isFinite(amt) || amt <= 0) continue;
     result[ym] += amt;
@@ -83,8 +85,8 @@ async function loadIncomeByYmForFlag(
       .eq("user_id", userId)
       .eq("kind", "deposit")
       .in("income_category_id", categoryIds)
-      .gte("occurred_at", `${from}T00:00:00`)
-      .lte("occurred_at", `${to}T23:59:59`)
+      .gte("occurred_at", sgtDayStartIso(from))
+      .lt("occurred_at", sgtNextDayStartIso(to))
       .order("occurred_at")
       .order("id")
       .range(rFrom, rTo)
