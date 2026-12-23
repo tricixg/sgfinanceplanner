@@ -51,13 +51,25 @@ describe("saveHoldings", () => {
     expect(f.table("holdings").map((r) => r.id)).toEqual([H1]);
   });
 
-  it("removes a deleted holding's dividends first, since the database no longer cascades them", async () => {
+  it("refuses to delete a holding with dividends, before writing anything", async () => {
     const f = createFakeSupabase(seed());
-    await saveHoldings(f.client, USER, [holding({ id: H2, ticker: "AAPL", name: "Apple" })], [H1]);
-    expect(f.table("holdings").map((r) => r.id)).toEqual([H2]);
-    expect(f.table("holding_dividends")).toHaveLength(0);
-    const tables = f.deletes().map((d) => d.table);
-    expect(tables.indexOf("holding_dividends")).toBeLessThan(tables.indexOf("holdings"));
+    await expect(
+      saveHoldings(f.client, USER, [holding({ id: H2, ticker: "AAPL", name: "Apple", qty: 7 })], [H1])
+    ).rejects.toMatchObject({ status: 409 });
+    expect(f.table("holdings")).toHaveLength(2);
+    expect(f.table("holding_dividends")).toHaveLength(1);
+    expect(f.table("holdings").find((r) => r.id === H2)!.qty).toBe(5);
+  });
+
+  it("saves and loads the hidden flag", async () => {
+    const f = createFakeSupabase(seed());
+    const saved = await saveHoldings(f.client, USER, [
+      holding({ id: H1, hidden: true }),
+      holding({ id: H2, ticker: "AAPL", name: "Apple" }),
+    ]);
+    expect(f.table("holdings").find((r) => r.id === H1)!.hidden).toBe(true);
+    expect(f.table("holdings").find((r) => r.id === H2)!.hidden).toBe(false);
+    expect(saved.find((h) => h.id === H1)!.hidden).toBe(true);
   });
 
   it("errors instead of recreating a row whose id no longer exists", async () => {

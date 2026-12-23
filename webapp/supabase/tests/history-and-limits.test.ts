@@ -135,7 +135,7 @@ describe("history is kept when a parent row is deleted directly (DATA-10)", () =
     expect(await errorCode("delete from investment_funds where id = $1", [unused])).toBeUndefined();
   });
 
-  it("holding: refused with dividends; allowed once they are removed first (as the app does)", async () => {
+  it("holding: refused with dividends; allowed without", async () => {
     const h = await newHolding(alice);
     await addDividend(alice, h);
     expect(await errorCode("delete from holdings where id = $1", [h])).toBe(FK_VIOLATION);
@@ -163,6 +163,14 @@ describe("history is kept when a parent row is deleted directly (DATA-10)", () =
     for (const table of ["user_savings_accounts", "savings_transactions", "credit_cards", "card_statements", "investment_funds", "fund_transactions", "holdings", "holding_dividends"]) {
       expect(await count(db, `select count(*)::int as n from ${table} where user_id = $1`, [bob])).toBe(0);
     }
+  });
+
+  it("holdings can be hidden instead (migration 104)", async () => {
+    const h = await newHolding(alice);
+    const row = await one<{ hidden: boolean }>(db, "select hidden from holdings where id = $1", [h]);
+    expect(row.hidden).toBe(false);
+    await db.query("update holdings set hidden = true where id = $1", [h]);
+    expect((await one<{ hidden: boolean }>(db, "select hidden from holdings where id = $1", [h])).hidden).toBe(true);
   });
 
   it("the six foreign keys no longer cascade", async () => {

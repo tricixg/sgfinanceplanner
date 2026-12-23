@@ -18,12 +18,11 @@
 --    NO ACTION (not RESTRICT) is checked at the end of the statement, so deleting a
 --    user or a household, which cascades to both the parent and its history, still works.
 --    The app already refuses these deletes for accounts, pools, cards and funds with
---    history; deleting a holding now removes its dividends explicitly first (app change
---    in the same PR), so the app behaves as before.
+--    history, and now for holdings with dividends too (hide them instead, migration 104).
 --
 -- contract: changing the delete rule of the six foreign keys above is a deliberate
 --   tightening. App code from before this PR deletes a holding and relies on the cascade
---   for its dividends, so deploy the app first, then run this migration.
+--   for its dividends, so run 104, deploy the app, then run this migration.
 --
 -- Run after 102. Idempotent: safe to re-run. Constraints are added NOT VALID, then validated.
 -- Rollback: drop each constraint named below with "alter table ... drop constraint if exists",

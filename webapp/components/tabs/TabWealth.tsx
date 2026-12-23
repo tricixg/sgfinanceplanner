@@ -123,6 +123,7 @@ export function TabWealth({
   const [dividendInitialId, setDividendInitialId] = useState<string | null>(null);
   const [dividendsTxRefresh, setDividendsTxRefresh] = useState(0);
   const [showHiddenFunds, setShowHiddenFunds] = useState(false);
+  const [showHiddenHoldings, setShowHiddenHoldings] = useState(false);
 
   const ilpPolicies = editingIlp ? ilpDraft : S.ilpPolicies;
   const displayHoldings = editingHoldings ? holdingsDraft : S.holdings;
@@ -222,6 +223,10 @@ export function TabWealth({
       ),
     [displayHoldings]
   );
+
+  /** The holdings list leaves out hidden holdings; totals and charts still count them. */
+  const visibleHoldings = useMemo(() => holdings.filter((h) => !h.hidden), [holdings]);
+  const hiddenHoldingsCount = holdingsDraft.filter((h) => h.hidden).length;
 
   const dividendEligibleHoldings = useMemo(
     () => holdings.filter((h) => h.id && UUID_RE.test(h.id)),
@@ -1079,6 +1084,19 @@ export function TabWealth({
               <span></span>
               <span></span>
             </div>
+            {hiddenHoldingsCount > 0 && (
+              <button
+                type="button"
+                className="disclosure-toggle"
+                onClick={() => setShowHiddenHoldings((v) => !v)}
+                aria-expanded={showHiddenHoldings}
+                style={{ marginBottom: 8 }}
+              >
+                <span className="caret">{showHiddenHoldings ? "▾" : "▸"}</span>
+                {showHiddenHoldings ? "Hide" : "Show"} {hiddenHoldingsCount} hidden holding
+                {hiddenHoldingsCount === 1 ? "" : "s"}
+              </button>
+            )}
             <div className="table-scroll">
             <div className="editrow head holdings">
               <span>Stock</span>
@@ -1095,8 +1113,15 @@ export function TabWealth({
                 No holdings yet. Add a line below.
               </p>
             ) : (
-              holdingsDraft.map((h, i) => (
-                <div className="editrow holdings" key={i}>
+              holdingsDraft.map((h, i) => {
+                if (h.hidden && !showHiddenHoldings) return null;
+                const hasDividends = (h.lifetimeDividends ?? 0) > 0;
+                return (
+                <div
+                  className="editrow holdings"
+                  key={i}
+                  style={h.hidden ? { opacity: 0.6 } : undefined}
+                >
                   <input
                     type="text"
                     value={h.name}
@@ -1141,15 +1166,35 @@ export function TabWealth({
                     value={h.sector}
                     onChange={(e) => updateHolding(i, { sector: e.target.value })}
                   />
-                  <button
-                    type="button"
-                    className="btn del sm"
-                    onClick={() => removeHolding(i)}
-                  >
-                    del
-                  </button>
+                  {h.hidden ? (
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => updateHolding(i, { hidden: false })}
+                    >
+                      Unhide
+                    </button>
+                  ) : hasDividends ? (
+                    <button
+                      type="button"
+                      className="btn del sm"
+                      title="This holding has dividends, so it's hidden instead of deleted"
+                      onClick={() => updateHolding(i, { hidden: true })}
+                    >
+                      Hide
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn del sm"
+                      onClick={() => removeHolding(i)}
+                    >
+                      del
+                    </button>
+                  )}
                 </div>
-              ))
+                );
+              })
             )}
             </div>
             <div className="toolbar">
@@ -1158,7 +1203,7 @@ export function TabWealth({
               </button>
             </div>
           </>
-        ) : holdings.length === 0 ? (
+        ) : visibleHoldings.length === 0 ? (
           <p style={{ color: "var(--muted)", fontStyle: "italic" }}>
             No stock holdings. Click <b>Edit</b> to add lines.
           </p>
@@ -1182,7 +1227,7 @@ export function TabWealth({
                   </tr>
                 </thead>
                 <tbody>
-                  {holdings.map((h, i) => {
+                  {visibleHoldings.map((h, i) => {
                     const g = holdingGain(h);
                     const w = port > 0 ? (g.marketValue / port) * 100 : 0;
                     const stale = priceStale(h.lastPriceAt);
