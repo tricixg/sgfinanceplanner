@@ -10,6 +10,7 @@ Code: [`webapp/supabase/functions/log-expense/`](../webapp/supabase/functions/lo
 - Category: copied from your newest categorised expense whose note is the same merchant (any source, ignoring case). New merchants are left blank and show under Uncategorized; set the category in Transactions and later taps reuse it. Changing the note breaks the match.
 - Account: the one last used for the same Wallet card (so a correction sticks), otherwise the one credit card whose name matches. It gets the same ledger entry as a manual expense. With no match, or if the account can't cover it, the tap is saved without an account. The Wallet name is kept in `expenses.wallet_card`.
 - Payment type: counts as Contactless for [reward caps](./07-credit-cards-and-statements.md#reward-caps-migration-091) unless you change it in Transactions. A tap saved without a card counts toward no cap until you pick the card.
+- The same amount, merchant and Wallet card again within 30 seconds counts as one tap sent twice and is saved once. If the Telegram bot is linked, it says so. Add a real second purchase by hand.
 - Only SGD amounts are accepted. A foreign-currency amount returns 400 and is not saved.
 
 ## Confirming in Telegram

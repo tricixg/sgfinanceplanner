@@ -116,13 +116,32 @@ function ledgerFor(
   };
 }
 
+/** The same amount, merchant and Wallet card again within this long is one tap sent twice. */
+export const REPEAT_WINDOW_MS = 30_000;
+
+/**
+ * client_request_id for this tap, first for the current 30-second slot, then the one before.
+ * Saving with the first makes the database refuse a repeat in the same slot; looking up both
+ * finds a repeat that crossed into the next one.
+ */
+export async function tapRequestIds(
+  body: Record<string, unknown>,
+  now: Date
+): Promise<[current: string, previous: string]> {
+  const tap = [parseSgdAmount(body.amount), merchantOf(body), walletCardOf(body)];
+  const hash = (await hashIngestKey(JSON.stringify(tap).toLowerCase())).slice(0, 32);
+  const slot = Math.floor(now.getTime() / REPEAT_WINDOW_MS);
+  return [`tap:${slot}:${hash}`, `tap:${slot - 1}:${hash}`];
+}
+
 /** Arguments for expense_create_with_ledger (073), or null if the amount isn't usable. */
 export function buildExpenseRpcArgs(
   body: Record<string, unknown>,
   userId: string,
   account: CardAccount | null,
   past: PastExpense[],
-  now: Date
+  now: Date,
+  requestId: string | null = null
 ) {
   const amount = parseSgdAmount(body.amount);
   if (amount === null) return null;
@@ -144,5 +163,6 @@ export function buildExpenseRpcArgs(
       entry_source: "apple_pay",
     },
     p_ledger: ledgerFor(account, expense),
+    p_client_request_id: requestId,
   };
 }
