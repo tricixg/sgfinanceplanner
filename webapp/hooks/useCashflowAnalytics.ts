@@ -4,23 +4,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchJson } from "@/lib/fetch-json";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import {
+  chunkMonths,
   chunksCovering,
+  groupChunkRequests,
   mergeFlows,
   type AnalyticsChunk,
+  type ChunkRequest,
   type MonthFlowMap,
 } from "@/lib/dashboard/cashflow";
 import type { IncomeAnalyticsBundle } from "@/lib/income/analytics";
 import type { SpendingAnalyticsBundle } from "@/lib/spending/analytics";
 
+/** What the page reads from one chunk's months: the monthly rows and the colour order. */
 type ChunkData = {
-  spending: SpendingAnalyticsBundle;
-  income: IncomeAnalyticsBundle;
+  spending: Pick<SpendingAnalyticsBundle, "monthly">;
+  income: Pick<IncomeAnalyticsBundle, "monthly">;
+  categoryOrder: string[];
 };
 
 const chunkKey = (c: AnalyticsChunk) => `${c.throughYm}:${c.months}`;
 
-async function fetchChunk(chunk: AnalyticsChunk): Promise<ChunkData> {
-  const base = { months: String(chunk.months), throughYm: chunk.throughYm };
+/** One request per endpoint for adjacent chunks, split back into per-chunk cache entries. */
+async function fetchChunkGroup(group: ChunkRequest): Promise<ChunkData[]> {
+  const base = { months: String(group.months), throughYm: group.throughYm };
   const [spendRes, incomeRes] = await Promise.all([
     fetchJson<{ analytics?: SpendingAnalyticsBundle; error?: string }>(
       `/api/spending/analytics?${new URLSearchParams({ ...base, scope: "all" })}`,
@@ -37,13 +43,21 @@ async function fetchChunk(chunk: AnalyticsChunk): Promise<ChunkData> {
   // Same definition as Past Cashflow's default: reimbursements are not income.
   const income = incomeRes.data.analyticsTrueIncome;
   if (!spending || !income) throw new Error("Analytics are unavailable");
-  return { spending, income };
+  return group.chunks.map((chunk) => {
+    const months = new Set(chunkMonths(chunk));
+    return {
+      spending: { monthly: spending.monthly.filter((m) => months.has(m.ym)) },
+      income: { monthly: income.monthly.filter((m) => months.has(m.ym)) },
+      categoryOrder: spending.categoryOrder ?? [],
+    };
+  });
 }
 
 /**
  * Month-by-month income and spending back to `earliestYm`, from the existing
- * analytics endpoints. Requests are made in fixed 6-month windows and cached,
- * so widening the range only fetches the months not already loaded.
+ * analytics endpoints. Months are cached in fixed 6-month windows, so widening the
+ * range only fetches the months not already loaded; the windows still missing are
+ * asked for together, one request per endpoint for up to 24 adjacent months.
  */
 export function useCashflowAnalytics(enabled: boolean, currentYm: string, earliestYm: string) {
   const cacheRef = useRef(new Map<string, ChunkData>());
@@ -79,11 +93,15 @@ export function useCashflowAnalytics(enabled: boolean, currentYm: string, earlie
       if (cache.size === 0) setLoading(true);
       setError("");
       try {
-        const results = await Promise.all(wanted.map(fetchChunk));
-        wanted.forEach((c, i) => cache.set(chunkKey(c), results[i]!));
+        const groups = groupChunkRequests(wanted);
+        const results = await Promise.all(groups.map(fetchChunkGroup));
+        groups.forEach((g, gi) =>
+          g.chunks.forEach((c, ci) => cache.set(chunkKey(c), results[gi]![ci]!))
+        );
         setVersion((v) => v + 1);
         console.info("[useCashflowAnalytics] loaded", {
           chunks: wanted.map(chunkKey),
+          requests: groups.length,
         });
       } catch (e) {
         console.error("[useCashflowAnalytics] load failed", e);
@@ -117,7 +135,7 @@ export function useCashflowAnalytics(enabled: boolean, currentYm: string, earlie
   // Every chunk carries the same budget catalog order; prefer the freshest.
   const categoryOrder: string[] = useMemo(() => {
     const all = [...cacheRef.current.entries()].sort(([a], [b]) => b.localeCompare(a));
-    return all.find(([, c]) => c.spending.categoryOrder?.length)?.[1].spending.categoryOrder ?? [];
+    return all.find(([, c]) => c.categoryOrder.length)?.[1].categoryOrder ?? [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
 

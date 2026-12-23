@@ -1,9 +1,12 @@
 "use client";
 
 import { DomainPage } from "@/components/app/DomainPage";
-import { TabNow } from "@/components/tabs/TabNow";
+import { TabNow, nowAdditiveIncomeUrl } from "@/components/tabs/TabNow";
 import { useAppSession } from "@/contexts/AppSessionContext";
+import { useAppData } from "@/hooks/useAppData";
+import { useEarlyFetches } from "@/hooks/useEarlyFetches";
 import { usePageSavings } from "@/hooks/usePageSavings";
+import { currentYm } from "@/lib/finance/helpers";
 
 function NowContent({
   state,
@@ -26,6 +29,12 @@ function NowContent({
 }
 
 export function NowRoute() {
+  const user = useAppSession();
+  const { loading } = useAppData();
+  // The tab always opens on the current month, so its extra-income request can start now,
+  // alongside the core data, rather than after the page renders (PERF-03).
+  useEarlyFetches([nowAdditiveIncomeUrl(currentYm())], Boolean(user) && loading);
+
   return (
     <DomainPage>
       {({ state, setState, loading }) =>

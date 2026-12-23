@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { DashboardState } from "@/lib/types";
 import type { SavingsSnapshot } from "@/lib/savings/types";
 import {
@@ -20,7 +20,7 @@ import { budgetLinesForMonth } from "@/lib/finance/budget";
 import { ChartBox } from "@/components/ChartBox";
 import { FLOW_COLORS } from "@/lib/finance/category-colors";
 import type { ChartOptions } from "chart.js";
-import { fetchJson } from "@/lib/fetch-json";
+import { fetchJsonEarly } from "@/lib/early-fetch";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import { AppDataContext } from "@/contexts/app-data-contexts";
 import { notifySaveFailed } from "@/lib/ui/notify";
@@ -32,6 +32,15 @@ type Props = {
   authEnabled?: boolean;
 };
 
+/** Months of actual extra income the Now table shows. */
+export const NOW_ADDITIVE_MONTHS = 5;
+
+/** The Now tab's extra-income request; NowRoute starts it early with the same URL (PERF-03). */
+export function nowAdditiveIncomeUrl(startYm: string): string {
+  const qs = new URLSearchParams({ startYm, count: String(NOW_ADDITIVE_MONTHS) });
+  return `/api/cashflow/additive-income?${qs}`;
+}
+
 export function TabNow({ state: S, setState, savings, authEnabled = false }: Props) {
   const appData = useContext(AppDataContext);
   const [startYmDraft, setStartYmDraft] = useState(S.cashflowStartYm);
@@ -40,13 +49,21 @@ export function TabNow({ state: S, setState, savings, authEnabled = false }: Pro
   const [additiveByYm, setAdditiveByYm] = useState<Record<string, number>>({});
   const [actualBaselineByYm, setActualBaselineByYm] = useState<Record<string, number>>({});
 
+  // On mount the view moves to the current month (effect below). Until that lands, a request
+  // for the saved start month would only be thrown away, so it is not made (PERF-03).
+  const movingToCurrentMonthRef = useRef(S.cashflowStartYm !== currentYm());
+  // Only the response for the month on screen is applied, whichever request finishes last.
+  const startYmRef = useRef(startYm);
+  startYmRef.current = startYm;
+
   const loadAdditive = useCallback(async () => {
     if (!authEnabled || !startYm) return;
-    const qs = new URLSearchParams({ startYm, count: "5" });
-    const { res, data } = await fetchJson<{
+    if (movingToCurrentMonthRef.current && startYm !== currentYm()) return;
+    const { res, data } = await fetchJsonEarly<{
       byYm?: Record<string, number>;
       baselineByYm?: Record<string, number>;
-    }>(`/api/cashflow/additive-income?${qs}`, { credentials: "include" });
+    }>(nowAdditiveIncomeUrl(startYm));
+    if (startYm !== startYmRef.current) return;
     if (res.ok && data.byYm) {
       setAdditiveByYm(data.byYm);
       console.info("[TabNow] additive income loaded", data.byYm);
@@ -72,6 +89,7 @@ export function TabNow({ state: S, setState, savings, authEnabled = false }: Pro
 
   useEffect(() => {
     const ym = currentYm();
+    movingToCurrentMonthRef.current = false;
     if (S.cashflowStartYm === ym) return;
     setStartYmDraft(ym);
     setState((p) => ({ ...p, cashflowStartYm: ym }));

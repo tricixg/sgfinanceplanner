@@ -1,8 +1,7 @@
 "use client";
 
-import { Chart } from "react-chartjs-2";
+import { LazyChart as Chart } from "@/components/LazyChart";
 import type { ChartData, ChartOptions, Plugin } from "chart.js";
-import "./chart-setup";
 
 type BoxChartType = "bar" | "line" | "doughnut" | "pie";
 

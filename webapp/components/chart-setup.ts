@@ -69,8 +69,4 @@ export function ensureChartsRegistered() {
 
 ensureChartsRegistered();
 
-export const chartOptionsBase = {
-  responsive: true,
-  maintainAspectRatio: false as const,
-  plugins: { legend: { display: false } },
-};
+export { chartOptionsBase } from "./chart-options";

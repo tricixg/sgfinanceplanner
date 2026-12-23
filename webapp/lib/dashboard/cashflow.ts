@@ -157,6 +157,44 @@ export function chunksCovering(earliestYm: string, currentYm: string): Analytics
   return chunks;
 }
 
+/** The most months one analytics request may cover (the endpoints' own cap). */
+export const MAX_MONTHS_PER_REQUEST = 24;
+
+/** One request covering several adjacent chunks: `throughYm` is the newest month. */
+export type ChunkRequest = { throughYm: string; months: number; chunks: AnalyticsChunk[] };
+
+/** Months of one chunk, oldest first. */
+export function chunkMonths(chunk: AnalyticsChunk): string[] {
+  return Array.from({ length: chunk.months }, (_, i) =>
+    addMonthsYm(chunk.throughYm, -(chunk.months - 1 - i))
+  );
+}
+
+/**
+ * Group chunks (newest first, as `chunksCovering` returns them) into as few requests as
+ * possible: adjacent chunks share one request of up to MAX_MONTHS_PER_REQUEST months (PERF-04).
+ * Each month's figures don't depend on the window they were asked in, so splitting the
+ * response back into chunks gives the same numbers as asking per chunk.
+ */
+export function groupChunkRequests(chunks: AnalyticsChunk[]): ChunkRequest[] {
+  const groups: ChunkRequest[] = [];
+  for (const chunk of chunks) {
+    const last = groups[groups.length - 1];
+    const oldestInLast = last ? addMonthsYm(last.throughYm, -(last.months - 1)) : null;
+    if (
+      last &&
+      oldestInLast === addMonthsYm(chunk.throughYm, 1) &&
+      last.months + chunk.months <= MAX_MONTHS_PER_REQUEST
+    ) {
+      last.months += chunk.months;
+      last.chunks.push(chunk);
+    } else {
+      groups.push({ throughYm: chunk.throughYm, months: chunk.months, chunks: [chunk] });
+    }
+  }
+  return groups;
+}
+
 export type AmountRow = { id: string; label: string; amount: number };
 
 export type MonthFlow = {
