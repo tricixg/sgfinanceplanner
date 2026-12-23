@@ -23,6 +23,7 @@ export type AppRouteId =
   | "miles"
   | "benefits"
   | "oncall"
+  | "content"
   | "tax"
   | "me";
 
@@ -47,6 +48,7 @@ export type NavIcon =
   | "spade"
   | "gift"
   | "clock"
+  | "video"
   | "bank"
   | "card"
   | "pie"
@@ -223,6 +225,13 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         icon: "clock",
         summary:
           "On-call days, extra take-home and CPF — record payslip payments into On-call allowance income.",
+      },
+      {
+        id: "content",
+        label: "Content",
+        href: "/content",
+        icon: "video",
+        summary: "Brand jobs from brief to payout: deadlines, videos, fees and what is still owed.",
       },
       {
         id: "tax",

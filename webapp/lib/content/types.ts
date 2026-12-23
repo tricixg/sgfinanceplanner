@@ -1,0 +1,100 @@
+export const CONTENT_STAGES = [
+  { id: "kiv", label: "KIV" },
+  { id: "waiting", label: "Waiting for item" },
+  { id: "todo", label: "To do" },
+  { id: "filmed", label: "Filmed" },
+  { id: "edited", label: "Edited" },
+  { id: "posted", label: "Posted" },
+  { id: "done", label: "Done" },
+  { id: "cancelled", label: "Cancelled" },
+] as const;
+export type ContentStage = (typeof CONTENT_STAGES)[number]["id"];
+
+export const CONTENT_PLATFORMS = [
+  { id: "tiktok", label: "TikTok" },
+  { id: "insta_story", label: "Insta Story" },
+  { id: "insta_post", label: "Insta Post" },
+  { id: "insta_reel", label: "Insta Reel" },
+] as const;
+export type ContentPlatform = (typeof CONTENT_PLATFORMS)[number]["id"];
+
+export const VIDEO_STATUSES = [
+  { id: "todo", label: "Not started" },
+  { id: "in_progress", label: "In progress" },
+  { id: "done", label: "Done" },
+] as const;
+export type VideoStatus = (typeof VIDEO_STATUSES)[number]["id"];
+
+export const CONTENT_CURRENCIES = ["SGD", "USD", "MYR", "EUR", "GBP", "AUD"] as const;
+
+export type ContentVideo = {
+  id: string;
+  name: string;
+  status: VideoStatus;
+  videoOn: string | null;
+  publicOn: string | null;
+};
+
+export type ContentJob = {
+  id: string;
+  name: string;
+  stage: ContentStage;
+  platforms: ContentPlatform[];
+  payType: "paid" | "barter";
+  /** In `currency`. Null when not agreed yet. */
+  fee: number | null;
+  currency: string;
+  /** Marked paid without a payout record. */
+  received: boolean;
+  payoutId: string | null;
+  filmingOn: string | null;
+  submissionOn: string | null;
+  postingOn: string | null;
+  insightsOn: string | null;
+  paymentOn: string | null;
+  notes: string;
+  createdOn: string;
+  videos: ContentVideo[];
+};
+
+export type ContentPayout = {
+  id: string;
+  receivedOn: string;
+  /** SGD that reached the account. */
+  amount: number;
+  /** False when it links a deposit that was already in the app. */
+  createdDeposit: boolean;
+  savingsTransactionId: string | null;
+  note: string;
+};
+
+/** An income deposit not linked to any payout yet. */
+export type LinkableDeposit = {
+  id: string;
+  receivedOn: string;
+  amount: number;
+  note: string;
+  incomeCategoryId: string | null;
+};
+
+export type ContentBundle = {
+  jobs: ContentJob[];
+  payouts: ContentPayout[];
+  deposits: LinkableDeposit[];
+};
+
+/** Every key optional: a PATCH only touches the keys sent. `videos` replaces the whole list. */
+export type ContentJobInput = Partial<
+  Omit<ContentJob, "id" | "payoutId" | "createdOn" | "videos">
+> & { videos?: (Omit<ContentVideo, "id"> & { id?: string })[] };
+
+export type ContentPayoutInput = {
+  jobIds: string[];
+  /** Link this existing deposit; its date and amount are used. */
+  savingsTransactionId?: string | null;
+  /** Otherwise add a new deposit. */
+  receivedOn?: string;
+  amount?: number;
+  accountId?: string;
+  incomeCategoryId?: string;
+};

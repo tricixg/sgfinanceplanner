@@ -97,6 +97,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 089 | `089_apple_pay_keys.sql` | `apple_pay_keys`: hashed Apple Pay ingest key per user, read by the `log-expense` Edge Function |
 | 090 | `090_expense_change_account.sql` | `expenses.wallet_card`; `expense_change_account_with_ledger` moves an expense and its ledger entry to another account |
 | 091 | `091_expense_payment_channel.sql` | `expenses.payment_channel` (`contactless`, `online`, `other` or null) for the reward cap tracker (see [07](./07-credit-cards-and-statements.md#reward-caps-migration-091)) |
+| 092 | `092_content_tracker.sql` | Content tracker: `content_jobs`, `content_videos`, `content_payouts` |
 
 ---
 
@@ -247,6 +248,14 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | `oncall_entries` | `start_date`, `end_date`, `daily_rate` | On-call stretches (both dates count) |
 | `oncall_payments` | `received_on`, `salary_month`, `amount`, `deposited`, `savings_transaction_id` | Payslip payments |
 | `oncall_payment_items` | `payment_id`, `entry_id`, `days` | Days of each stretch a payment covers (partial pay) |
+
+### Content tracker
+
+| Table | Key columns | Notes |
+|-------|-------------|-------|
+| `content_jobs` | `stage`, `pay_type`, `fee`, `currency`, `received`, `payout_id`, dates | One brand job. `notion_page_id` is unique per user so the import can be re-run |
+| `content_videos` | `job_id`, `status`, `video_on`, `public_on` | Video checklist of a job |
+| `content_payouts` | `received_on`, `amount` (SGD), `created_deposit`, `savings_transaction_id` | One payout covers one or more jobs; adds or links one deposit |
 
 ### Income tax
 

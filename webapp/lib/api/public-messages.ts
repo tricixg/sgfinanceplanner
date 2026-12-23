@@ -8,6 +8,19 @@
  * text. `public-messages.test.ts` scans the source and fails until it is listed.
  */
 export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
+  // lib/content/load.ts — content tracker.
+  "Enter a name for this job",
+  "Unknown stage",
+  "Unknown platform",
+  "Unknown currency",
+  "Unknown video status",
+  "Enter a fee of 0 or more",
+  "This job has a payout. Delete the payout first",
+  "Pick at least one job this payout covers",
+  "Job not found",
+  "A barter job has no payout",
+  "One of these jobs already has a payout",
+  "That deposit is already linked to a payout",
   // lib/tax/load.ts — income tax tracker.
   "Year of assessment must be a year, e.g. 2026",
   "Amounts can't be negative",

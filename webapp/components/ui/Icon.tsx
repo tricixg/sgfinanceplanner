@@ -102,6 +102,12 @@ const PATHS = {
       <path d="M12 7.5V12l3 2" />
     </>
   ),
+  video: (
+    <>
+      <rect x="3.5" y="6" width="12" height="12" rx="2.5" />
+      <path d="m15.5 10.5 5-2.5v8l-5-2.5" />
+    </>
+  ),
   bank: (
     <>
       <path d="M4 9.5 12 4.5l8 5" />

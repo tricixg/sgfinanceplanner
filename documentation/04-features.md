@@ -242,6 +242,21 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 
 ---
 
+### Content tracker (`/content`)
+
+**Purpose:** Brand and creator jobs from brief to payout (replaces a Notion database). Each job has one stage (KIV, waiting for item, to do, filmed, edited, posted, done, cancelled), platforms, dates, a fee in its own currency or product barter, notes and a video checklist. Overdue is worked out from the next date its stage hasn't passed. Views: To do, Timeline (by posting date), Payout pending, Done, KIV.
+
+A **payout** is SGD received and can cover several jobs. It either adds an income deposit to a cash account or links a deposit already in the app, which moves no money. Deleting a payout makes its jobs unpaid again and removes the deposit only if the payout created it. "Already paid" on a job marks it received with no payout. Fees in different currencies are never added together, and cancelled or barter jobs never count as earnings.
+
+| Layer | Location |
+|-------|----------|
+| UI | [TabContent.tsx](../webapp/components/tabs/TabContent.tsx), [components/content/](../webapp/components/content/) |
+| APIs | `/api/content`, `/api/content/jobs`, `/api/content/payouts` |
+| lib | [webapp/lib/content/](../webapp/lib/content/) — `calc.ts` (deadlines, views, totals), `load.ts` (DB + deposits) |
+| Tables | `content_jobs`, `content_videos`, `content_payouts`, `savings_transactions` |
+
+---
+
 ### Income Tax (`/tax`)
 
 **Purpose:** One record per Year of Assessment, laid out like the IRAS notice: income lines, deductions (expenses, donations, reliefs), chargeable income, the resident tax computation (YA 2017–2023 and YA 2024+ rates; shown as an estimate next to the notice's figure), rebate and tax payable with its due date. The payment plan is GIRO instalments (built by splitting the tax evenly with the last instalment taking the rounding difference, e.g. 11 × 60.45 + 57.42, then editable) or one payment. The plan table shows amount, paid, balance and status per month.
