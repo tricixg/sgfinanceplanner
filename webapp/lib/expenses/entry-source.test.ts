@@ -24,4 +24,9 @@ describe("expenseEntrySourceLabel", () => {
   it("returns telegram label", () => {
     expect(expenseEntrySourceLabel("telegram")).toBe("telegram");
   });
+
+  it("returns a readable apple pay label", () => {
+    expect(parseExpenseEntrySource("apple_pay")).toBe("apple_pay");
+    expect(expenseEntrySourceLabel("apple_pay")).toBe("apple pay");
+  });
 });

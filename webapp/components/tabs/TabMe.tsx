@@ -11,6 +11,7 @@ import {
 import { fmt, fmt2 } from "@/lib/finance/helpers";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import { PartnerCard } from "@/components/PartnerCard";
+import { ApplePayCard } from "@/components/integrations/ApplePayCard";
 import { TelegramLinkCard } from "@/components/integrations/TelegramLinkCard";
 import { RecurringScheduleFields } from "@/components/recurring/RecurringScheduleFields";
 import type { useHousehold } from "@/hooks/useHousehold";
@@ -470,6 +471,7 @@ export function TabMe({
         <PartnerCard household={household} onPartnerUnlinked={onPartnerUnlinked} />
       ) : null}
       <TelegramLinkCard />
+      <ApplePayCard />
       {userEmail ? (
         <div className="card settings-account">
           <h3 className="settings-account-title">Account</h3>

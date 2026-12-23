@@ -1,4 +1,4 @@
-export const EXPENSE_ENTRY_SOURCES = ["manual", "telegram", "recurring"] as const;
+export const EXPENSE_ENTRY_SOURCES = ["manual", "telegram", "recurring", "apple_pay"] as const;
 
 export type ExpenseEntrySource = (typeof EXPENSE_ENTRY_SOURCES)[number];
 
@@ -17,5 +17,6 @@ export function parseExpenseEntrySource(
 export function expenseEntrySourceLabel(
   source: ExpenseEntrySource | undefined
 ): string {
+  if (source === "apple_pay") return "apple pay";
   return source ?? DEFAULT_EXPENSE_ENTRY_SOURCE;
 }
