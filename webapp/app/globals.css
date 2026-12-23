@@ -8390,6 +8390,20 @@ button.fire-tile:active {
 .tax-estimate-table tr.tax-muted td {
   color: var(--muted);
 }
+.tax-saver-wrap {
+  margin-top: 16px;
+}
+.tax-saver-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px 28px;
+  margin: 16px 0;
+}
+@media (max-width: 520px) {
+  .grid.g3.tax-saver-result:has(> .stat) {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* ==========================================================================
    Travel dashboard

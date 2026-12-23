@@ -123,6 +123,8 @@ export function TabTax({ enabled }: Props) {
         <TaxEstimatePanel
           yearOfAssessment={estimateYa}
           dateOfBirth={state.dateOfBirth}
+          sa={state.sa}
+          ma={state.ma}
           latest={tax.assessments[0] ?? null}
           exists={tax.assessments.some((a) => a.yearOfAssessment === estimateYa)}
           saving={saving}
