@@ -43,7 +43,8 @@ Use this after enabling **Agent** mode. Say: **“Apply documentation/09-telegra
 | `poker:result:placed` / `busted` | Tournament |
 | `travel:year:{yyyy}` | Year |
 | `travel:trip:{id}` | Trip |
-| `travel:sub:{encoded}` | Subcategory (URL-encode name) |
+| `travel:sub:{budgetId}` | Subcategory (`travel_trip_budgets` id, which also gives the trip) |
+| `poker:loc:{id}` | Poker location |
 
 ## Conversation flows
 

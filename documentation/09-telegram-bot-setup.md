@@ -50,6 +50,8 @@ Verify: `curl "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo"
 3. In Telegram, open your bot → `/start YOUR_CODE`.
 4. Use `/menu` to log expenses, poker, or travel costs.
 
+The bot only works in a private chat. In a group it refuses commands, and a link code posted there is cancelled.
+
 ## Commands
 
 Register with BotFather `/setcommands`:

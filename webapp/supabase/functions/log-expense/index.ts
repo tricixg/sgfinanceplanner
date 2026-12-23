@@ -33,6 +33,7 @@ async function notifyTelegram(userId: string, expense: TapExpense, accountName: 
       .from("telegram_links")
       .select("telegram_chat_id")
       .eq("user_id", userId)
+      .gt("telegram_chat_id", 0) // group ids are negative; never post spending to a group
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!link) return;

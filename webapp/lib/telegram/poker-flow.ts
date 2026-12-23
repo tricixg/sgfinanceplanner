@@ -2,7 +2,7 @@ import type { Context } from "grammy";
 import { BASE_REPORTING_CURRENCY, normalizeCurrencyCode } from "@/lib/fx/currencies";
 import { fetchFxRateToSgd } from "@/lib/fx/frankfurter";
 import { createPokerGame, listPokerGames } from "@/lib/poker/games";
-import { listPokerLocations, upsertPokerLocation } from "@/lib/poker/locations";
+import { listPokerLocationRecords, upsertPokerLocation } from "@/lib/poker/locations";
 import type { ConversationState } from "@/lib/telegram/conversations";
 import { getConversation, setConversation } from "@/lib/telegram/conversations";
 import { parsePokerPlayedAtTelegram } from "@/lib/poker/played-at";
@@ -121,7 +121,7 @@ export async function promptPokerLocationStep(
 ): Promise<void> {
   const supabase = getTelegramSupabase();
   const cid = chatId(ctx);
-  const locations = await listPokerLocations(supabase, userId);
+  const locations = await listPokerLocationRecords(supabase, userId);
   const conv = await getConversation(supabase, cid);
   if (!conv) {
     await ctx.reply("Session expired. Use /menu.");

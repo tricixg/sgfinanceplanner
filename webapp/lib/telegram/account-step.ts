@@ -11,16 +11,25 @@ import {
   createTravelExpense,
 } from "@/lib/telegram/actions";
 import type { ConversationState } from "@/lib/telegram/conversations";
-import { clearConversation, setConversation } from "@/lib/telegram/conversations";
+import { claimConversation, clearConversation, setConversation } from "@/lib/telegram/conversations";
 import { fmtMoney } from "@/lib/telegram/format";
 import { accountPickerKeyboard } from "@/lib/telegram/keyboards";
-import { showMainMenu } from "@/lib/telegram/menu";
+import { showMenuAfterSave } from "@/lib/telegram/menu";
 import { assertTelegramWriteScope, TelegramScopeError } from "@/lib/telegram/auth-guard";
 import { getTelegramSupabase } from "@/lib/telegram/supabase";
 import { sgtNowInputDateTime } from "@/lib/time/sgt";
 
 function chatId(ctx: Context): number {
   return ctx.chat?.id ?? 0;
+}
+
+/** The save already happened, so a failed reply must not turn into a "Failed" message. */
+async function replySaved(ctx: Context, text: string): Promise<void> {
+  try {
+    await ctx.reply(text);
+  } catch (e) {
+    console.error("[telegram] saved, but reply failed", e instanceof Error ? e.message : e);
+  }
 }
 
 function pokerSuccessQuip(profit: number): string {
@@ -247,13 +256,15 @@ export async function promptCashAccountStep(
   const accounts = await loadAccountPickerOptions(supabase, userId, kind);
 
   if (accounts.length === 0) {
+    // Saves straight away, so a second tap must not get this far.
+    if (!(await claimConversation(supabase, cid))) return;
     const emptyMsg =
       conv.flow === "expense" || conv.flow === "travel"
         ? "No pay-from accounts yet. Add cash on ME or a card under Credit Cards in the app. Saving without ledger sync."
         : "No cash accounts with savings linked. Add one under Cash Accounts in the app. Saving without ledger sync.";
     await ctx.reply(emptyMsg);
     const ok = await completeFlowWithAccount(ctx, userId, conv, null);
-    if (ok) await showMainMenu(ctx);
+    if (ok) await showMenuAfterSave(ctx);
     return;
   }
 
@@ -310,9 +321,9 @@ export async function completeFlowWithAccount(
       }
       await clearConversation(supabase, cid);
       const ledger = financialAccountId ? " Ledger updated." : "";
-      await ctx.reply(
-        `Logged ${fmtMoney(amount)} to ${result.category}. ${fmtMoney(result.remaining)} left this month.${ledger}`
-      );
+      const left =
+        result.remaining === null ? "" : ` ${fmtMoney(result.remaining)} left this month.`;
+      await replySaved(ctx, `Logged ${fmtMoney(amount)} to ${result.category}.${left}${ledger}`);
       return true;
     }
 
@@ -339,7 +350,7 @@ export async function completeFlowWithAccount(
       }
       await clearConversation(supabase, cid);
       const ledger = financialAccountId ? " Ledger updated." : "";
-      await ctx.reply(`Logged ${fmtMoney(amount)} to ${result.tripName} · ${subCategory}.${ledger}`);
+      await replySaved(ctx, `Logged ${fmtMoney(amount)} to ${result.tripName} · ${subCategory}.${ledger}`);
       return true;
     }
 
@@ -370,7 +381,7 @@ export async function completeFlowWithAccount(
         userId,
         financialAccountId,
       });
-      await ctx.reply(`Poker session saved. P/L: ${fmtMoney(result.profit)}.${ledger}${quip}`);
+      await replySaved(ctx, `Poker session saved. P/L: ${fmtMoney(result.profit)}.${ledger}${quip}`);
       return true;
     }
 
