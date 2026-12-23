@@ -11,6 +11,7 @@ import {
   type ContentPlatform,
   type ContentStage,
   type ContentVideo,
+  type DepositInput,
   type VideoStatus,
 } from "@/lib/content/types";
 import { verifyIncomeCategory } from "@/lib/income/load";
@@ -32,7 +33,7 @@ const DATE_COLUMNS = {
   paymentOn: "payment_on",
 } as const;
 
-function isRealDate(v: unknown): v is string {
+export function isRealDate(v: unknown): v is string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
@@ -86,10 +87,11 @@ export async function loadContentBundle(
     fetchAllRows<Row>((from, to) =>
       supabase.from(table).select("*").eq("user_id", userId).order(order).order("id").range(from, to)
     );
-  const [jobs, videos, payouts, deposits] = await Promise.all([
+  const [jobs, videos, payouts, commissions, deposits] = await Promise.all([
     all("content_jobs", "created_at"),
     all("content_videos", "sort_order"),
     all("content_payouts", "received_on"),
+    all("content_commissions", "week_start"),
     supabase
       .from("savings_transactions")
       .select("id, occurred_at, amount, note, income_category_id")
@@ -109,7 +111,9 @@ export async function loadContentBundle(
     list.push(mapVideo(v));
     videosByJob.set(String(v.job_id), list);
   }
-  const linked = new Set(payouts.map((p) => p.savings_transaction_id).filter(Boolean).map(String));
+  const linked = new Set(
+    [...payouts, ...commissions].map((p) => p.savings_transaction_id).filter(Boolean).map(String)
+  );
 
   return {
     jobs: jobs.map((j) => mapJob(j, videosByJob.get(String(j.id)) ?? [])),
@@ -120,6 +124,15 @@ export async function loadContentBundle(
       createdDeposit: p.created_deposit === true,
       savingsTransactionId: p.savings_transaction_id ? String(p.savings_transaction_id) : null,
       note: String(p.note ?? ""),
+    })),
+    commissions: commissions.map((c) => ({
+      id: String(c.id),
+      weekStart: String(c.week_start).slice(0, 10),
+      amount: Number(c.amount),
+      receivedOn: dateOrNull(c.received_on),
+      createdDeposit: c.created_deposit === true,
+      savingsTransactionId: c.savings_transaction_id ? String(c.savings_transaction_id) : null,
+      note: String(c.note ?? ""),
     })),
     deposits: (deposits.data ?? [])
       .filter((d) => !linked.has(String(d.id)))
@@ -303,6 +316,66 @@ export async function deleteContentJob(
   console.info("[content] job deleted", { userId, id: jobId });
 }
 
+/** Link the existing deposit in `input`, or add a new one. Shared by job payouts and commission. */
+export async function takeDeposit(
+  supabase: SupabaseClient,
+  userId: string,
+  input: DepositInput,
+  note: string
+): Promise<{ transactionId: string; receivedOn: string; amount: number; createdDeposit: boolean }> {
+  if (input.savingsTransactionId) {
+    const { data: tx, error } = await supabase
+      .from("savings_transactions")
+      .select("id, amount, occurred_at")
+      .eq("id", input.savingsTransactionId)
+      .eq("user_id", userId)
+      .eq("kind", "deposit")
+      .gt("amount", 0)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!tx) throw new Error("Transaction not found");
+    for (const table of ["content_payouts", "content_commissions"]) {
+      const { data: used, error: usedErr } = await supabase
+        .from(table)
+        .select("id")
+        .eq("savings_transaction_id", tx.id)
+        .limit(1);
+      if (usedErr) throw new Error(usedErr.message);
+      if (used?.length) throw new Error("That deposit is already linked to a payout");
+    }
+    return {
+      transactionId: String(tx.id),
+      receivedOn: isoInstantToSgtSortAt(String(tx.occurred_at)).slice(0, 10),
+      amount: roundMoney(Number(tx.amount)),
+      createdDeposit: false,
+    };
+  }
+
+  if (!isRealDate(input.receivedOn)) throw new Error("Pick the date the money came in");
+  const amount = roundMoney(Number(input.amount));
+  if (!(amount > 0)) throw new Error("A deposit needs an amount above 0");
+  const { data: account } = await supabase
+    .from("user_savings_accounts")
+    .select("id")
+    .eq("id", input.accountId ?? "")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!input.accountId || !account) throw new Error("Pick the account the money went into");
+  if (!input.incomeCategoryId || !(await verifyIncomeCategory(supabase, userId, input.incomeCategoryId))) {
+    throw new Error("Pick an income category");
+  }
+  const tx = await applyTransaction(supabase, {
+    userId,
+    accountId: input.accountId,
+    amount,
+    kind: "deposit",
+    occurredAt: sgtSpentAtToIso(input.receivedOn, "12:00:00"),
+    note: note.slice(0, 200),
+    incomeCategoryId: input.incomeCategoryId,
+  });
+  return { transactionId: tx.id, receivedOn: input.receivedOn, amount, createdDeposit: true };
+}
+
 /**
  * Record one payout for one or more jobs: either add a new income deposit, or link a
  * deposit that is already in the app (which moves no money).
@@ -325,58 +398,12 @@ export async function createContentPayout(
   if (jobs!.some((j) => j.pay_type === "barter")) throw new Error("A barter job has no payout");
   if (jobs!.some((j) => j.payout_id)) throw new Error("One of these jobs already has a payout");
 
-  let transactionId: string;
-  let receivedOn: string;
-  let amount: number;
-  const createdDeposit = !input.savingsTransactionId;
-
-  if (input.savingsTransactionId) {
-    const { data: tx, error } = await supabase
-      .from("savings_transactions")
-      .select("id, amount, occurred_at")
-      .eq("id", input.savingsTransactionId)
-      .eq("user_id", userId)
-      .eq("kind", "deposit")
-      .gt("amount", 0)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!tx) throw new Error("Transaction not found");
-    const { data: used, error: usedErr } = await supabase
-      .from("content_payouts")
-      .select("id")
-      .eq("savings_transaction_id", tx.id)
-      .maybeSingle();
-    if (usedErr) throw new Error(usedErr.message);
-    if (used) throw new Error("That deposit is already linked to a payout");
-    transactionId = String(tx.id);
-    receivedOn = isoInstantToSgtSortAt(String(tx.occurred_at)).slice(0, 10);
-    amount = roundMoney(Number(tx.amount));
-  } else {
-    if (!isRealDate(input.receivedOn)) throw new Error("Pick the date the money came in");
-    receivedOn = input.receivedOn;
-    amount = roundMoney(Number(input.amount));
-    if (!(amount > 0)) throw new Error("A deposit needs an amount above 0");
-    const { data: account } = await supabase
-      .from("user_savings_accounts")
-      .select("id")
-      .eq("id", input.accountId ?? "")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!input.accountId || !account) throw new Error("Pick the account the money went into");
-    if (!input.incomeCategoryId || !(await verifyIncomeCategory(supabase, userId, input.incomeCategoryId))) {
-      throw new Error("Pick an income category");
-    }
-    const tx = await applyTransaction(supabase, {
-      userId,
-      accountId: input.accountId,
-      amount,
-      kind: "deposit",
-      occurredAt: sgtSpentAtToIso(receivedOn, "12:00:00"),
-      note: `Content · ${jobs!.map((j) => j.name).join(", ")}`.slice(0, 200),
-      incomeCategoryId: input.incomeCategoryId,
-    });
-    transactionId = tx.id;
-  }
+  const { transactionId, receivedOn, amount, createdDeposit } = await takeDeposit(
+    supabase,
+    userId,
+    input,
+    `Content · ${jobs!.map((j) => j.name).join(", ")}`
+  );
 
   // Undo everything if a later step fails, so income never shows money the tracker
   // doesn't know about. A linked deposit is never touched.

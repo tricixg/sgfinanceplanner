@@ -6,6 +6,7 @@ import { ContentJobModal } from "@/components/content/ContentJobModal";
 import { ContentJobsTable } from "@/components/content/ContentJobsTable";
 import { ContentPayoutForm } from "@/components/content/ContentPayoutForm";
 import { ContentPayoutsTable } from "@/components/content/ContentPayoutsTable";
+import { ShopeeCommission } from "@/components/content/ShopeeCommission";
 import { ContentTimeline } from "@/components/content/ContentTimeline";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ErrorState, SkeletonLines } from "@/components/ui/States";
@@ -41,6 +42,7 @@ export function TabContent({ enabled }: Props) {
   const { categories } = useIncomeCategories(enabled);
   const accounts = useMemo(() => allAccounts.filter((a) => !a.hidden), [allAccounts]);
 
+  const [area, setArea] = useState<"jobs" | "commission">("jobs");
   const [view, setView] = useState<ContentView>("todo");
   const [query, setQuery] = useState("");
   // undefined = closed; null = new job.
@@ -126,8 +128,30 @@ export function TabContent({ enabled }: Props) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const areaSwitch = (
+    <SegmentedControl
+      label="What to show"
+      value={area}
+      onChange={setArea}
+      options={[
+        { value: "jobs", label: "Brand jobs" },
+        { value: "commission", label: "Shopee commission" },
+      ]}
+    />
+  );
+
+  if (area === "commission") {
+    return (
+      <section className="panel on oncall-page">
+        {areaSwitch}
+        <ShopeeCommission content={content} accounts={accounts} categories={categories} today={today} />
+      </section>
+    );
+  }
+
   return (
     <section className="panel on oncall-page">
+      {areaSwitch}
       {payFor !== undefined ? (
         <ContentPayoutForm
           key={payFor ?? "any"}

@@ -2,12 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
-import type { ContentBundle, ContentJobInput, ContentPayoutInput } from "@/lib/content/types";
+import type {
+  CommissionPaymentInput,
+  CommissionWeekInput,
+  ContentBundle,
+  ContentJobInput,
+  ContentPayoutInput,
+} from "@/lib/content/types";
 import { dispatchDomainEvent, type DomainEventName } from "@/lib/events/domain-events";
 import { fetchJson } from "@/lib/fetch-json";
 import { errorMessage } from "@/lib/ui/notify";
 
-const EMPTY: ContentBundle = { jobs: [], payouts: [], deposits: [] };
+const EMPTY: ContentBundle = { jobs: [], payouts: [], commissions: [], deposits: [] };
 
 /** Payouts can add or remove a deposit, so account and income pages refresh too. */
 const PAYOUT_EVENTS: DomainEventName[] = ["content:changed", "accounts:changed", "savings:changed"];
@@ -17,6 +23,7 @@ type BundleResponse = Partial<ContentBundle> & { configured?: boolean; error?: s
 const toBundle = (d: BundleResponse): ContentBundle => ({
   jobs: d.jobs ?? [],
   payouts: d.payouts ?? [],
+  commissions: d.commissions ?? [],
   deposits: d.deposits ?? [],
 });
 
@@ -100,6 +107,33 @@ export function useContent(enabled: boolean) {
       mutate(`/api/content/payouts/${id}`, "DELETE", undefined, PAYOUT_EVENTS, "Failed to delete the payout"),
     [mutate]
   );
+  /** Null id logs a new week. */
+  const saveWeek = useCallback(
+    (id: string | null, input: CommissionWeekInput) =>
+      mutate(
+        id ? `/api/content/commissions/${id}` : "/api/content/commissions",
+        id ? "PATCH" : "POST",
+        input,
+        ["content:changed"],
+        "Failed to save the week"
+      ),
+    [mutate]
+  );
+  const deleteWeek = useCallback(
+    (id: string) =>
+      mutate(`/api/content/commissions/${id}`, "DELETE", undefined, ["content:changed"], "Failed to delete the week"),
+    [mutate]
+  );
+  const payWeeks = useCallback(
+    (input: CommissionPaymentInput) =>
+      mutate("/api/content/commissions/payment", "POST", input, PAYOUT_EVENTS, "Failed to record the payment"),
+    [mutate]
+  );
+  const undoWeekPayment = useCallback(
+    (id: string) =>
+      mutate(`/api/content/commissions/${id}/payment`, "DELETE", undefined, PAYOUT_EVENTS, "Failed to undo the payment"),
+    [mutate]
+  );
 
   return {
     ...bundle,
@@ -112,5 +146,9 @@ export function useContent(enabled: boolean) {
     deleteJob,
     recordPayout,
     deletePayout,
+    saveWeek,
+    deleteWeek,
+    payWeeks,
+    undoWeekPayment,
   };
 }

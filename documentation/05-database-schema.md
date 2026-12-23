@@ -98,6 +98,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 090 | `090_expense_change_account.sql` | `expenses.wallet_card`; `expense_change_account_with_ledger` moves an expense and its ledger entry to another account |
 | 091 | `091_expense_payment_channel.sql` | `expenses.payment_channel` (`contactless`, `online`, `other` or null) for the reward cap tracker (see [07](./07-credit-cards-and-statements.md#reward-caps-migration-091)) |
 | 092 | `092_content_tracker.sql` | Content tracker: `content_jobs`, `content_videos`, `content_payouts` |
+| 093 | `093_content_commissions.sql` | `content_commissions`: weekly Shopee affiliate commission |
 
 ---
 
@@ -256,6 +257,7 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | `content_jobs` | `stage`, `pay_type`, `fee`, `currency`, `received`, `payout_id`, dates | One brand job. `notion_page_id` is unique per user so the import can be re-run |
 | `content_videos` | `job_id`, `status`, `video_on`, `public_on` | Video checklist of a job |
 | `content_payouts` | `received_on`, `amount` (SGD), `created_deposit`, `savings_transaction_id` | One payout covers one or more jobs; adds or links one deposit |
+| `content_commissions` | `week_start` (Monday), `amount`, `received_on`, `savings_transaction_id` | One week of commission, job pay not included; several weeks can share a deposit |
 
 ### Income tax
 

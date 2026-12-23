@@ -9089,3 +9089,21 @@ button.cash-plan-sign {
     flex: 1 1 100%;
   }
 }
+.commission-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.commission-chart-head h3 {
+  margin: 0 0 2px;
+}
+.commission-table {
+  min-width: 600px;
+}
+.commission-table th:first-child,
+.commission-table td:first-child {
+  width: 190px;
+}

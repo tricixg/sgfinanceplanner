@@ -21,6 +21,14 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "A barter job has no payout",
   "One of these jobs already has a payout",
   "That deposit is already linked to a payout",
+  // lib/content/commission-load.ts
+  "Pick the week this commission is for",
+  "Enter a commission amount above 0",
+  "That week is already logged",
+  "Undo this week's payment first",
+  "Pick at least one week this payment covers",
+  "One of these weeks already has a deposit",
+  "Week not found",
   // lib/tax/load.ts — income tax tracker.
   "Year of assessment must be a year, e.g. 2026",
   "Amounts can't be negative",

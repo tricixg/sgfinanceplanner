@@ -1,5 +1,5 @@
 /**
- * 092 content tracker: lib/content/load.ts run against the real schema as the signed-in
+ * 092 and 093 content tracker: lib/content/load.ts and commission-load.ts run against the real schema as the signed-in
  * user, so constraints, RLS and the savings ledger all apply.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,6 +12,12 @@ import {
   loadContentBundle,
   updateContentJob,
 } from "@/lib/content/load";
+import {
+  deleteCommissionWeek,
+  payCommissionWeeks,
+  saveCommissionWeek,
+  undoCommissionPayment,
+} from "@/lib/content/commission-load";
 import { applyTransaction } from "@/lib/savings/ledger";
 import { balanceOf, newAccount } from "./fixtures";
 import { createTestDb, createUser, rpcClientAs, type Row, type TestDb } from "./test-db";
@@ -272,5 +278,59 @@ describe("payouts", () => {
     await expect(createContentPayout(msb, mallory, { jobIds: [barter], savingsTransactionId: tx.id })).rejects.toThrow("Job not found");
     const own = await createContentJob(msb, mallory, { name: "m", fee: 10 });
     await expect(createContentPayout(msb, mallory, { jobIds: [own], savingsTransactionId: tx.id })).rejects.toThrow("Transaction not found");
+  });
+});
+
+describe("commission", () => {
+  const weeks = async () => (await loadContentBundle(sb, user)).commissions;
+
+  it("logs a week from any day in it, once", async () => {
+    await saveCommissionWeek(sb, user, null, { weekStart: "2026-12-13", amount: 27.43 });
+    expect(await weeks()).toMatchObject([{ weekStart: "2026-12-07", amount: 27.43, receivedOn: null }]);
+    await expect(saveCommissionWeek(sb, user, null, { weekStart: "2026-12-08", amount: 1 })).rejects.toThrow("already logged");
+    await expect(saveCommissionWeek(sb, user, null, { weekStart: "2026-12-14", amount: 0 })).rejects.toThrow("above 0");
+  });
+
+  it("adds a deposit when paid, locks the amount, and undo removes the deposit", async () => {
+    await saveCommissionWeek(sb, user, null, { weekStart: "2026-12-07", amount: 27.43 });
+    const id = (await weeks())[0]!.id;
+    await payCommissionWeeks(sb, user, { weekIds: [id], receivedOn: "2026-12-23", amount: 27.43, accountId: account, incomeCategoryId: category });
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(127.43);
+    expect((await weeks())[0]).toMatchObject({ receivedOn: "2026-12-23", createdDeposit: true });
+    await expect(saveCommissionWeek(sb, user, id, { amount: 30 })).rejects.toThrow("Undo");
+    await expect(deleteCommissionWeek(sb, user, id)).rejects.toThrow("Undo");
+    await saveCommissionWeek(sb, user, id, { note: "ok" });
+    await undoCommissionPayment(sb, user, id);
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(100);
+    expect((await weeks())[0]).toMatchObject({ receivedOn: null, savingsTransactionId: null, note: "ok" });
+    await deleteCommissionWeek(sb, user, id);
+    expect(await weeks()).toEqual([]);
+  });
+
+  it("links one deposit to several weeks, and it can't be used for a job as well", async () => {
+    const tx = await deposit(3.34);
+    for (const [weekStart, amount] of [["2026-06-22", 2.58], ["2026-06-29", 0.76]] as const) {
+      await saveCommissionWeek(sb, user, null, { weekStart, amount });
+    }
+    const ids = (await weeks()).map((w) => w.id);
+    await payCommissionWeeks(sb, user, { weekIds: ids, savingsTransactionId: tx.id });
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(103.34);
+    expect((await loadContentBundle(sb, user)).deposits).toEqual([]);
+    const job = await createContentJob(sb, user, { name: "j", fee: 3.34 });
+    await expect(createContentPayout(sb, user, { jobIds: [job], savingsTransactionId: tx.id })).rejects.toThrow("already linked");
+    await expect(payCommissionWeeks(sb, user, { weekIds: ids, savingsTransactionId: tx.id })).rejects.toThrow("already has a deposit");
+    await undoCommissionPayment(sb, user, ids[0]!);
+    expect((await weeks()).map((w) => w.receivedOn)).toEqual([null, null]);
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(103.34);
+  });
+
+  it("is private to its owner", async () => {
+    await saveCommissionWeek(sb, user, null, { weekStart: "2026-12-07", amount: 5 });
+    const id = (await weeks())[0]!.id;
+    const mallory = await createUser(db);
+    const msb = clientAs(db, mallory);
+    expect((await loadContentBundle(msb, mallory)).commissions).toEqual([]);
+    await expect(undoCommissionPayment(msb, mallory, id)).rejects.toThrow("Not found");
+    await expect(payCommissionWeeks(msb, mallory, { weekIds: [id] })).rejects.toThrow("Week not found");
   });
 });

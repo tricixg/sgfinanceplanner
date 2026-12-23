@@ -77,9 +77,23 @@ export type LinkableDeposit = {
   incomeCategoryId: string | null;
 };
 
+/** One weekly Shopee affiliate bill, Monday to Sunday. */
+export type CommissionWeek = {
+  id: string;
+  weekStart: string;
+  /** Commission only, SGD. Job pay on the same bill is recorded as a job payout. */
+  amount: number;
+  /** Null until it is paid. */
+  receivedOn: string | null;
+  createdDeposit: boolean;
+  savingsTransactionId: string | null;
+  note: string;
+};
+
 export type ContentBundle = {
   jobs: ContentJob[];
   payouts: ContentPayout[];
+  commissions: CommissionWeek[];
   deposits: LinkableDeposit[];
 };
 
@@ -88,8 +102,13 @@ export type ContentJobInput = Partial<
   Omit<ContentJob, "id" | "payoutId" | "createdOn" | "videos">
 > & { videos?: (Omit<ContentVideo, "id"> & { id?: string })[] };
 
-export type ContentPayoutInput = {
-  jobIds: string[];
+export type CommissionWeekInput = Partial<Pick<CommissionWeek, "weekStart" | "amount" | "note">>;
+
+export type CommissionPaymentInput = DepositInput & { weekIds: string[] };
+
+export type ContentPayoutInput = DepositInput & { jobIds: string[] };
+
+export type DepositInput = {
   /** Link this existing deposit; its date and amount are used. */
   savingsTransactionId?: string | null;
   /** Otherwise add a new deposit. */

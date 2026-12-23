@@ -231,7 +231,7 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         label: "Content",
         href: "/content",
         icon: "video",
-        summary: "Brand jobs from brief to payout: deadlines, videos, fees and what is still owed.",
+        summary: "Brand jobs from brief to payout, and your weekly Shopee commission.",
       },
       {
         id: "tax",

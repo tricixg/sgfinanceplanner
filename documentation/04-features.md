@@ -248,12 +248,14 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 
 A **payout** is SGD received and can cover several jobs. It either adds an income deposit to a cash account or links a deposit already in the app, which moves no money. Deleting a payout makes its jobs unpaid again and removes the deposit only if the payout created it. "Already paid" on a job marks it received with no payout. Fees in different currencies are never added together, and cancelled or barter jobs never count as earnings.
 
+**Shopee commission** (second view on the page): one row per weekly affiliate bill, Monday to Sunday, with a chart by week or month. Log the week when Shopee bills it; when it is paid, record the payment to add a deposit. One deposit can cover several weeks. The API can also link a deposit already in the app, but the page has no control for it. Commission is kept apart from job pay: when Shopee pays both on one bill, the job part is recorded as a job payout and only the rest is logged here.
+
 | Layer | Location |
 |-------|----------|
 | UI | [TabContent.tsx](../webapp/components/tabs/TabContent.tsx), [components/content/](../webapp/components/content/) |
-| APIs | `/api/content`, `/api/content/jobs`, `/api/content/payouts` |
+| APIs | `/api/content`, `/api/content/jobs`, `/api/content/payouts`, `/api/content/commissions` |
 | lib | [webapp/lib/content/](../webapp/lib/content/) — `calc.ts` (deadlines, views, totals), `load.ts` (DB + deposits) |
-| Tables | `content_jobs`, `content_videos`, `content_payouts`, `savings_transactions` |
+| Tables | `content_jobs`, `content_videos`, `content_payouts`, `content_commissions`, `savings_transactions` |
 
 ---
 
