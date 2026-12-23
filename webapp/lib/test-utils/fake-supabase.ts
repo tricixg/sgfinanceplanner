@@ -155,6 +155,7 @@ export function createFakeSupabase(
       // Not evaluated by the fake — enough for read paths whose result a test seeds directly.
       ilike: () => api,
       lte: () => api,
+      lt: () => api,
       gte: () => api,
       not: () => api,
       eq: (col: string, val: unknown) => (filters.push({ col, op: "eq", val }), api),
