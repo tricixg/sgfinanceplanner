@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchJson } from "@/lib/fetch-json";
 import { DecimalInput } from "@/components/DecimalInput";
 import { ErrorState } from "@/components/ui/States";
+import { TaxSaver } from "@/components/tax/TaxSaver";
 import { fmt2 } from "@/lib/finance/helpers";
 import {
   ageAtYearEnd,
@@ -16,6 +17,7 @@ import {
   type EstimateCategory,
   type EstimateCategoryOptions,
   type EstimateExtra,
+  type TaxEstimateInput,
 } from "@/lib/tax/estimate";
 import type { TaxAssessment, TaxDeductionGroup, TaxDeductionLine } from "@/lib/tax/types";
 import { errorMessage, notifyError } from "@/lib/ui/notify";
@@ -24,6 +26,11 @@ type Props = {
   yearOfAssessment: number;
   /** YYYY-MM-DD, for age-based CPF rate and earned income relief. */
   dateOfBirth?: string;
+  /** CPF SA and MediSave balances, for the tax-saver's top-up limit. */
+  sa?: number;
+  ma?: number;
+  /** Scroll to the tax-saver once the income has loaded. */
+  openSaver?: boolean;
   /** Most recent YA, to carry over donations and other reliefs. */
   latest: TaxAssessment | null;
   /** True when this YA is already saved (save is then disabled). */
@@ -45,6 +52,9 @@ const GROUP_LABEL: Record<TaxDeductionGroup, string> = {
 export function TaxEstimatePanel({
   yearOfAssessment: ya,
   dateOfBirth,
+  sa = 0,
+  ma = 0,
+  openSaver = false,
   latest,
   exists,
   saving,
@@ -154,7 +164,7 @@ export function TaxEstimatePanel({
     }
   };
 
-  const est = estimateTax({
+  const estimateInput: TaxEstimateInput = {
     yearOfAssessment: ya,
     categories,
     options,
@@ -163,9 +173,18 @@ export function TaxEstimatePanel({
     earnedIncomeRelief: earnedRelief,
     otherDeductions: others,
     rebate,
-  });
+  };
+  const est = estimateTax(estimateInput);
 
   const anyTaxable = categories.some((c) => c.taxable);
+  const showSaver = !loading && !loadError && anyTaxable && est.income > 0;
+  const saverRef = useRef<HTMLDivElement>(null);
+  const scrolledToSaver = useRef(false);
+  useEffect(() => {
+    if (!openSaver || !showSaver || scrolledToSaver.current) return;
+    scrolledToSaver.current = true;
+    saverRef.current?.scrollIntoView?.({ block: "start" });
+  }, [openSaver, showSaver]);
   const missingMonths = categories
     .filter((c) => c.taxable && c.months.length > 0 && c.months.length < 12)
     .map((c) => c.months.length);
@@ -486,6 +505,16 @@ export function TaxEstimatePanel({
           <div className="note">≈ {fmt2(est.monthly)} a month over 12 GIRO instalments</div>
         </div>
       </div>
+      {showSaver ? (
+        <div ref={saverRef} className="tax-saver-anchor">
+          <TaxSaver
+            input={estimateInput}
+            sa={sa}
+            ma={ma}
+            onApply={(lines) => setOthers((prev) => [...prev.filter((l) => l.amount > 0 || l.label), ...lines])}
+          />
+        </div>
+      ) : null}
       {!anyTaxable && !loading ? (
         <p className="note">Tick at least one taxable income category to see an estimate.</p>
       ) : null}

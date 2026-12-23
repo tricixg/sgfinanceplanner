@@ -128,4 +128,51 @@ describe("TaxEstimatePanel", () => {
     });
     expect(host.textContent).not.toContain("Save income lines");
   });
+
+  it("tries out an SRS contribution and only changes the estimate once added", async () => {
+    const extras = [{ label: "Pay", gross: 53_000, employeeCpf: 10_000 }];
+    const categories: EstimateCategory[] = [
+      { id: "sal", name: "Salary", slug: "salary", taxable: true, total: 0, months: [] },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ configured: true, categories, extras }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+      )
+    );
+    await act(async () => {
+      root.render(
+        <TaxEstimatePanel
+          yearOfAssessment={2027}
+          latest={null}
+          exists={false}
+          saving={false}
+          onSaveDraft={() => {}}
+          onClose={() => {}}
+        />
+      );
+    });
+    await flush();
+
+    const slider = () => host.querySelector<HTMLInputElement>('input[aria-label="SRS slider"]')!;
+    const result = () => host.querySelector(".tax-saver-result")!.textContent;
+    const payable = () => host.querySelector(".tax-payable .val")?.textContent;
+    expect(slider().max).toBe("15300");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider(), "5000");
+      slider().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(result()).toContain("$245.00");
+    expect(payable()).toBe("$690.00");
+
+    const add = [...host.querySelectorAll("button")].find((b) => b.textContent === "Add to deductions")!;
+    await act(async () => add.click());
+    expect(payable()).toBe("$445.00");
+    expect(slider().max).toBe("10300");
+    expect(slider().value).toBe("0");
+  });
 });

@@ -243,11 +243,13 @@ Each month's instalment appears on **Recurring** in the **Income Tax** table, wh
 
 **Estimate YA N** (next to "+ Year of Assessment"; N = this year + 1) estimates next year's tax from income recorded in the app for the income year (calendar N − 1). Income categories are ticked as taxable in the panel (saved to `income_categories.taxable`); their deposits for the year are added up, leaving out reimbursement-linked deposits. Per category, "Take-home" adds back employee CPF (deposits are pay after CPF; CPF is only due on the first $102,000 a year) and "Full year" scales up from the months recorded (off by default once income not in the app is entered). Income not in the app (e.g. payslips from before using the app) is saved per income year in `tax_income_extras` as gross pay plus employee CPF; it adds to income and its CPF to CPF relief without moving any balance. Deductions: earned income relief and the employee CPF rate by age (date of birth on Me), CPF relief equal to the CPF added back, and donations/other reliefs carried over from the latest YA; reliefs are capped at $80,000. YA 2024+ resident rates; no rebate is assumed unless entered. "Save as YA N" stores the estimate as a YA with no payment plan, to update from the notice.
 
+**Tax-saver** (its own button, and a section under the estimate) shows what CPF cash top-ups (self $8,000, family $8,000), SRS ($15,300 for citizens and PRs) and IPC donations (deducted at 2.5×) made by 31 December would save. Each figure is the difference between two `estimateTax` runs, so tax bands, rebate and the $80,000 relief cap apply. Deduction lines already entered use up their option's limit (matched by label), and a top-up to yourself is also limited by the space left in SA (Full Retirement Sum) and MediSave (Basic Healthcare Sum). It names the tax band the next dollar saves in and says when the saving is small for money that gets locked up. Nothing is stored: "Add to deductions" copies the amounts into the estimate's deduction lines.
+
 | Layer | Location |
 |-------|----------|
 | UI | [TabTax.tsx](../webapp/components/tabs/TabTax.tsx), [components/tax/](../webapp/components/tax/) (`TaxRecurringTable` is on the Recurring tab) |
 | APIs | `GET/POST /api/tax`, `DELETE /api/tax/[id]`; payments via `POST /api/expenses` with `taxInstalmentId` |
-| lib | [webapp/lib/tax/](../webapp/lib/tax/) — `calc.ts` (chargeable income, tax bands, instalment plan, month rows), `load.ts` (DB) |
+| lib | [webapp/lib/tax/](../webapp/lib/tax/) — `calc.ts` (chargeable income, tax bands, instalment plan, month rows), `estimate.ts` (next year's estimate), `saver.ts` (tax-saver), `load.ts` (DB) |
 | Tables | `tax_assessments`, `tax_instalments`, `expenses` |
 
 ---

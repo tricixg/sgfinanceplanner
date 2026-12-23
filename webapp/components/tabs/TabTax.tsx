@@ -26,7 +26,8 @@ export function TabTax({ enabled }: Props) {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [estimating, setEstimating] = useState(false);
+  /** The estimate panel, opened at the top or at its tax-saver. */
+  const [estimating, setEstimating] = useState<"estimate" | "saver" | null>(null);
   /** Next year's YA: income earned this calendar year. */
   const estimateYa = Number(currentYm().slice(0, 4)) + 1;
 
@@ -67,7 +68,7 @@ export function TabTax({ enabled }: Props) {
       const id = await tax.save(a);
       setSelectedId(id);
       setEditing(null);
-      setEstimating(false);
+      setEstimating(null);
       notifySuccess(`YA ${a.yearOfAssessment} saved`);
     } catch (e) {
       notifySaveFailed(`YA ${a.yearOfAssessment}`, e);
@@ -99,10 +100,18 @@ export function TabTax({ enabled }: Props) {
             <button
               type="button"
               className="btn ghost sm"
-              onClick={() => setEstimating(true)}
+              onClick={() => setEstimating("estimate")}
               disabled={!tax.configured}
             >
               Estimate YA {estimateYa}
+            </button>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => setEstimating("saver")}
+              disabled={!tax.configured}
+            >
+              Tax-saver
             </button>
             <button type="button" className="btn sm" onClick={startNew} disabled={!tax.configured}>
               + Year of Assessment
@@ -123,11 +132,14 @@ export function TabTax({ enabled }: Props) {
         <TaxEstimatePanel
           yearOfAssessment={estimateYa}
           dateOfBirth={state.dateOfBirth}
+          sa={state.sa}
+          ma={state.ma}
+          openSaver={estimating === "saver"}
           latest={tax.assessments[0] ?? null}
           exists={tax.assessments.some((a) => a.yearOfAssessment === estimateYa)}
           saving={saving}
           onSaveDraft={(a) => void save(a)}
-          onClose={() => setEstimating(false)}
+          onClose={() => setEstimating(null)}
         />
       ) : editing ? (
         <TaxAssessmentForm
