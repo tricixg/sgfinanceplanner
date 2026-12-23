@@ -8401,7 +8401,7 @@ button.fire-tile:active {
   margin: 16px 0;
 }
 @media (max-width: 520px) {
-  .grid.tax-saver-result {
+  .grid.g3.tax-saver-result:has(> .stat) {
     grid-template-columns: 1fr;
   }
 }
