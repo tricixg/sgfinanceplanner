@@ -97,10 +97,7 @@ export async function recomputeInterestForStatement(
       });
       throw new Error(error.message);
     }
-    console.info("[card-statements] interest updated", {
-      statementId: stmt.id,
-      interest,
-    });
+    console.info("[card-statements] interest updated", { statementId: stmt.id });
   }
 
   return interest;

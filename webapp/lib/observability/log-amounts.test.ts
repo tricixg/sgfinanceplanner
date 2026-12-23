@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "../..");
 const MONEY =
-  /^(amount|balance|principal|charge|outstanding|salary|income|cash|spent|price|netProfit|netWorth|minimumDue|totals)$|(Amount|(?<!Prior)Balance|Sum|Pnl|PnlTotal|BalanceTotal|Cash|Value|NetProfit|Exclusion|Salary|Income)$/;
+  /^(amount|balance|principal|charge|outstanding|salary|income|interest|cash|spent|price|netProfit|netWorth|minimumDue|totals)$|(Amount|(?<!Prior)Balance|Sum|Pnl|PnlTotal|BalanceTotal|Cash|Value|NetProfit|Exclusion|Salary|Income)$/;
 
 function sources(dir: string): string[] {
   return readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
