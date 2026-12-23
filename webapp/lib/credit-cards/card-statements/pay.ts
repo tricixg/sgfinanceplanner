@@ -694,6 +694,5 @@ export async function syncStatementAfterPaymentTransactionDelete(
   console.info("[card-statements] synced after payment tx delete", {
     statementId: stmt.id,
     deletedSavingsTransactionId,
-    deletedAmount,
   });
 }

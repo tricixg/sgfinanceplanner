@@ -127,7 +127,6 @@ export function appendPortfolioSnapshot(
       : withoutDay;
   console.log("[holdings] portfolio snapshot appended", {
     at,
-    totalValue: totals.totalValue,
     points: trimmed.length,
   });
   return trimmed;

@@ -92,8 +92,6 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
 
     console.info("[api/credit-cards/statements] PATCH", {
       id,
-      actualAmount: body.actualAmount,
-      minimumDue: body.minimumDue,
       amountIncludesPriorBalance: body.amountIncludesPriorBalance,
       cashbackChanged: hasCashback,
     });

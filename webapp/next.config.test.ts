@@ -16,10 +16,10 @@ afterEach(() => {
 });
 
 describe("security headers (SEC-005)", () => {
-  it("ships CSP as report-only and allows only self + the Supabase origin to connect", async () => {
+  it("enforces CSP and allows only self + the Supabase origin to connect", async () => {
     const h = await headersFor("https://abc.supabase.co/rest/v1");
-    expect(h["Content-Security-Policy"]).toBeUndefined();
-    const csp = h["Content-Security-Policy-Report-Only"];
+    expect(h["Content-Security-Policy-Report-Only"]).toBeUndefined();
+    const csp = h["Content-Security-Policy"];
     expect(csp).toContain("connect-src 'self' https://abc.supabase.co;");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
@@ -27,7 +27,7 @@ describe("security headers (SEC-005)", () => {
   });
 
   it("still builds a valid policy when the Supabase URL is unset", async () => {
-    const csp = (await headersFor(undefined))["Content-Security-Policy-Report-Only"];
+    const csp = (await headersFor(undefined))["Content-Security-Policy"];
     expect(csp).toContain("connect-src 'self';");
   });
 

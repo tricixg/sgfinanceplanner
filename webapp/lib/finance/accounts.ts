@@ -75,7 +75,7 @@ export function migrateAccounts(saved: LegacyAccountsSaved): SavingsAccount[] {
   }
 
   if ((saved.cash ?? 0) > 0) {
-    console.info("[migrateAccounts] from legacy cash field", { cash: saved.cash });
+    console.info("[migrateAccounts] from legacy cash field");
     return [
       normalizeAccount({
         name: "Cash savings",

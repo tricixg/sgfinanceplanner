@@ -105,7 +105,7 @@ async function loadIncomeByYmForFlag(
     );
   }
 
-  console.info("[income] deposits by month", { userId, startYm, count, flagColumn, result });
+  console.info("[income] deposits by month", { userId, startYm, count, flagColumn });
   return result;
 }
 

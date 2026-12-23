@@ -149,7 +149,6 @@ export function buildTournamentStats(sessions: PokerSession[]): TournamentStatsB
     sessions: count,
     placed,
     busted,
-    netProfit,
     series: bySeries.length,
   });
 

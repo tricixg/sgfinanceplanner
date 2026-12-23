@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
+import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/auth/leaked-password";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 export const POST = withRequestId(async function POST(req: NextRequest) {
@@ -15,6 +16,10 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
       { error: "Password must be at least 8 characters" },
       { status: 400 }
     );
+  }
+
+  if (await isLeakedPassword(password)) {
+    return NextResponse.json({ error: LEAKED_PASSWORD_MESSAGE }, { status: 400 });
   }
 
   const supabase = await createClient();
