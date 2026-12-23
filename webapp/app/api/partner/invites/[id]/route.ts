@@ -55,10 +55,19 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     if (!isInviter) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    await supabase
+    const { data: changed, error: updErr } = await supabase
       .from("partner_invites")
       .update({ status: "cancelled", responded_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id");
+    if (updErr) {
+      console.error("[api/partner/invites] cancelled update failed", updErr.message);
+      return apiError("api/partner/invites/[id]", updErr);
+    }
+    if (!changed?.length) {
+      return NextResponse.json({ error: "Invite is no longer pending" }, { status: 409 });
+    }
     console.info("[api/partner/invites] cancelled", { id, userId: user.id });
     return NextResponse.json({ ok: true });
   }
@@ -67,10 +76,19 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     if (!isInvitee) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    await supabase
+    const { data: changed, error: updErr } = await supabase
       .from("partner_invites")
       .update({ status: "declined", responded_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("id");
+    if (updErr) {
+      console.error("[api/partner/invites] declined update failed", updErr.message);
+      return apiError("api/partner/invites/[id]", updErr);
+    }
+    if (!changed?.length) {
+      return NextResponse.json({ error: "Invite is no longer pending" }, { status: 409 });
+    }
     console.info("[api/partner/invites] declined", { id, userId: user.id });
     return NextResponse.json({ ok: true });
   }

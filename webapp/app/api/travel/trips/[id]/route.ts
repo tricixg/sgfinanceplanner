@@ -70,11 +70,12 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
     for (const row of rows ?? []) {
       const note = String(row.note ?? "");
       if (!note.startsWith(prefixOld)) continue;
-      await supabase
+      const { error: renameErr } = await supabase
         .from("expenses")
         .update({ note: `${prefixNew}${note.slice(prefixOld.length)}`, updated_at: new Date().toISOString() })
         .eq("id", row.id)
         .eq("user_id", auth.user.id);
+      if (renameErr) return apiError("api/travel/trips/[id]", renameErr);
     }
   }
 

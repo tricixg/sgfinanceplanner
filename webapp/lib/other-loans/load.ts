@@ -10,6 +10,7 @@ import {
   type OtherLoan,
   type OtherLoanType,
 } from "./types";
+import { mustWrite } from "@/lib/supabase/check-write";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -323,11 +324,12 @@ async function deleteBtPrincipalLinks(
   row: { id: string; bt_principal_expense_id?: unknown; bt_deposit_transaction_id?: unknown }
 ): Promise<void> {
   if (row.bt_principal_expense_id) {
-    await supabase
+    const { error } = await supabase
       .from("expenses")
       .delete()
       .eq("id", String(row.bt_principal_expense_id))
       .eq("user_id", userId);
+    if (error) throw new Error(error.message);
   }
   if (row.bt_deposit_transaction_id) {
     try {
@@ -360,7 +362,9 @@ async function migrateLegacyNonInstalmentLoans(
     const creditCardId = l.cardId ? keyToUuid.get(l.cardId) ?? null : null;
     const dueDate = l.end?.length >= 7 ? `${l.end.slice(0, 7)}-01` : null;
 
-    await supabase.from("other_loans").insert({
+    // Check the insert before deleting the old loan, or a refused insert
+    // would lose the loan.
+    const { error: insertErr } = await supabase.from("other_loans").insert({
       user_id: userId,
       name: l.name,
       loan_type: isBt ? "balance_transfer" : "personal",
@@ -371,9 +375,15 @@ async function migrateLegacyNonInstalmentLoans(
       source_credit_card_id: isBt ? creditCardId : null,
       default_financial_account_id: l.defaultFinancialAccountId ?? null,
     });
+    if (insertErr) throw new Error(insertErr.message);
 
     if (l.id && UUID_RE.test(l.id)) {
-      await supabase.from("loans").delete().eq("id", l.id);
+      const { error: deleteErr } = await supabase
+        .from("loans")
+        .delete()
+        .eq("id", l.id)
+        .eq("user_id", userId);
+      if (deleteErr) throw new Error(deleteErr.message);
     }
     console.info("[other-loans] migrated legacy loan", { name: l.name, isBt });
   }
@@ -530,14 +540,16 @@ export async function saveOtherLoans(
           },
           cardToFinancialAccount
         );
-        await supabase
-          .from("other_loans")
-          .update({
-            finance_charge_expense_id: expenseId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", match.id)
-          .eq("user_id", userId);
+        await mustWrite(
+          supabase
+            .from("other_loans")
+            .update({
+              finance_charge_expense_id: expenseId,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", match.id)
+            .eq("user_id", userId)
+        );
         if (match.bt_principal_expense_id) {
           await syncBtPrincipalExpense(
             supabase,
@@ -554,19 +566,23 @@ export async function saveOtherLoans(
           );
         }
       } else if (match.finance_charge_expense_id) {
-        await supabase
-          .from("expenses")
-          .delete()
-          .eq("id", String(match.finance_charge_expense_id))
-          .eq("user_id", userId);
-        await supabase
-          .from("other_loans")
-          .update({
-            finance_charge_expense_id: null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", match.id)
-          .eq("user_id", userId);
+        await mustWrite(
+          supabase
+            .from("expenses")
+            .delete()
+            .eq("id", String(match.finance_charge_expense_id))
+            .eq("user_id", userId)
+        );
+        await mustWrite(
+          supabase
+            .from("other_loans")
+            .update({
+              finance_charge_expense_id: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", match.id)
+            .eq("user_id", userId)
+        );
       }
     } else {
       const { data: ins, error: insErr } = await supabase
@@ -599,20 +615,22 @@ export async function saveOtherLoans(
             : null,
           depositFinancialAccountId: o.depositFinancialAccountId,
         });
-        await supabase
-          .from("other_loans")
-          .update({
-            finance_charge_expense_id: expenseId,
-            bt_principal_expense_id: principalLinks.expenseId,
-            bt_deposit_transaction_id: principalLinks.depositTransactionId,
-            // Interest exclusion keys the principal spend by BT start date.
-            ...(principalLinks.expenseId
-              ? { bt_start_date: btPrincipalDate(o.btStartDate) }
-              : {}),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", loanId)
-          .eq("user_id", userId);
+        await mustWrite(
+          supabase
+            .from("other_loans")
+            .update({
+              finance_charge_expense_id: expenseId,
+              bt_principal_expense_id: principalLinks.expenseId,
+              bt_deposit_transaction_id: principalLinks.depositTransactionId,
+              // Interest exclusion keys the principal spend by BT start date.
+              ...(principalLinks.expenseId
+                ? { bt_start_date: btPrincipalDate(o.btStartDate) }
+                : {}),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", loanId)
+            .eq("user_id", userId)
+        );
       }
     }
   }
@@ -620,11 +638,13 @@ export async function saveOtherLoans(
   for (const row of existing ?? []) {
     if (toDelete.includes(String(row.id))) {
       if (row.finance_charge_expense_id) {
-        await supabase
-          .from("expenses")
-          .delete()
-          .eq("id", String(row.finance_charge_expense_id))
-          .eq("user_id", userId);
+        await mustWrite(
+          supabase
+            .from("expenses")
+            .delete()
+            .eq("id", String(row.finance_charge_expense_id))
+            .eq("user_id", userId)
+        );
       }
       await deleteBtPrincipalLinks(supabase, userId, row);
       const { error: delErr } = await supabase

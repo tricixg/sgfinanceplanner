@@ -7,6 +7,7 @@ import { parsePokerCsv, type ParsedPokerCsvRow } from "@/lib/poker/parse-csv";
 import { resolveSessionFx } from "@/lib/poker/resolve-fx";
 import { insertPokerSession, type PokerSessionBody } from "@/lib/poker/save-session";
 import type { PokerSession } from "@/lib/poker/types";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 export type ImportWarning = { row: number; message: string };
 
@@ -217,7 +218,11 @@ async function rollbackImportedSessions(
       console.error("[poker/import] rollback ledger failed", { id, e });
     }
 
-    await supabase.from("poker_sessions").delete().eq("id", id).eq("user_id", userId);
+    await undoWrite(
+      "poker/import",
+      supabase.from("poker_sessions").delete().eq("id", id).eq("user_id", userId),
+      { sessionId: id }
+    );
   }
   console.info("[poker/import] rolled back sessions", { count: sessionIds.length });
 }

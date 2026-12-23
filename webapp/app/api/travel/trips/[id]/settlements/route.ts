@@ -16,6 +16,7 @@ import {
   recordCompanionRepaymentExpense,
 } from "@/lib/travel/settlement-ledger";
 import { withRequestId } from "@/lib/api/with-request-id";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -167,11 +168,15 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
         settlementId: item.id,
         message,
       });
-      await supabase
-        .from("travel_companion_settlements")
-        .delete()
-        .eq("id", item.id)
-        .eq("user_id", auth.user.id);
+      await undoWrite(
+        "travel/settlements",
+        supabase
+          .from("travel_companion_settlements")
+          .delete()
+          .eq("id", item.id)
+          .eq("user_id", auth.user.id),
+        { settlementId: item.id }
+      );
       return apiError("api/travel/trips/[id]/settlements", message, { fallback: "Deposit failed" });
     }
   } else if (direction === "paid") {
@@ -205,11 +210,15 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
         settlementId: item.id,
         message,
       });
-      await supabase
-        .from("travel_companion_settlements")
-        .delete()
-        .eq("id", item.id)
-        .eq("user_id", auth.user.id);
+      await undoWrite(
+        "travel/settlements",
+        supabase
+          .from("travel_companion_settlements")
+          .delete()
+          .eq("id", item.id)
+          .eq("user_id", auth.user.id),
+        { settlementId: item.id }
+      );
       return apiError("api/travel/trips/[id]/settlements", message, {
         fallback: "Failed to record payment",
       });

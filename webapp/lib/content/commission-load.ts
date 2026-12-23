@@ -4,6 +4,7 @@ import { weekStartOf } from "@/lib/content/commission";
 import { addDeposit, isRealDate } from "@/lib/content/load";
 import type { CommissionLogInput, CommissionPaymentInput, CommissionWeekInput } from "@/lib/content/types";
 import { deleteTransactionWithLedger } from "@/lib/transactions/actions";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 type Row = Record<string, unknown>;
 
@@ -106,11 +107,15 @@ export async function payCommissionWeeks(
   if (linkErr || (updated ?? []).length !== weekIds.length) {
     // Put every week back as it was, then remove the deposit.
     for (const w of weeks!) {
-      await supabase
-        .from("content_commissions")
-        .update({ received_on: w.received_on, savings_transaction_id: null, created_deposit: false })
-        .eq("id", w.id)
-        .eq("savings_transaction_id", deposit.transactionId);
+      await undoWrite(
+        "content",
+        supabase
+          .from("content_commissions")
+          .update({ received_on: w.received_on, savings_transaction_id: null, created_deposit: false })
+          .eq("id", w.id)
+          .eq("savings_transaction_id", deposit.transactionId),
+        { weekId: w.id }
+      );
     }
     await deleteTransactionWithLedger(supabase, userId, "savings", deposit.transactionId).catch((e) =>
       console.error("[content] commission deposit rollback failed", e)

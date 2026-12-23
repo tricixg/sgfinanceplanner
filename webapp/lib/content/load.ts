@@ -19,6 +19,7 @@ import { applyTransaction } from "@/lib/savings/ledger";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { isoInstantToSgtSortAt, sgtSpentAtToIso } from "@/lib/time/sgt";
 import { deleteTransactionWithLedger } from "@/lib/transactions/actions";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 type Row = Record<string, unknown>;
 
@@ -238,7 +239,11 @@ export async function createContentJob(
       await saveVideos(supabase, userId, id, videos);
     } catch (e) {
       // Otherwise a retry from the still-open form would add the job twice.
-      await supabase.from("content_jobs").delete().eq("id", id).eq("user_id", userId);
+      await undoWrite(
+        "content",
+        supabase.from("content_jobs").delete().eq("id", id).eq("user_id", userId),
+        { jobId: id }
+      );
       throw e;
     }
   }
@@ -353,7 +358,13 @@ export async function createContentPayout(
   // Undo everything if a later step fails, so income never shows money the tracker
   // doesn't know about.
   const rollback = async (payoutId?: string) => {
-    if (payoutId) await supabase.from("content_payouts").delete().eq("id", payoutId);
+    if (payoutId) {
+      await undoWrite(
+        "content",
+        supabase.from("content_payouts").delete().eq("id", payoutId).eq("user_id", userId),
+        { payoutId }
+      );
+    }
     await deleteTransactionWithLedger(supabase, userId, "savings", transactionId).catch((e) =>
       console.error("[content] deposit rollback failed", e)
     );
