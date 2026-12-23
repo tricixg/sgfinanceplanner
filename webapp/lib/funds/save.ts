@@ -6,7 +6,7 @@ import { assertNoHistory, saveList } from "@/lib/sync/save-list";
 
 /**
  * Save fund names, notes, order and visibility. A fund is deleted only when its id is in
- * `deletedIds`, and never while it has transactions (they are ON DELETE CASCADE). An existing
+ * `deletedIds`, and never while it has transactions (the database also refuses it, migration 103). An existing
  * fund's balance only changes through its ledger.
  */
 export async function saveFundsConfig(

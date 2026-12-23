@@ -69,6 +69,8 @@ export type Holding = {
   sector: string;
   /** Lifetime sum of dividend payouts recorded for this holding — realized P&L. */
   lifetimeDividends?: number;
+  /** Left out of the holdings list (still counted in totals). A holding with dividends is hidden, not deleted. */
+  hidden?: boolean;
 };
 
 export type PortfolioSnapshot = {

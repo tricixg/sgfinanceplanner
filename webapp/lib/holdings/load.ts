@@ -3,6 +3,7 @@ import type { Holding, PortfolioSnapshot } from "@/lib/types";
 import { loadHoldingDividendTotals } from "@/lib/holdings/dividends";
 
 import { SaveError, cleanIdList, isPersistedId } from "@/lib/sync/save-error";
+import { assertNoHistory } from "@/lib/sync/save-list";
 
 export async function loadHoldings(
   supabase: SupabaseClient,
@@ -28,6 +29,7 @@ export async function loadHoldings(
     lastPriceAt: row.last_price_at ? String(row.last_price_at) : undefined,
     sector: String(row.sector ?? ""),
     lifetimeDividends: dividends.byHolding[String(row.id)] ?? 0,
+    hidden: row.hidden === true,
   }));
 }
 
@@ -36,6 +38,8 @@ export async function loadHoldings(
  * ticker updates the row instead of recreating it and losing its dividends).
  * Rows without a persisted id are inserted. Rows are deleted only when their
  * id is in `deletedIds`; being absent from `incoming` never deletes anything.
+ * A holding with dividends can't be deleted — hide it instead (the database
+ * also refuses it, migration 103). Deletes are checked before anything is written.
  */
 export async function saveHoldings(
   supabase: SupabaseClient,
@@ -43,6 +47,16 @@ export async function saveHoldings(
   incoming: Holding[],
   deletedIds: unknown = []
 ): Promise<Holding[]> {
+  const toDelete = cleanIdList(deletedIds).filter(
+    (id) => !incoming.some((h) => h.id === id)
+  );
+  await assertNoHistory(supabase, {
+    table: "holding_dividends",
+    column: "holding_id",
+    ids: toDelete,
+    message: "A holding with dividend history can't be deleted — hide it instead so its history is kept.",
+  });
+
   for (let i = 0; i < incoming.length; i++) {
     const h = incoming[i];
     const payload = {
@@ -54,6 +68,7 @@ export async function saveHoldings(
       last_price: h.lastPrice ?? 0,
       last_price_at: h.lastPriceAt ?? null,
       sector: h.sector ?? "",
+      hidden: h.hidden === true,
       sort_order: i,
       updated_at: new Date().toISOString(),
     };
@@ -80,9 +95,6 @@ export async function saveHoldings(
     }
   }
 
-  const toDelete = cleanIdList(deletedIds).filter(
-    (id) => !incoming.some((h) => h.id === id)
-  );
   if (toDelete.length > 0) {
     const { error } = await supabase
       .from("holdings")

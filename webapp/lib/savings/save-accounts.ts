@@ -7,9 +7,9 @@ import { SaveError, cleanIdList, isPersistedId } from "@/lib/sync/save-error";
  * Save cash-account configuration. Existing rows (persisted id) are updated in
  * place; rows without one are inserted (with an opening-balance ledger entry).
  *
- * Accounts are deleted only when listed in `deletedIds`. Omission never
- * deletes, because `savings_transactions.account_id` is ON DELETE CASCADE.
- * An account that has ledger history can't be deleted — hide it instead.
+ * Accounts are deleted only when listed in `deletedIds`; omission never
+ * deletes. An account that has ledger history can't be deleted — hide it
+ * instead (the database also refuses it, migration 103).
  */
 export async function saveAccountsConfig(
   supabase: SupabaseClient,
