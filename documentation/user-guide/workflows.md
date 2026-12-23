@@ -32,7 +32,7 @@ Step-by-step guides for everyday tasks. Assumes you are signed in and have compl
 5. Enter payment **Amount** and **Pay from** (a cash account).
 6. Confirm.
 
-**To undo a payment:** Use **Undo payment** on the same row (only if the app still has the linked payment record).
+**To undo a payment:** Use **Undo payment** on the same row. It puts back the cash and exactly what the payment took off any balance transfer. After several part-payments, undo them one at a time, latest first. A payment recorded before this update on a card whose balance transfer had already been partly repaid can't be undone automatically; adjust the statement and balance transfer by hand.
 
 **While still in the billing period:** Check **open cycle** “Spend” for current-cycle expenses; the statements table is for the **last closed** cycle.
 

@@ -100,6 +100,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 092 | `092_content_tracker.sql` | Content tracker: `content_jobs`, `content_videos`, `content_payouts` |
 | 093 | `093_content_commissions.sql` | `content_commissions`: weekly Shopee affiliate commission |
 | 094 | `094_content_job_brand.sql` | `content_jobs.brand`, for earnings per brand |
+| 096 | `096_card_statement_payments.sql` | `card_statement_payments` (one row per card payment, with its balance-transfer split and request key); `card_statement_credits.bt_allocations`; `card_statement_pay` / `card_statement_undo_payment` / `card_statement_apply_credit` / `card_statement_reverse_credit` do each card payment, undo or credit in one transaction (see [07](./07-credit-cards-and-statements.md#statement-payment)) |
 
 ---
 
@@ -201,6 +202,7 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | `financial_accounts` | `account_type` cash\|credit_card, `savings_account_id`, `card_key` | Pay-from targets |
 | `credit_cards` | `card_key`, `statement_day`, `payment_due_day`, `financial_account_id`, rewards json | Card config |
 | `card_statements` | cycle dates, `actual_amount`, `amount_includes_prior_balance`, `tracked_amount`, `amount_paid`, `payment_savings_transaction_id` | Billing cycles |
+| `card_statement_payments` | `card_statement_id`, `amount`, `savings_transaction_id`, `bt_allocations`, `client_request_id`, `undone_at` | Each statement payment and its balance-transfer split (096) |
 
 ### Debt
 

@@ -99,18 +99,22 @@ Expense-linked budget rows are excluded to avoid double count (expense row alrea
 ## Statement payment
 
 **Pay:** `POST /api/credit-cards/statements/[id]/pay`  
-Body: `{ amount, financialAccountId }` (cash financial account)
+Body: `{ amount, financialAccountId, clientRequestId? }` (cash financial account; `clientRequestId` makes a retry or double-click pay once)
 
-[webapp/lib/credit-cards/card-statements/pay.ts](../webapp/lib/credit-cards/card-statements/pay.ts):
+[webapp/lib/credit-cards/card-statements/pay.ts](../webapp/lib/credit-cards/card-statements/pay.ts) validates the outstanding balance and cash, works out interest and the balance-transfer split (`planCardPayment`: the non-BT part first, then BT loans in due order), then calls `card_statement_pay` (migration 096), which does every write in one transaction:
 
-1. Validate outstanding
-2. `applyTransaction` — withdrawal on linked savings account
-3. Update `card_statements`: `amount_paid`, `paid_at`, `payment_savings_transaction_id`
-4. Optional allocation to balance-transfer `other_loans`
+1. Withdrawal on the linked savings account
+2. The split taken off each balance-transfer `other_loans` row
+3. `card_statements`: `amount_paid`, `paid_at`, `payment_savings_transaction_id` (latest payment)
+4. A `card_statement_payments` row with the amount, the split (`bt_allocations`) and the request key
 
-**Undo:** `DELETE .../pay` — reverses ledger if link exists; clears payment fields.
+A failure at any step changes nothing. The function refuses if the statement or a BT loan changed since the app read it.
 
-**Note:** If payment transaction was deleted from transaction history first, FK may null the link before sync runs; undo button may be disabled for legacy rows.
+**Undo:** `DELETE .../pay?paymentTransactionId=<the statement's linked transaction>` — `card_statement_undo_payment` puts back the cash, exactly the stored BT split and the statement, in one transaction, and marks the payment `undone_at`. The statement then links to the previous payment, so several part-payments can be undone one by one. Undoing the same payment twice does nothing the second time. Deleting a card payment's cash row from the Transactions list undoes the whole payment the same way.
+
+**Older payments** (before 096) were backfilled into `card_statement_payments`. Where the card's balance transfers had never been paid down, their split is known to be zero; otherwise it is unknown and undo refuses instead of guessing.
+
+**Reimbursement credits** on a statement (`card_statement_credits`) store their BT split too (`card_statement_apply_credit` / `card_statement_reverse_credit`).
 
 ---
 

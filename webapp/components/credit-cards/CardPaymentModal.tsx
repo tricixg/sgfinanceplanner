@@ -8,6 +8,7 @@ import { fetchJson } from "@/lib/fetch-json";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
+import { useSubmitKey } from "@/hooks/useSubmitKey";
 import { DecimalTextInput } from "@/components/DecimalInput";
 import { fmtCardDate } from "@/components/credit-cards/card-ui";
 
@@ -54,6 +55,7 @@ export function CardPaymentModal({ statement, onClose, onPaid }: Props) {
     pickDefaultAccount(cashPayOptions, statementDue)
   );
   const [amount, setAmount] = useState("");
+  const submitKey = useSubmitKey();
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -111,10 +113,17 @@ export function CardPaymentModal({ statement, onClose, onPaid }: Props) {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: amt, financialAccountId }),
+          // Same key for a retry of the same payment (double-click, timeout), so
+          // the server records it once.
+          body: JSON.stringify({
+            amount: amt,
+            financialAccountId,
+            clientRequestId: submitKey.keyFor({ statementId: statement.id, amt, financialAccountId }),
+          }),
         }
       );
       if (!res.ok) throw new Error(data.error ?? "Payment failed");
+      submitKey.reset();
       console.info("[CardPaymentModal] payment ok", { statementId: statement.id });
       dispatchDomainEvent([
         "expense:changed",
