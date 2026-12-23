@@ -323,12 +323,6 @@ export async function listUnifiedTransactions(
         : Promise.resolve(0),
     ]);
     amountTotal = roundCents(savingsSum + budgetSum + expenseSum);
-    console.info("[transactions] filtered amount total", {
-      userId,
-      savingsSum,
-      budgetSum,
-      expenseSum,
-    });
   }
 
   console.info("[transactions] unified list", {

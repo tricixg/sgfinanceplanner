@@ -24,7 +24,6 @@ export async function loadAccountsBundle(
   console.info("[accounts] bundle loaded", {
     userId,
     count: accounts.length,
-    ...totals,
   });
 
   return { accounts, totals };

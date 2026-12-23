@@ -103,7 +103,6 @@ export async function loadBalanceTransferInterestExclusion(
     console.info("[interest-free] excluded BT from interest", {
       creditCardUuid,
       asOfDate,
-      principalExclusion,
       financeChargeDays: Object.keys(financeChargeByDay),
     });
   }

@@ -29,8 +29,6 @@ export async function loadFundsBundle(
   console.info("[funds] bundle loaded", {
     userId,
     count: funds.length,
-    fundsBalanceTotal,
-    fundsPnlTotal,
   });
 
   return { funds, totals: { fundsBalanceTotal, fundsPnlTotal } };

@@ -3,9 +3,8 @@ import type { NextConfig } from "next";
 /**
  * Security headers (SEC-005).
  *
- * CSP is shipped as Report-Only first: the browser logs violations to the console but blocks
- * nothing. Flip CSP_HEADER_NAME to "Content-Security-Policy" once production shows no
- * violations.
+ * CSP is enforced in production builds. `next dev` needs eval for its debugging tools, so there
+ * it only reports. To back out, set CSP_HEADER_NAME to "Content-Security-Policy-Report-Only".
  *
  * Why no nonce: Next applies nonces only during server-side rendering of dynamic pages, and
  * every page here is statically prerendered. A nonce policy would force all pages dynamic
@@ -24,7 +23,10 @@ import type { NextConfig } from "next";
  *    and the Supabase project origin (Auth + REST via supabase-js in the browser)
  *  - Yahoo, Frankfurter and Telegram are called server-side only, so not listed.
  */
-const CSP_HEADER_NAME = "Content-Security-Policy-Report-Only";
+const CSP_HEADER_NAME =
+  process.env.NODE_ENV === "development"
+    ? "Content-Security-Policy-Report-Only"
+    : "Content-Security-Policy";
 
 function supabaseOrigin(): string | null {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();

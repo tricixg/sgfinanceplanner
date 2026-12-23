@@ -130,3 +130,11 @@ All other `/api/*` routes expect session unless returning `configured: false` wh
 
 - [05-database-schema.md](./05-database-schema.md) — RLS detail
 - [09-development-guide.md](./09-development-guide.md) — Env setup
+
+---
+
+## Headers, logs and passwords
+
+- **Content security policy** (`webapp/next.config.ts`): enforced in production builds, report-only in `next dev`. Anything new the browser loads from or connects to another origin must be added there, or it is blocked.
+- **Logs** carry ids, counts and dates, never money amounts. `lib/observability/log-amounts.test.ts` fails if a log call includes one.
+- **New passwords** (`POST /api/auth/password`) are checked against Have I Been Pwned (`lib/auth/leaked-password.ts`). Only the first 5 characters of the hash are sent, and the check is skipped if the service is down.

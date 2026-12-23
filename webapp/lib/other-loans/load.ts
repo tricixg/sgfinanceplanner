@@ -126,7 +126,7 @@ async function syncBtFinanceChargeExpense(
   if (!(charge > 0) || !hasValidDate || !financialAccountId) {
     console.info("[other-loans] skip BT charge expense sync", {
       loanId,
-      charge,
+      hasCharge: charge > 0,
       hasValidDate,
       hasFinancialAccount: Boolean(financialAccountId),
       btStartDate: btStartDate || null,
@@ -282,7 +282,6 @@ async function createBtPrincipalAndDeposit(
 
   console.info("[other-loans] BT principal posted", {
     loanId,
-    principal,
     spentAt,
     expenseId,
     depositTransactionId,

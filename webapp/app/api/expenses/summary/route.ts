@@ -154,11 +154,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     importCount: imports.length,
     categories: summary.categories.length,
     zeroAllocated: summary.zeroAllocated.length,
-    computed: summary.computedCategories.map((c) => ({
-      kind: c.autoCategory,
-      spent: c.spent,
-    })),
-    uncategorizedSpent: summary.uncategorized.spent,
+    computed: summary.computedCategories.map((c) => c.autoCategory),
   });
 
   return NextResponse.json({ configured: true, ...summary });

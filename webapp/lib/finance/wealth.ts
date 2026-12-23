@@ -76,9 +76,7 @@ export function resolveDashboardCash(
     const localCash = cashAccountsTotal(S);
     if (personal <= 0 && localCash > 0) {
       personal = localCash;
-      console.info("[resolveDashboardCash] using local accounts for net worth cash", {
-        localCash,
-      });
+      console.info("[resolveDashboardCash] using local accounts for net worth cash");
     }
     const joint = savings.jointNetWorthCash ?? savings.jointCash ?? 0;
     return {

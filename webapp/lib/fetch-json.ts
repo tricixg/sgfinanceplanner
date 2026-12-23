@@ -29,7 +29,7 @@ export async function parseJsonResponse<T = unknown>(
     console.error("[fetch-json] invalid JSON body", {
       url: res.url,
       status: res.status,
-      preview: text.slice(0, 120),
+      length: text.length,
     });
     throw new Error(`Invalid JSON from ${res.url}`);
   }

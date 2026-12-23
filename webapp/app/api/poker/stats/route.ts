@@ -37,7 +37,6 @@ export const GET = withRequestId(async function GET() {
   console.info("[api/poker/stats] built", {
     userId: auth.user.id,
     sessions: sessions.length,
-    totalNet: stats.overview.totalNetProfit,
   });
 
   return NextResponse.json({ configured: true, stats });
