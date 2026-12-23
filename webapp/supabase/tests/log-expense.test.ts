@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   buildExpenseRpcArgs, chooseAccount, exactPattern, findRemembered, hashIngestKey, matchCard, parseSgdAmount,
+  tapRequestIds,
   type CardAccount, type PastExpense,
 } from "../functions/log-expense/tap";
 import { hashApplePayKey } from "@/lib/apple-pay/keys";
@@ -32,6 +33,28 @@ describe("matchCard", () => {
     expect(matchCard("DBS", cards)).toBeNull();
     expect(matchCard("Amex", cards)).toBeNull();
     expect(matchCard("", cards)).toBeNull();
+  });
+});
+
+describe("tapRequestIds", () => {
+  const tap = { amount: "S$12.50", merchant: "Jollibee", card: "DBS Altitude Visa" };
+  const at = (s: number) => new Date(Date.UTC(2026, 11, 23, 4, 0, s));
+  it("is the same for a repeat, however the amount or name is written", async () => {
+    const [id] = await tapRequestIds(tap, at(0));
+    expect(await tapRequestIds({ ...tap, amount: 12.5, merchant: "JOLLIBEE " }, at(29))).toContain(id);
+    expect(id.length).toBeLessThanOrEqual(100);
+  });
+  it("still finds a repeat that crosses into the next slot", async () => {
+    const [id] = await tapRequestIds(tap, at(29));
+    const [current, previous] = await tapRequestIds(tap, at(31));
+    expect(current).not.toBe(id);
+    expect(previous).toBe(id);
+  });
+  it("differs by amount, merchant and card", async () => {
+    const [id] = await tapRequestIds(tap, at(0));
+    for (const other of [{ amount: "S$12.51" }, { merchant: "KFC" }, { card: "Amex" }]) {
+      expect(await tapRequestIds({ ...tap, ...other }, at(0))).not.toContain(id);
+    }
   });
 });
 
@@ -146,6 +169,30 @@ describe("expense written by a tap", () => {
   it("unknown card: still saved, keeping the Wallet name", async () => {
     const exp = await save({ amount: "S$1.00", merchant: "Test", card: "Amex" }, null);
     expect(exp).toMatchObject({ note: "Test", wallet_card: "Amex", financial_account_id: null });
+  });
+
+  it("same tap sent twice: one expense, one ledger row", async () => {
+    const card = await one<{ id: string }>(
+      db,
+      "insert into financial_accounts (user_id, name, account_type) values ($1, 'Repeat Card', 'credit_card') returning id",
+      [user]
+    );
+    const body = { amount: "S$7.77", merchant: "Repeat", card: "Repeat Card" };
+    const [requestId] = await tapRequestIds(body, now);
+    const args = buildExpenseRpcArgs(body, user, account(card.id, "Repeat Card"), [], now, requestId)!;
+    const send = () =>
+      one<{ r: { expense: { id: string }; replayed: boolean } }>(
+        db,
+        "select expense_create_with_ledger(p_user_id => $1, p_expense => $2::jsonb, p_ledger => $3::jsonb, p_client_request_id => $4) r",
+        [user, JSON.stringify(args.p_expense), JSON.stringify(args.p_ledger), args.p_client_request_id]
+      );
+    const [a, b] = await Promise.all([send(), send()]);
+    expect([a.r.replayed, b.r.replayed].sort()).toEqual([false, true]);
+    expect(b.r.expense.id).toBe(a.r.expense.id);
+    const rows = await one<{ n: number }>(
+      db, "select count(*)::int n from budget_transactions where financial_account_id = $1", [card.id]
+    );
+    expect(rows.n).toBe(1);
   });
 
   it("cash account: withdraws from its savings account", async () => {
