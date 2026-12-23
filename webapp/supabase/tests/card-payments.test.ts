@@ -254,6 +254,22 @@ describe("card statement pay and undo (FIN-01)", () => {
     expect(first.replayed).toBe(false);
   });
 
+  it("a payment whose cash row was deleted some other way counts as no longer in place", async () => {
+    const s = await newCardSetup(alice, { statement: 1000, bts: [300] });
+    const first = await pay(alice, s, 400);
+    const second = await pay(alice, s, 600);
+    // E.g. the app before this change deleted the cash row directly.
+    await db.query("update card_statement_payments set savings_transaction_id = null where id = $1", [second.paymentId]);
+    const before = await snapshot(s);
+    expect((await undo(alice, s, second.paymentId)).replayed).toBe(true);
+    expect(await snapshot(s)).toEqual(before);
+    // Undo without an id skips it and takes the earlier payment.
+    await undo(alice, s);
+    const after = await snapshot(s);
+    expect(after.stmtPaid).toBeCloseTo(before.stmtPaid - 400, 2);
+    expect(first.replayed).toBe(false);
+  });
+
   it("refuses to undo an older payment whose split is unknown, and changes nothing", async () => {
     const s = await newCardSetup(alice, { statement: 1000, bts: [300] });
     const paid = await pay(alice, s, 1000);

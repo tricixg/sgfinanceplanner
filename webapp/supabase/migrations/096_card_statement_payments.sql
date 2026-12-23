@@ -425,7 +425,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Undo one payment: put the cash back, put back exactly what it took off each
 -- balance-transfer loan, take it off the statement. p_payment_id null = the
--- latest payment still in place. An already-undone payment returns
+-- latest payment still in place (not undone, cash row still there). An already-undone payment returns
 -- replayed = true and changes nothing (double-click safe). The statement then
 -- links to the latest remaining payment, so earlier ones can be undone too.
 create or replace function public.card_statement_undo_payment(
@@ -460,12 +460,15 @@ begin
     if not found then
       raise exception 'Payment not found';
     end if;
-    if v_payment.undone_at is not null then
+    -- No cash row any more: undone already, or its transaction was deleted
+    -- some other way (e.g. by the app before this migration's code shipped).
+    if v_payment.undone_at is not null or v_payment.savings_transaction_id is null then
       return jsonb_build_object('payment', to_jsonb(v_payment), 'statement', to_jsonb(v_stmt), 'replayed', true);
     end if;
   else
     select * into v_payment from card_statement_payments
       where card_statement_id = p_statement_id and user_id = p_user_id and undone_at is null
+        and savings_transaction_id is not null
       order by created_at desc, id desc
       limit 1
       for update;
@@ -481,9 +484,7 @@ begin
     raise exception 'Undo exceeds statement amount paid';
   end if;
 
-  if v_payment.savings_transaction_id is not null then
-    perform public.ledger_delete_savings_transaction(p_user_id, v_payment.savings_transaction_id);
-  end if;
+  perform public.ledger_delete_savings_transaction(p_user_id, v_payment.savings_transaction_id);
 
   perform private.card_bt_reverse(p_user_id, v_payment.bt_allocations, v_stmt.id);
 
@@ -494,6 +495,7 @@ begin
 
   select * into v_prev from card_statement_payments
     where card_statement_id = p_statement_id and user_id = p_user_id and undone_at is null
+      and savings_transaction_id is not null
     order by created_at desc, id desc
     limit 1;
   update card_statements

@@ -541,7 +541,8 @@ export async function undoCardStatementPayment(
     .select("id")
     .eq("user_id", userId)
     .eq("card_statement_id", statementId)
-    .is("undone_at", null);
+    .is("undone_at", null)
+    .not("savings_transaction_id", "is", null);
   if (opts.paymentSavingsTransactionId) {
     query = query.eq("savings_transaction_id", opts.paymentSavingsTransactionId);
   }
