@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/require-user", () => ({
 vi.mock("@/lib/supabase/authed", () => ({ createAuthedSupabaseClient: async () => client }));
 vi.mock("@/lib/supabase/env", () => ({ isSupabaseAuthConfigured: () => true }));
 
-import { GET, PUT } from "@/app/api/state/route";
+import { GET, PATCH, PUT } from "@/app/api/state/route";
 
 describe("GET /api/state", () => {
   beforeEach(() => {
@@ -83,6 +83,31 @@ describe("GET /api/state", () => {
     expect(res.status).toBe(200);
     expect(f.rpcCalls).toHaveLength(0);
     expect(f.ops.filter((o) => o.kind !== "select").map((o) => o.table)).toEqual(["dashboard_state"]);
+  });
+
+  const patch = (body: unknown) =>
+    PATCH(
+      new Request("http://localhost/api/state", { method: "PATCH", body: JSON.stringify(body) }) as never
+    );
+
+  it("PATCH changes only the keys sent, keeping the rest as stored", async () => {
+    const f = createFakeSupabase({
+      dashboard_state: [{ user_id: "u1", data: { prefs: { firePlanner: { a: 1 }, cashPlan: { ym: "old" } } } }],
+    });
+    client = f.client;
+    const res = await patch({ prefs: { cashPlan: { ym: "2026-12" } } });
+    expect(res.status).toBe(200);
+    const prefs = { firePlanner: { a: 1 }, cashPlan: { ym: "2026-12" } };
+    expect((await res.json()).data.prefs).toEqual(prefs);
+    expect((await (await GET()).json()).data.prefs).toEqual(prefs);
+  });
+
+  it("PATCH writes nothing when the body is bad or the stored prefs can't be read", async () => {
+    const f = createFakeSupabase({}, { failOn: (op) => (op.kind === "select" ? "down" : null) });
+    client = f.client;
+    expect((await patch({ prefs: [] })).status).toBe(400);
+    expect((await patch({ prefs: { cashPlan: {} } })).status).toBe(500);
+    expect(f.ops.filter((o) => o.kind !== "select")).toHaveLength(0);
   });
 
   it("a failing read returns the request ID it logged (OPS-002)", async () => {

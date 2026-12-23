@@ -52,7 +52,7 @@ export type AppDataContextValue = {
     ilpPolicies?: DashboardState["ilpPolicies"];
   }) => Promise<void>;
   saveLoans: (next: DashboardState["loans"]) => Promise<void>;
-  savePrefs: (next: DashboardState["prefs"]) => Promise<void>;
+  savePrefs: (patch: NonNullable<DashboardState["prefs"]>) => Promise<void>;
   appendSnapshot: (snap: import("@/lib/types").PortfolioSnapshot) => Promise<void>;
   netWorthHistory: import("@/lib/types").NetWorthSnapshot[];
   reloadNetWorthHistory: () => Promise<void>;

@@ -120,7 +120,7 @@ const ROUTE_DOMAINS: Readonly<Record<string, readonly DataDomain[]>> = {
   "/dashboard": ["profile"],
   "/financial-health": ["profile", "loans", "otherLoans", "budget", "cards", "holdings", "netWorth"],
   "/this-month": ["profile", "loans", "otherLoans", "cards"],
-  "/this-month-cashflow": ["profile", "loans", "otherLoans", "budget", "cards"],
+  "/this-month-cashflow": ["prefs", "profile", "loans", "otherLoans", "budget", "cards"],
   "/budget": ["prefs", "profile", "loans", "otherLoans", "budget", "cards", "holdings", "snapshots"],
   "/past-cashflow": [],
   "/savings": [],

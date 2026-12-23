@@ -263,6 +263,8 @@ export type BtoPlannerPrefs = {
 export type DashboardPrefs = {
   /** FIRE planner inputs — see lib/fire/plan.ts. */
   firePlanner?: Record<string, unknown>;
+  /** This Month Cashflow lists — see lib/cash-plan/plan.ts. */
+  cashPlan?: Record<string, unknown>;
 };
 
 export type DashboardState = {

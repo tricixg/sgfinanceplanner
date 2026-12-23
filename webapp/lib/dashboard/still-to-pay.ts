@@ -9,46 +9,53 @@ export type CardUpcomingItem = {
   amount: number;
 };
 
-/**
- * Card amounts still to pay this month: one item per card (its latest statement), net of
- * the balance-transfer portion that keeps carrying over, and only if the statement is due
- * this month (YYYY-MM of `today`) or already overdue.
- */
-export function cardUpcomingItems(
-  statements: Pick<
-    CardStatementComputed,
-    | "id"
-    | "creditCardKey"
-    | "cardName"
-    | "statementCloseDate"
-    | "paymentDueDate"
-    | "outstandingBalance"
-    | "balanceTransferPortion"
-  >[],
-  today: string
-): CardUpcomingItem[] {
-  const latestByCard = new Map<string, (typeof statements)[number]>();
+type StatementForDue = Pick<
+  CardStatementComputed,
+  | "id"
+  | "creditCardKey"
+  | "cardName"
+  | "statementCloseDate"
+  | "paymentDueDate"
+  | "outstandingBalance"
+  | "balanceTransferPortion"
+>;
+
+/** What each card's latest statement still needs, net of any balance transfer carrying over. */
+export function latestCardDues(
+  statements: StatementForDue[]
+): { statement: StatementForDue; amount: number }[] {
+  const latestByCard = new Map<string, StatementForDue>();
   for (const s of statements) {
     const prev = latestByCard.get(s.creditCardKey);
     if (!prev || s.statementCloseDate > prev.statementCloseDate) {
       latestByCard.set(s.creditCardKey, s);
     }
   }
+  return [...latestByCard.values()]
+    .map((s) => ({
+      statement: s,
+      amount: roundMoney(Math.max(0, s.outstandingBalance - s.balanceTransferPortion)),
+    }))
+    .filter((x) => x.amount > 0.01);
+}
+
+/**
+ * Card amounts still to pay this month: one item per card (its latest statement), net of
+ * the balance-transfer portion that keeps carrying over, and only if the statement is due
+ * this month (YYYY-MM of `today`) or already overdue.
+ */
+export function cardUpcomingItems(
+  statements: StatementForDue[],
+  today: string
+): CardUpcomingItem[] {
   const ym = today.slice(0, 7);
-  const items: CardUpcomingItem[] = [];
-  for (const s of latestByCard.values()) {
-    const amount = roundMoney(
-      Math.max(0, s.outstandingBalance - s.balanceTransferPortion)
-    );
-    if (amount <= 0.01) continue;
-    if (!(s.paymentDueDate.slice(0, 7) === ym || s.paymentDueDate < today)) continue;
-    items.push({
+  return latestCardDues(statements)
+    .filter(({ statement: s }) => s.paymentDueDate.slice(0, 7) === ym || s.paymentDueDate < today)
+    .map(({ statement: s, amount }) => ({
       key: `card:${s.id}`,
       name: s.cardName,
       kind: "card",
       due: s.paymentDueDate,
       amount,
-    });
-  }
-  return items;
+    }));
 }

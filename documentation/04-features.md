@@ -59,13 +59,19 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 
 ### This Month Cashflow (`/this-month-cashflow`)
 
-**Purpose:** Single-month money in vs out including subscriptions and card bills due.
+**Purpose:** Two running lists, followed by the single-month money in vs out overview.
+
+- **This month** — cash now, plus or minus expected claims and money set aside, less bills due before payday, less bills due after payday. **Next month** — pay, plus or minus what the first list ends on, less commitments, less estimated bills.
+- Bills due after payday use up what is left this month first; the shortfall (or surplus) carries into next month automatically.
+- Lines are typed as `+50 dinner claim` or `phone 80.50`; several lines can be pasted at once. Unticked lines are left out of the sums.
+- **Fill in card bills** replaces only the lines it created earlier: unpaid statements go before or after payday by due date, and open cycles due before the following payday become next month's estimates.
+- **Start <month>** rolls the lists forward after payday, keeping the pay and outgoing commitments for the month after.
 
 | Layer | Location |
 |-------|----------|
-| UI | [webapp/components/tabs/TabThisMonthCashflow.tsx](../webapp/components/tabs/TabThisMonthCashflow.tsx) |
-| APIs | `/api/recurring-subscriptions`, profile/budget via `useAppData` |
-| lib | [webapp/lib/finance/cashflow.ts](../webapp/lib/finance/cashflow.ts) |
+| UI | [TabThisMonthCashflow.tsx](../webapp/components/tabs/TabThisMonthCashflow.tsx), [CashPlanCard.tsx](../webapp/components/cashflow/CashPlanCard.tsx) |
+| APIs | `/api/state` (PATCH, `prefs.cashPlan`), `/api/accounts`, `/api/credit-cards/statements`, `/api/recurring-subscriptions`, profile/budget via `useAppData` |
+| lib | [webapp/lib/cash-plan/plan.ts](../webapp/lib/cash-plan/plan.ts), [card-dues.ts](../webapp/lib/cash-plan/card-dues.ts), [webapp/lib/finance/cashflow.ts](../webapp/lib/finance/cashflow.ts) |
 
 ---
 
@@ -237,7 +243,7 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 
 ### Income Tax (`/tax`)
 
-**Purpose:** One record per Year of Assessment, laid out like the IRAS notice: income lines, deductions (expenses, donations, reliefs), chargeable income, the resident tax computation (YA 2017–2023 and YA 2024+ rates; shown as an estimate next to the notice's figure), rebate and tax payable with its due date. The payment plan is GIRO instalments (built by splitting the tax evenly with the last instalment taking the rounding difference, e.g. 11 × 57.45 + 57.42, then editable) or one payment. The plan table shows amount, paid, balance and status per month.
+**Purpose:** One record per Year of Assessment, laid out like the IRAS notice: income lines, deductions (expenses, donations, reliefs), chargeable income, the resident tax computation (YA 2017–2023 and YA 2024+ rates; shown as an estimate next to the notice's figure), rebate and tax payable with its due date. The payment plan is GIRO instalments (built by splitting the tax evenly with the last instalment taking the rounding difference, e.g. 11 × 60.45 + 57.42, then editable) or one payment. The plan table shows amount, paid, balance and status per month.
 
 Each month's instalment appears on **Recurring** in the **Income Tax** table, where it is recorded like other recurring payments: an ordinary expense in the YA's budget category (e.g. "Tax"), paid from the chosen account, linked by `expenses.tax_instalment_id`. Undo deletes that expense. **Mark paid** instead marks an instalment paid without any transaction (for payments made before using the app); Undo clears the mark. Deleting a YA keeps its payment expenses (unlinked).
 

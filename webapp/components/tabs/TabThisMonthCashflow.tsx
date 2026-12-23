@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DashboardState, RecurringSubscription } from "@/lib/types";
 import { useCardStatements } from "@/hooks/useCardStatements";
+import { CashPlanCard } from "@/components/cashflow/CashPlanCard";
 import { DecimalInput } from "@/components/DecimalInput";
 import { IncludeCheckbox } from "@/components/IncludeCheckbox";
 import {
@@ -64,7 +65,8 @@ export function TabThisMonthCashflow({ state: S, authEnabled = false }: Props) {
   const [included, setIncluded] = useState<Record<RowKey, boolean>>(ALL_INCLUDED);
   const [excludedLoanItems, setExcludedLoanItems] = useState<Set<string>>(new Set());
   const [excludedRecurringItems, setExcludedRecurringItems] = useState<Set<string>>(new Set());
-  const { bundle } = useCardStatements(authEnabled);
+  const cardStatements = useCardStatements(authEnabled);
+  const { bundle } = cardStatements;
 
   const toggleIncluded = (key: RowKey) =>
     setIncluded((p) => ({ ...p, [key]: !p[key] }));
@@ -159,6 +161,8 @@ export function TabThisMonthCashflow({ state: S, authEnabled = false }: Props) {
 
   return (
     <section className="panel on">
+      <CashPlanCard state={S} authEnabled={authEnabled} cardStatements={cardStatements} />
+      <h2>Monthly overview</h2>
       <div className="grid g3" style={{ marginBottom: 12 }}>
         <div className="stat accent">
           <div className="lbl">This month income</div>
