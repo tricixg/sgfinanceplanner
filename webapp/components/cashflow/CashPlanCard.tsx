@@ -10,7 +10,7 @@ import { useAccounts } from "@/hooks/useAccounts";
 import type { useCardStatements } from "@/hooks/useCardStatements";
 import { useCashPlan } from "@/hooks/useCashPlan";
 import { useOutstandingCardStatements } from "@/hooks/useOutstandingCardStatements";
-import { estimatedDues, issuedDues, listPaydays, nextPaydayYm } from "@/lib/cash-plan/card-dues";
+import { estimatedDues, issuedDues, listPaydays, startingYm } from "@/lib/cash-plan/card-dues";
 import {
   planTotals,
   startNextMonth,
@@ -50,7 +50,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
     status,
   } = useCashPlan(
     authEnabled,
-    nextPaydayYm(sgtTodayYmd(), S.salaryCreditDay),
+    startingYm(sgtTodayYmd(), S.salaryCreditDay),
     stableTakeHome(S)
   );
   const { accounts } = useAccounts();
@@ -83,7 +83,19 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
   const setStart = (key: SheetKey, start: number) =>
     update((p) => ({ ...p, [key]: { ...p[key], start } }));
   const setLines = (key: SheetKey, group: LineGroup) => (lines: CashLine[]) =>
-    update((p) => ({ ...p, [key]: { ...p[key], [group]: lines } }));
+    update((p) => {
+      // Card lines are rebuilt from Credit Cards, so a removed one has to be remembered.
+      const removed = p[key][group].flatMap((l) =>
+        l.cardKey && !lines.some((x) => x.cardKey === l.cardKey) ? [l.cardKey] : []
+      );
+      return {
+        ...p,
+        hidden: [...p.hidden, ...removed],
+        [key]: { ...p[key], [group]: lines },
+      };
+    });
+  const lineCount = (p: CashPlan) => p.now.bills.length + p.next.bills.length;
+  const hiddenCount = lineCount(withCards({ ...saved, hidden: [] })) - lineCount(plan);
 
   return (
     <div className="cash-plan">
@@ -91,6 +103,15 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
         <button type="button" className="btn ghost sm" onClick={() => setConfirming(true)}>
           Start {nextMonth}
         </button>
+        {hiddenCount > 0 ? (
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => save((p) => ({ ...p, hidden: [] }))}
+          >
+            Bring back {hiddenCount} card bill{hiddenCount === 1 ? "" : "s"}
+          </button>
+        ) : null}
         <span className="note" role="status">
           {STATUS_TEXT[status]}
         </span>

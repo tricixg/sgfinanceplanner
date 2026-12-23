@@ -10,15 +10,18 @@ import type { CardDue } from "./plan";
 const paydayIn = (ym: string, salaryDay: number) =>
   `${ym}-${String(effectiveCalendarDay(salaryDay, ym)).padStart(2, "0")}`;
 
-/** The payday that ends month `ym`'s list, and the one after it. */
+/**
+ * The payday that splits the lists starting at month `ym`, and the one after it. Next month's
+ * list opens with next month's pay, so December's cash has to last until January's payday.
+ */
 export function listPaydays(ym: string, salaryDay: number): [string, string] {
-  return [paydayIn(ym, salaryDay), paydayIn(addMonthsYm(ym, 1), salaryDay)];
+  return [paydayIn(addMonthsYm(ym, 1), salaryDay), paydayIn(addMonthsYm(ym, 2), salaryDay)];
 }
 
-/** Month of the next payday after `today` (YYYY-MM-DD): where a new list starts. */
-export function nextPaydayYm(today: string, salaryDay: number): string {
+/** Month a new list starts at on `today` (YYYY-MM-DD): the one before the next payday's. */
+export function startingYm(today: string, salaryDay: number): string {
   const ym = today.slice(0, 7);
-  return paydayIn(ym, salaryDay) > today ? ym : addMonthsYm(ym, 1);
+  return paydayIn(ym, salaryDay) > today ? addMonthsYm(ym, -1) : ym;
 }
 
 const dueLabel = (ymd: string) =>

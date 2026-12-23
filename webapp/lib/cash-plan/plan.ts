@@ -16,8 +16,12 @@ export type CashLine = {
   out: boolean;
   /** Unticked lines stay on the list but are left out of the sums. */
   on: boolean;
-  /** Set on lines that come from Credit Cards: amount and name follow the card, only `on` is ours. */
+  /** Set on lines that come from Credit Cards; name and amount follow the card until edited. */
   cardKey?: string;
+  /** The card's own amount, kept next to one typed over it. */
+  cardAmount?: number;
+  ownLabel?: boolean;
+  ownAmount?: boolean;
 };
 
 export type LineGroup = "lines" | "bills";
@@ -34,6 +38,8 @@ export type CashPlan = {
   ym: string;
   now: CashSheet;
   next: CashSheet;
+  /** `cardKey`s of card lines the user removed. */
+  hidden: string[];
 };
 
 export type SheetKey = "now" | "next";
@@ -52,7 +58,7 @@ function emptySheet(start = 0): CashSheet {
 }
 
 export function defaultCashPlan(ym: string, takeHome: number): CashPlan {
-  return { ym, now: emptySheet(), next: emptySheet(money(takeHome)) };
+  return { ym, now: emptySheet(), next: emptySheet(money(takeHome)), hidden: [] };
 }
 
 function normalizeSheet(raw: unknown): CashSheet {
@@ -69,6 +75,9 @@ function normalizeSheet(raw: unknown): CashSheet {
         out: g === "lines" ? Boolean(x.out) : true,
         on: x.on !== false,
         ...(typeof x.cardKey === "string" ? { cardKey: x.cardKey } : {}),
+        ...(x.cardAmount != null ? { cardAmount: money(x.cardAmount) } : {}),
+        ...(x.ownLabel === true ? { ownLabel: true } : {}),
+        ...(x.ownAmount === true ? { ownAmount: true } : {}),
       }));
   }
   return sheet;
@@ -79,7 +88,14 @@ export function normalizeCashPlan(raw: unknown): CashPlan | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.ym !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.ym)) return null;
-  return { ym: r.ym, now: normalizeSheet(r.now), next: normalizeSheet(r.next) };
+  return {
+    ym: r.ym,
+    now: normalizeSheet(r.now),
+    next: normalizeSheet(r.next),
+    hidden: Array.isArray(r.hidden)
+      ? r.hidden.filter((x): x is string => typeof x === "string")
+      : [],
+  };
 }
 
 /** Signed sum of the ticked lines. */
@@ -141,7 +157,8 @@ export type CardDue = {
  * The plan with its card lines brought up to date with the current card amounts, placed by due date: before
  * payday → this month's bills; after it → next month's (an estimate only if it is due before
  * the following payday).
- * Lines typed by hand are never touched; a line that was unticked stays unticked.
+ * Lines typed by hand are never touched. On a card line, a tick, name or amount the user changed
+ * is kept, and a line they removed stays away.
  */
 export function withCardBills(
   plan: CashPlan,
@@ -150,29 +167,41 @@ export function withCardBills(
   followingPayday: string
 ): CashPlan {
   const unticked = new Set<string>();
+  const own = new Map<string, CashLine>();
   const strip = (key: SheetKey, sheet: CashSheet): CashSheet => {
     const out = { ...sheet };
     for (const g of GROUPS) {
-      for (const l of sheet[g]) if (l.cardKey && !l.on) unticked.add(`${key}:${l.cardKey}`);
+      for (const l of sheet[g]) {
+        if (!l.cardKey) continue;
+        if (!l.on) unticked.add(`${key}:${l.cardKey}`);
+        if (l.ownLabel || l.ownAmount) own.set(l.cardKey, l);
+      }
       out[g] = sheet[g].filter((l) => !l.cardKey);
     }
     return out;
   };
   const now = strip("now", plan.now);
   const next = strip("next", plan.next);
-  const toLine = (key: SheetKey, c: CardDue): CashLine => ({
-    id: c.cardKey,
-    label: c.label,
-    amount: money(c.amount),
-    out: true,
-    on: !unticked.has(`${key}:${c.cardKey}`),
-    cardKey: c.cardKey,
-  });
-  for (const c of cards.issued) {
+  const toLine = (key: SheetKey, c: CardDue): CashLine => {
+    const mine = own.get(c.cardKey);
+    return {
+      id: c.cardKey,
+      label: mine?.ownLabel ? mine.label : c.label,
+      amount: mine?.ownAmount ? mine.amount : money(c.amount),
+      out: true,
+      on: !unticked.has(`${key}:${c.cardKey}`),
+      cardKey: c.cardKey,
+      cardAmount: money(c.amount),
+      ...(mine?.ownLabel ? { ownLabel: true } : {}),
+      ...(mine?.ownAmount ? { ownAmount: true } : {}),
+    };
+  };
+  const shown = (c: CardDue) => !plan.hidden.includes(c.cardKey);
+  for (const c of cards.issued.filter(shown)) {
     if (c.due < payday) now.bills.push(toLine("now", c));
     else next.bills.push(toLine("next", c));
   }
-  for (const c of cards.estimated) {
+  for (const c of cards.estimated.filter(shown)) {
     if (c.due < payday) now.bills.push(toLine("now", c));
     else if (c.due < followingPayday) next.bills.push(toLine("next", c));
   }
@@ -181,14 +210,15 @@ export function withCardBills(
 
 /**
  * Payday has come: next month's list becomes this month's. Cash is what was left plus the new
- * pay, so the amount left is the same as it was forecast. Card bills already taken off the cash stay as
- * unticked lines, so one whose payment isn't recorded yet is not counted twice. The new next
- * month repeats the pay and the outgoing commitments; its bills start empty.
+ * pay, so the amount left is the same as it was forecast. Card bills already taken off the cash
+ * stay as unticked lines, so one whose payment isn't recorded yet is not counted twice. The new
+ * next month repeats the pay and the outgoing commitments; its bills start empty.
  */
 export function startNextMonth(plan: CashPlan): CashPlan {
   const start = roundMoney(sheetTotals(plan.now).left + plan.next.start);
   const shortfall = Math.max(0, roundMoney(-start));
   return {
+    ...plan,
     ym: addMonthsYm(plan.ym, 1),
     now: {
       start: Math.max(0, start),
