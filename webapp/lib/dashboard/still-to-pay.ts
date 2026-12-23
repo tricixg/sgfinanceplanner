@@ -35,8 +35,7 @@ export function latestCardDues(
     .map((s) => ({
       statement: s,
       amount: roundMoney(Math.max(0, s.outstandingBalance - s.balanceTransferPortion)),
-    }))
-    .filter((x) => x.amount > 0.01);
+    }));
 }
 
 /**
@@ -50,6 +49,7 @@ export function cardUpcomingItems(
 ): CardUpcomingItem[] {
   const ym = today.slice(0, 7);
   return latestCardDues(statements)
+    .filter(({ amount }) => amount > 0.01)
     .filter(({ statement: s }) => s.paymentDueDate.slice(0, 7) === ym || s.paymentDueDate < today)
     .map(({ statement: s, amount }) => ({
       key: `card:${s.id}`,

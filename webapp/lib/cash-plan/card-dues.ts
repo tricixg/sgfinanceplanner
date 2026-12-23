@@ -26,15 +26,19 @@ const dueLabel = (ymd: string) =>
 
 /**
  * Unpaid statements, one per card: the statement due as keyed in on Credit Cards, after cashback,
- * less payments recorded and any balance transfer carrying over.
+ * less payments recorded. A balance transfer carrying over is kept apart in `bt`.
  */
 export function issuedDues(statements: Parameters<typeof latestCardDues>[0]): CardDue[] {
-  return latestCardDues(statements).map(({ statement: s, amount }) => ({
-    cardKey: `statement:${s.creditCardKey}:${s.statementCloseDate}`,
-    label: `${s.cardName} · due ${dueLabel(s.paymentDueDate)}`,
-    amount,
-    due: s.paymentDueDate,
-  }));
+  return latestCardDues(statements)
+    .filter(({ statement: s }) => s.outstandingBalance > 0.01)
+    .map(({ statement: s, amount }) => ({
+      card: s.creditCardKey,
+      bt: s.balanceTransferPortion,
+      cardKey: `statement:${s.creditCardKey}:${s.statementCloseDate}`,
+      label: `${s.cardName} · due ${dueLabel(s.paymentDueDate)}`,
+      amount,
+      due: s.paymentDueDate,
+    }));
 }
 
 /**
@@ -47,10 +51,13 @@ export function estimatedDues(
 ): CardDue[] {
   return openCycles.flatMap((c) => {
     const card = cards.find((x) => x.id === c.creditCardKey);
-    const amount = roundMoney(c.newSpend + c.interestEstimate);
-    if (!card || amount <= 0.01) return [];
+    const bt = c.balanceTransferSpend ?? 0;
+    const amount = roundMoney(Math.max(0, c.newSpend + c.interestEstimate - bt));
+    if (!card || amount + bt <= 0.01) return [];
     return [
       {
+        card: c.creditCardKey,
+        bt,
         cardKey: `cycle:${c.creditCardKey}:${c.statementCloseDate}`,
         label: `${c.cardName} · spent so far`,
         amount,

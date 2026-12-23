@@ -19,6 +19,9 @@ export type CashLine = {
   on: boolean;
   /** Set on lines that come from Credit Cards: amount and name follow the card, only `on` is ours. */
   cardKey?: string;
+  /** The card a card line belongs to, and the balance transfer on it (counted or not). */
+  card?: string;
+  bt?: number;
 };
 
 export type LineGroup = "lines" | "bills" | "late";
@@ -36,6 +39,8 @@ export type CashPlan = {
   ym: string;
   now: CashSheet;
   next: CashSheet;
+  /** Cards whose balance transfer is counted in the bill; left out by default. */
+  withBt: string[];
 };
 
 export type SheetKey = "now" | "next";
@@ -54,7 +59,7 @@ function emptySheet(start = 0): CashSheet {
 }
 
 export function defaultCashPlan(ym: string, takeHome: number): CashPlan {
-  return { ym, now: emptySheet(), next: emptySheet(money(takeHome)) };
+  return { ym, now: emptySheet(), next: emptySheet(money(takeHome)), withBt: [] };
 }
 
 function normalizeSheet(raw: unknown): CashSheet {
@@ -71,6 +76,8 @@ function normalizeSheet(raw: unknown): CashSheet {
         out: g === "lines" ? Boolean(x.out) : true,
         on: x.on !== false,
         ...(typeof x.cardKey === "string" ? { cardKey: x.cardKey } : {}),
+        ...(typeof x.card === "string" ? { card: x.card } : {}),
+        ...(money(x.bt) > 0 ? { bt: money(x.bt) } : {}),
       }));
   }
   return sheet;
@@ -81,7 +88,14 @@ export function normalizeCashPlan(raw: unknown): CashPlan | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.ym !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.ym)) return null;
-  return { ym: r.ym, now: normalizeSheet(r.now), next: normalizeSheet(r.next) };
+  return {
+    ym: r.ym,
+    now: normalizeSheet(r.now),
+    next: normalizeSheet(r.next),
+    withBt: Array.isArray(r.withBt)
+      ? r.withBt.filter((x): x is string => typeof x === "string")
+      : [],
+  };
 }
 
 /** Signed sum of the ticked lines. */
@@ -137,8 +151,11 @@ export function parseLine(text: string, defaultOut: boolean): CashLine | null {
 
 export type CardDue = {
   cardKey: string;
+  card: string;
   label: string;
+  /** Without the balance transfer. */
   amount: number;
+  bt: number;
   due: string;
 };
 
@@ -168,10 +185,12 @@ export function withCardBills(
   const toLine = (key: SheetKey, c: CardDue): CashLine => ({
     id: c.cardKey,
     label: c.label,
-    amount: money(c.amount),
+    amount: money(c.amount + (plan.withBt.includes(c.card) ? c.bt : 0)),
     out: true,
     on: !unticked.has(`${key}:${c.cardKey}`),
     cardKey: c.cardKey,
+    card: c.card,
+    ...(c.bt > 0 ? { bt: c.bt } : {}),
   });
   for (const c of cards.issued) {
     if (c.due < payday) now.bills.push(toLine("now", c));
@@ -188,14 +207,15 @@ export function withCardBills(
  * Payday has come: next month's list becomes this month's. Cash is what was left before the
  * after-payday bills plus the new pay, and those bills move into this month's bills, so the
  * amount left is the same as it was forecast. Card bills already taken off the cash stay as
- * unticked lines, so one whose payment isn't recorded yet is not counted twice. The new next month repeats the pay and the
- * outgoing commitments; its bills start empty.
+ * unticked lines, so one whose payment isn't recorded yet is not counted twice. The new next
+ * month repeats the pay and the outgoing commitments; its bills start empty.
  */
 export function startNextMonth(plan: CashPlan): CashPlan {
   const { afterBills } = sheetTotals(plan.now);
   const start = roundMoney(afterBills + plan.next.start);
   const shortfall = Math.max(0, roundMoney(-start));
   return {
+    ...plan,
     ym: addMonthsYm(plan.ym, 1),
     now: {
       start: Math.max(0, start),

@@ -8930,3 +8930,13 @@ button.cash-plan-sign {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.cash-plan-bt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  min-height: 24px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+}

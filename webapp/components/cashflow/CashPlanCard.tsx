@@ -85,6 +85,17 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
   const setLines = (key: SheetKey, group: LineGroup) => (lines: CashLine[]) =>
     update((p) => ({ ...p, [key]: { ...p[key], [group]: lines } }));
 
+  const bt = {
+    withBt: plan.withBt,
+    onToggleBt: (card: string) =>
+      update((p) => ({
+        ...p,
+        withBt: p.withBt.includes(card)
+          ? p.withBt.filter((c) => c !== card)
+          : [...p.withBt, card],
+      })),
+  };
+
   return (
     <div className="cash-plan">
       <div className="cash-plan-bar">
@@ -166,6 +177,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             title="Bills due before payday"
             lines={plan.now.bills}
             onChange={setLines("now", "bills")}
+            {...bt}
             defaultOut
             placeholder="250 card bill"
           />
@@ -174,6 +186,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             title="Bills due after payday"
             lines={plan.now.late}
             onChange={setLines("now", "late")}
+            {...bt}
             defaultOut
             placeholder="80 phone bill"
           />
@@ -213,6 +226,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             title="Estimated bills"
             lines={plan.next.bills}
             onChange={setLines("next", "bills")}
+            {...bt}
             defaultOut
             placeholder="120 insurance"
           />
