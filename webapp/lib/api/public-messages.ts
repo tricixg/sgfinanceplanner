@@ -167,6 +167,7 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "Location name is required",
   "Location not found",
   "Missing CSV file (field: file)",
+  "Month-end job finished with failures",
   "No partner linked",
   "No payment to undo",
   "No target account available",

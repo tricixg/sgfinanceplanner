@@ -1,14 +1,18 @@
 /**
  * Error tracking, option B (OPS-002): one JSON line per server error in the
  * Vercel function logs, easy to search and alert on (`"event":"server_error"`).
- * No external service.
+ * No error-tracking service; alerts go out through the app's own Telegram bot.
  *
  * Privacy: only the scope, a scrubbed message, the error code/digest, the HTTP
  * method and the path WITHOUT its query string are logged. Request bodies,
  * headers and cookies are never included. Emails, ids, tokens and numbers
  * (amounts, balances) are replaced in the message and path.
+ *
+ * Alerts (OPS-01): when ALERT_TELEGRAM_CHAT_ID is set, the same scrubbed fields are
+ * also sent to the owner on Telegram (see alerts.ts).
  */
 
+import { alertConfig, alertForServerError, runInBackground } from "@/lib/observability/alerts";
 import { currentRequestId } from "@/lib/observability/request-context";
 import { isValidRequestId } from "@/lib/observability/request-id";
 
@@ -49,7 +53,8 @@ export function scrubPath(path: string): string {
     .slice(0, 200);
 }
 
-export function serverErrorLine(event: ServerErrorEvent, now: Date = new Date()): string {
+/** The scrubbed fields of one server_error line, in log order. */
+export function serverErrorFields(event: ServerErrorEvent, now: Date = new Date()): Record<string, string> {
   const line: Record<string, string> = {
     level: "error",
     event: "server_error",
@@ -67,11 +72,29 @@ export function serverErrorLine(event: ServerErrorEvent, now: Date = new Date())
   if (requestId && isValidRequestId(requestId)) line.requestId = requestId;
   const env = process.env.VERCEL_ENV;
   if (env) line.env = env;
-  return JSON.stringify(line);
+  return line;
+}
+
+export function serverErrorLine(event: ServerErrorEvent, now: Date = new Date()): string {
+  return JSON.stringify(serverErrorFields(event, now));
 }
 
 export function logServerError(event: ServerErrorEvent): void {
-  console.error(serverErrorLine(event));
+  const f = serverErrorFields(event);
+  console.error(JSON.stringify(f));
+  if (!alertConfig()) return;
+  runInBackground(
+    () =>
+      alertForServerError({
+        scope: f.scope!,
+        message: f.message!,
+        code: f.code,
+        method: f.method,
+        path: f.path,
+        requestId: f.requestId,
+        env: f.env,
+      }) ?? Promise.resolve()
+  );
 }
 
 /** Message and code from anything thrown or returned as an error. */
