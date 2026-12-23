@@ -54,6 +54,16 @@ export function tapText(exp: TapExpense, accountName: string | null, heading: st
 
 export const REVIEW_HEADING = "Apple Pay tap saved. Is this right?";
 
+/** Sent when a tap is skipped as a repeat, so a real second purchase isn't lost silently. */
+export function repeatText(exp: TapExpense): string {
+  return [
+    "Apple Pay sent the same tap twice, so it was saved once.",
+    "",
+    `S$${exp.amount.toFixed(2)} at ${exp.note}`,
+    "If you did pay twice, add the second one by hand.",
+  ].join("\n");
+}
+
 export function reviewButtons(exp: TapExpense): InlineButton[][] {
   return [
     [
