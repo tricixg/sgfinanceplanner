@@ -2,15 +2,29 @@ import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import {
+  PAYMENT_ALREADY_UNDONE,
   recordCardStatementPayment,
   undoCardStatementPayment,
 } from "@/lib/credit-cards/card-statements/pay";
+import { parseClientRequestId } from "@/lib/api/idempotency";
 import { loadCreditCards } from "@/lib/credit-cards/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 type Params = { params: Promise<{ id: string }> };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Refused because the data moved on (stale page, already undone, older payment). */
+function isConflict(msg: string): boolean {
+  return (
+    msg === PAYMENT_ALREADY_UNDONE ||
+    msg.includes("has changed since") ||
+    msg.includes("can't be undone automatically") ||
+    msg.startsWith("Can't undo this payment")
+  );
+}
 
 export const POST = withRequestId(async function POST(req: NextRequest, { params }: Params) {
   if (!isSupabaseAuthConfigured()) {
@@ -21,7 +35,7 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
   if ("response" in auth) return auth.response;
   const { id } = await params;
 
-  let body: { amount?: number; financialAccountId?: string };
+  let body: { amount?: number; financialAccountId?: string; clientRequestId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -29,6 +43,10 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
   }
 
   const { amount, financialAccountId } = body;
+  const clientRequestId = parseClientRequestId(body.clientRequestId);
+  if (clientRequestId && typeof clientRequestId === "object") {
+    return NextResponse.json({ error: clientRequestId.error }, { status: 400 });
+  }
   if (
     amount == null ||
     !Number.isFinite(amount) ||
@@ -67,7 +85,8 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
       card,
       id,
       amount,
-      financialAccountId
+      financialAccountId,
+      { clientRequestId }
     );
 
     console.info("[api/credit-cards/statements] POST pay", { id });
@@ -78,13 +97,15 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
       msg.startsWith("Insufficient balance") ||
       msg.includes("Payment exceeds outstanding")
         ? 400
-        : 500;
+        : isConflict(msg)
+          ? 409
+          : 500;
     console.error("[api/credit-cards/statements] POST pay failed", msg);
     return apiError("api/credit-cards/statements/[id]/pay", msg, { status, fallback: "Payment failed" });
   }
 });
 
-export const DELETE = withRequestId(async function DELETE(_req: NextRequest, { params }: Params) {
+export const DELETE = withRequestId(async function DELETE(req: NextRequest, { params }: Params) {
   if (!isSupabaseAuthConfigured()) {
     return NextResponse.json({ error: "Auth not configured" }, { status: 503 });
   }
@@ -113,12 +134,23 @@ export const DELETE = withRequestId(async function DELETE(_req: NextRequest, { p
       return NextResponse.json({ error: "Card not found" }, { status: 404 });
     }
 
-    await undoCardStatementPayment(supabase, auth.user.id, card, id);
+    // The payment the user saw (the statement's linked cash transaction), so a
+    // second click can't undo an earlier payment too.
+    const paymentTransactionId = req.nextUrl.searchParams.get("paymentTransactionId");
+    if (paymentTransactionId && !UUID_RE.test(paymentTransactionId)) {
+      return NextResponse.json({ error: "Invalid paymentTransactionId" }, { status: 400 });
+    }
+    await undoCardStatementPayment(supabase, auth.user.id, card, id, {
+      paymentSavingsTransactionId: paymentTransactionId || null,
+    });
     console.info("[api/credit-cards/statements] DELETE pay", { id });
     return NextResponse.json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Undo payment failed";
     console.error("[api/credit-cards/statements] DELETE pay failed", msg);
-    return apiError("api/credit-cards/statements/[id]/pay", msg, { fallback: "Undo payment failed" });
+    return apiError("api/credit-cards/statements/[id]/pay", msg, {
+      status: isConflict(msg) ? 409 : 500,
+      fallback: "Undo payment failed",
+    });
   }
 });

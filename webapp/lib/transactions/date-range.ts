@@ -1,3 +1,5 @@
+import { sgtDayStartIso, sgtNextDayStartIso } from "@/lib/time/sgt";
+
 /** Inclusive calendar-day bounds for transaction history filters (YYYY-MM-DD). */
 export type DateRangeFilter = {
   dateFrom?: string;
@@ -40,13 +42,16 @@ export function parseDateRangeFilter(
   return range;
 }
 
-/** Lower bound for savings `occurred_at` (timestamptz), inclusive. */
+/**
+ * Lower bound for savings `occurred_at` (timestamptz), inclusive: the start of
+ * `dateFrom` in Singapore time. Calendar days in this app are Singapore days,
+ * so a deposit at 07:00 SGT on the 1st belongs to the 1st, not the day before.
+ */
 export function savingsOccurredAtLowerBound(dateFrom: string): string {
-  return `${dateFrom}T00:00:00.000Z`;
+  return sgtDayStartIso(dateFrom);
 }
 
-/** Upper bound for savings `occurred_at` (exclusive next-day midnight UTC). */
+/** Upper bound for savings `occurred_at`, exclusive: the start of the Singapore day after `dateTo`. */
 export function savingsOccurredAtUpperBoundExclusive(dateTo: string): string {
-  const [y, m, d] = dateTo.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString();
+  return sgtNextDayStartIso(dateTo);
 }

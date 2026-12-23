@@ -100,6 +100,8 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 092 | `092_content_tracker.sql` | Content tracker: `content_jobs`, `content_videos`, `content_payouts` |
 | 093 | `093_content_commissions.sql` | `content_commissions`: weekly Shopee affiliate commission |
 | 094 | `094_content_job_brand.sql` | `content_jobs.brand`, for earnings per brand |
+| 095 | `095_invite_responses.sql` | `decline_partner_invite(invite_id)`; invitees respond only through functions |
+| 096 | `096_card_statement_payments.sql` | `card_statement_payments` (one row per card payment, with its balance-transfer split and request key); `card_statement_credits.bt_allocations`; `card_statement_pay` / `card_statement_undo_payment` / `card_statement_apply_credit` / `card_statement_reverse_credit` do each card payment, undo or credit in one transaction (see [07](./07-credit-cards-and-statements.md#statement-payment)) |
 
 ---
 
@@ -111,7 +113,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | **Household member** | `households`, `savings_pools`, shared goals | `is_household_member(household_id)` |
 | **Split ledger** | `savings_transactions` | Personal account OR pool membership |
 | **Household membership** | `household_members` | Members read their household; a user may read and delete their own row. **No client insert/update** (066) — rows are written only by the `security definer` functions below |
-| **Partner invites** | `partner_invites` | Inviter full access, but only for a household they belong to (066); invitee can read/respond to pending invites addressed to their email |
+| **Partner invites** | `partner_invites` | Inviter full access, but only for a household they belong to (066); invitee can read pending invites addressed to their email and responds only through the functions below (095) |
 
 **Helper functions** (003, `security definer`):
 
@@ -122,6 +124,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 
 - `public.create_solo_household()` — creates the caller's solo household and owner membership (idempotent; returns the household id). Used by `ensureUserHousehold` in `lib/household/bootstrap.ts`; the service-role path used when unlinking a partner still inserts directly.
 - `public.accept_partner_invite(invite_id uuid)` — in one transaction: locks the invite, checks it is `pending` and addressed to `auth.jwt()->>'email'`, checks the inviter still belongs to the household, moves the caller's membership, marks the invite `accepted` and cancels the caller's own other pending invites. Raises `invite_not_found` / `household_full` / `not_authenticated`. Called by `POST /api/partner/invites/[id]` (`action: accept`) via `lib/household/accept-invite.ts`.
+- `public.decline_partner_invite(invite_id uuid)` (095) — marks a pending invite addressed to the caller's email `declined`. Called by the same route (`action: decline`).
 - Trigger `household_members_limit` (`enforce_household_member_limit()`) — rejects a third member (`household_full`), serialised per household with an advisory lock; applies to service-role writes too.
 
 ---
@@ -201,6 +204,7 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | `financial_accounts` | `account_type` cash\|credit_card, `savings_account_id`, `card_key` | Pay-from targets |
 | `credit_cards` | `card_key`, `statement_day`, `payment_due_day`, `financial_account_id`, rewards json | Card config |
 | `card_statements` | cycle dates, `actual_amount`, `amount_includes_prior_balance`, `tracked_amount`, `amount_paid`, `payment_savings_transaction_id` | Billing cycles |
+| `card_statement_payments` | `card_statement_id`, `amount`, `savings_transaction_id`, `bt_allocations`, `client_request_id`, `undone_at` | Each statement payment and its balance-transfer split (096) |
 
 ### Debt
 

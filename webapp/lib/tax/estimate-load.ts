@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { roundCents } from "@/lib/tax/calc";
+import { sgtDayStartIso, sgtNextDayStartIso, sgtYmOfStored } from "@/lib/time/sgt";
 import type { EstimateCategory, EstimateExtra } from "@/lib/tax/estimate";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
 
@@ -33,8 +34,10 @@ export async function loadEstimateCategories(
       .eq("user_id", userId)
       .eq("kind", "deposit")
       .not("income_category_id", "is", null)
-      .gte("occurred_at", `${year}-01-01T00:00:00`)
-      .lte("occurred_at", `${year}-12-31T23:59:59`)
+      // Singapore calendar year (FIN-04): a deposit at 07:00 SGT on 1 January
+      // is 23:00 UTC on 31 December and belongs to the new year of assessment.
+      .gte("occurred_at", sgtDayStartIso(`${year}-01-01`))
+      .lt("occurred_at", sgtNextDayStartIso(`${year}-12-31`))
       .order("occurred_at")
       .order("id")
       .range(rFrom, rTo)
@@ -49,7 +52,8 @@ export async function loadEstimateCategories(
     const id = String(r.income_category_id);
     totals.set(id, (totals.get(id) ?? 0) + amt);
     const set = months.get(id) ?? new Set<string>();
-    set.add(String(r.occurred_at).slice(0, 7));
+    const ym = sgtYmOfStored(String(r.occurred_at ?? ""));
+    if (ym != null) set.add(ym);
     months.set(id, set);
   }
 
