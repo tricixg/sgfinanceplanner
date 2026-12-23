@@ -1,21 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
 import { restoreOtherLoanDrawDown } from "@/lib/other-loans/pay";
-import { deleteExpenseWithLedger } from "@/lib/expenses/expense-write";
-import { deleteBudgetTransaction, getBudgetTransactionById } from "@/lib/budget/transactions";
+import { getBudgetTransactionById } from "@/lib/budget/transactions";
 import {
   applyReimbursementCreditToStatement,
   previewStatementOutstanding,
-  reverseStatementCreditByLedgerRecord,
   syncStatementAfterPaymentTransactionDelete,
   undoCardPaymentBySavingsTransaction,
+  interestForReimbursementCredits,
 } from "@/lib/credit-cards/card-statements/pay";
 import { deleteSavingsTransaction, getSavingsTransactionById } from "@/lib/savings/ledger";
 import { mapExpense, mapTransaction } from "@/lib/savings/db-mappers";
 import { mapBudgetTransaction } from "@/lib/budget/mappers";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
 import { applyReimbursementBudgetImpact } from "@/lib/transactions/reimburse-budget-impact";
-import { syncSettlementAfterDepositDelete } from "@/lib/travel/settlement-sync";
+import { syncSettlementAfterDepositDelete, syncSettlementAfterExpenseDelete } from "@/lib/travel/settlement-sync";
 import { formatReimbursementNote } from "@/lib/transactions/reimbursement-note";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
 import { findIncomeCategoryBySlug, verifyIncomeCategory } from "@/lib/income/load";
@@ -30,12 +29,16 @@ export function normalizeRecordType(v: string): TransactionRecordType | null {
   return v === "expense" || v === "savings" || v === "budget" ? v : null;
 }
 
-async function deleteLinkedReimbursements(
+/** Migration that adds transaction_delete_with_reimbursements. */
+export const TRANSACTION_DELETE_MIGRATION = "100_transaction_delete_with_reimbursements.sql";
+
+/** Ledger rows recorded as reimbursements of this transaction. Reads only. */
+async function linkedReimbursementRecords(
   supabase: SupabaseClient,
   userId: string,
   recordType: TransactionRecordType,
   id: string
-): Promise<void> {
+): Promise<{ recordType: "savings" | "budget"; recordId: string }[]> {
   const [savingsLinks, budgetLinks] = await Promise.all([
     supabase
       .from("savings_transactions")
@@ -54,18 +57,10 @@ async function deleteLinkedReimbursements(
   if (savingsLinks.error) throw new Error(savingsLinks.error.message);
   if (budgetLinks.error) throw new Error(budgetLinks.error.message);
 
-  for (const row of savingsLinks.data ?? []) {
-    const before = await getSavingsTransactionById(supabase, userId, String(row.id));
-    await deleteBenefitClaimByLedgerRecord(supabase, userId, "savings", String(row.id));
-    await reverseStatementCreditByLedgerRecord(supabase, userId, "savings", String(row.id));
-    await deleteSavingsTransaction(supabase, userId, String(row.id));
-    if (before) await syncSettlementAfterDepositDelete(supabase, userId, before);
-  }
-  for (const row of budgetLinks.data ?? []) {
-    await deleteBenefitClaimByLedgerRecord(supabase, userId, "budget", String(row.id));
-    await reverseStatementCreditByLedgerRecord(supabase, userId, "budget", String(row.id));
-    await deleteBudgetTransaction(supabase, userId, String(row.id));
-  }
+  return [
+    ...(savingsLinks.data ?? []).map((r) => ({ recordType: "savings" as const, recordId: String(r.id) })),
+    ...(budgetLinks.data ?? []).map((r) => ({ recordType: "budget" as const, recordId: String(r.id) })),
+  ];
 }
 
 export async function deleteTransactionWithLedger(
@@ -74,16 +69,48 @@ export async function deleteTransactionWithLedger(
   recordType: TransactionRecordType,
   id: string
 ): Promise<void> {
-  await deleteLinkedReimbursements(supabase, userId, recordType, id);
+  // The reimbursements linked to this transaction (benefit claims, card
+  // statement credits, ledger rows and balances) and, for an expense or card
+  // row, the transaction itself go in one database transaction: refused as a
+  // whole if any step can't be done (migration 100).
+  const linked = await linkedReimbursementRecords(supabase, userId, recordType, id);
+  const creditInterest = await interestForReimbursementCredits(supabase, userId, linked);
+  const result = await callLedgerRpc<{
+    reimbursements?: Record<string, unknown>[];
+    expense?: Record<string, unknown>;
+  }>(
+    supabase,
+    "transaction_delete_with_reimbursements",
+    {
+      p_user_id: userId,
+      p_record_type: recordType,
+      p_record_id: id,
+      p_credit_interest: creditInterest,
+    },
+    TRANSACTION_DELETE_MIGRATION
+  );
+
+  // Travel settlements matched to a deleted deposit follow it (separate step).
+  for (const row of result.reimbursements ?? []) {
+    await syncSettlementAfterDepositDelete(supabase, userId, mapTransaction(row));
+  }
 
   if (recordType === "expense") {
-    // Same steps as DELETE /api/expenses/[id]: reverse ledger rows, delete the
-    // expense, restore loan / other loan / BNPL / fund — one database
-    // transaction, refused as a whole if any step can't be done.
-    const result = await deleteExpenseWithLedger(supabase, userId, id);
-    if (!result) throw new Error("Not found");
+    if (result.expense) {
+      const deleted = mapExpense(result.expense as Parameters<typeof mapExpense>[0]);
+      await syncSettlementAfterExpenseDelete(supabase, userId, {
+        id: deleted.id,
+        amount: deleted.amount,
+        category: deleted.category,
+        note: deleted.note ?? "",
+        spentAt: deleted.spentAt,
+        financialAccountId: deleted.financialAccountId ?? null,
+      });
+    }
     return;
   }
+
+  if (recordType === "budget") return;
 
   if (recordType === "savings") {
     const existing = await getSavingsTransactionById(supabase, userId, id);
@@ -129,10 +156,6 @@ export async function deleteTransactionWithLedger(
     return;
   }
 
-  const existing = await getBudgetTransactionById(supabase, userId, id);
-  if (!existing) throw new Error("Not found");
-  await deleteBenefitClaimByLedgerRecord(supabase, userId, "budget", id);
-  await deleteBudgetTransaction(supabase, userId, id);
 }
 
 export async function reimburseTransactionWithLedger(
