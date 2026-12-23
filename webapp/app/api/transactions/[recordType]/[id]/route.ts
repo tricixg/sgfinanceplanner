@@ -8,10 +8,14 @@ import {
   getSavingsTransactionById,
 } from "@/lib/savings/ledger";
 import { isPaymentChannel } from "@/lib/expenses/payment-channel";
-import { mapExpense } from "@/lib/savings/db-mappers";
 import { budgetLinePatchForCategoryEdit } from "@/lib/expenses/budget-line-link";
 import { deleteTransactionWithLedger } from "@/lib/transactions/actions";
-import { isExpenseDeleteBlocked } from "@/lib/expenses/expense-write";
+import {
+  isExpenseDeleteBlocked,
+  isExpenseEditRefusal,
+  updateExpenseWithLedger,
+  type ExpenseEditPatch,
+} from "@/lib/expenses/expense-write";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 type Params = { params: Promise<{ recordType: string; id: string }> };
@@ -62,10 +66,10 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
     if (body.paymentChannel != null && !isPaymentChannel(body.paymentChannel)) {
       return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
     }
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const patch: ExpenseEditPatch = {};
     if (typeof body.category === "string") patch.category = body.category;
     if (typeof body.note === "string") patch.note = body.note;
-    if (body.paymentChannel !== undefined) patch.payment_channel = body.paymentChannel;
+    if (body.paymentChannel !== undefined) patch.payment_channel = body.paymentChannel as string | null;
     const spentAt = toYmdOrNull(body.spentAt);
     if (spentAt) patch.spent_at = spentAt;
     const spentTime = toTimeOrNull(body.spentTime);
@@ -83,16 +87,18 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
       }
     }
 
-    const { data, error } = await supabase
-      .from("expenses")
-      .update(patch)
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .select("*")
-      .maybeSingle();
-    if (error) return apiError("api/transactions/[recordType]/[id]", error);
-    if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    return NextResponse.json({ item: mapExpense(data) });
+    // The expense and its cash withdrawal / card ledger row change together (DATA-05).
+    let item: Awaited<ReturnType<typeof updateExpenseWithLedger>>;
+    try {
+      item = await updateExpenseWithLedger(supabase, user.id, id, patch);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return apiError("api/transactions/[recordType]/[id]", e, {
+        status: isExpenseEditRefusal(msg) ? 400 : 500,
+      });
+    }
+    if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ item });
   }
 
   if (recordType === "savings") {
