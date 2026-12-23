@@ -26,7 +26,6 @@ function sample(): CashPlan {
       lines: parse(["2000 home", "600", "1000 BT"], true),
       bills: parse(["telco 800", "1200.5 uob", "400 insurance", "tax 60.45"], true),
     },
-    withBt: [],
   };
 }
 
@@ -91,12 +90,12 @@ describe("card bills", () => {
     expect([payday, following]).toEqual(["2026-12-25", "2027-01-25"]);
     const cards = {
       issued: [
-        { cardKey: "a", card: "a", bt: 0, label: "A", amount: 10, due: "2026-12-24" },
-        { cardKey: "b", card: "b", bt: 0, label: "B", amount: 20, due: "2026-12-28" },
+        { cardKey: "a", label: "A", amount: 10, due: "2026-12-24" },
+        { cardKey: "b", label: "B", amount: 20, due: "2026-12-28" },
       ],
       estimated: [
-        { cardKey: "c", card: "c", bt: 0, label: "C", amount: 30, due: "2027-01-24" },
-        { cardKey: "d", card: "d", bt: 0, label: "D", amount: 40, due: "2027-01-28" },
+        { cardKey: "c", label: "C", amount: 30, due: "2027-01-24" },
+        { cardKey: "d", label: "D", amount: 40, due: "2027-01-28" },
       ],
     };
     const once = withCardBills(sample(), cards, payday, following);
@@ -120,30 +119,28 @@ describe("card bills", () => {
       paymentDueDate: "2026-12-20", outstandingBalance: 300.5, balanceTransferPortion: 100,
     };
     expect(issuedDues([statement])).toEqual([
-      { card: "k", bt: 100, cardKey: "statement:k:2026-11-28", label: "K · due 20 Dec", amount: 200.5, due: "2026-12-20" },
+      { cardKey: "statement:k:2026-11-28", label: "K · due 20 Dec", amount: 200.5, due: "2026-12-20" },
     ]);
   });
 
-  it("leaves the balance transfer out unless that card counts it", () => {
-    const cards = {
-      issued: [{ cardKey: "s", card: "k", label: "K", amount: 0, bt: 500, due: "2026-12-20" }],
-      estimated: [{ cardKey: "c", card: "k", label: "K", amount: 40, bt: 60, due: "2027-01-20" }],
+  it("leaves out a balance transfer, and a card with nothing else on it", () => {
+    const cycle = {
+      creditCardId: "1", creditCardKey: "k", cardName: "K", statementCloseDate: "2026-12-28",
+      cycleStartDate: "", cycleEndDate: "", carriedForward: 0, newSpend: 100, interestEstimate: 0,
+      estimatedTotal: 100, daysLeftInCycle: 5,
     };
-    const amounts = (withBt: string[]) => {
-      const p = withCardBills({ ...sample(), withBt }, cards, ...listPaydays("2026-12", 25));
-      return [p.now.bills.at(-1)!.amount, p.next.bills.at(-1)!.amount];
-    };
-    expect(amounts([])).toEqual([0, 40]);
-    expect(amounts(["k"])).toEqual([500, 100]);
+    const card = [{ id: "k", paymentDueDay: 24 }];
+    expect(estimatedDues([{ ...cycle, balanceTransferSpend: 60 }], card)[0]!.amount).toBe(40);
+    expect(estimatedDues([{ ...cycle, balanceTransferSpend: 100 }], card)).toEqual([]);
   });
 
   it("does not count unrecorded card payments twice after starting the next month", () => {
     const cards = {
       issued: [
-        { cardKey: "a", card: "a", bt: 0, label: "A", amount: 10, due: "2026-12-24" },
-        { cardKey: "b", card: "b", bt: 0, label: "B", amount: 20, due: "2026-12-28" },
+        { cardKey: "a", label: "A", amount: 10, due: "2026-12-24" },
+        { cardKey: "b", label: "B", amount: 20, due: "2026-12-28" },
       ],
-      estimated: [{ cardKey: "c", card: "c", bt: 0, label: "C", amount: 30, due: "2027-01-24" }],
+      estimated: [{ cardKey: "c", label: "C", amount: 30, due: "2027-01-24" }],
     };
     const before = withCardBills(sample(), cards, ...listPaydays("2026-12", 25));
     const after = withCardBills(startNextMonth(before), cards, ...listPaydays("2027-01", 25));
@@ -160,7 +157,7 @@ describe("card bills", () => {
       estimatedTotal: 540, daysLeftInCycle: 5,
     };
     expect(estimatedDues([cycle], [{ id: "k", paymentDueDay: 24 }])).toEqual([
-      { card: "k", bt: 0, cardKey: "cycle:k:2026-12-28", label: "K · spent so far", amount: 40, due: "2027-01-24" },
+      { cardKey: "cycle:k:2026-12-28", label: "K · spent so far", amount: 40, due: "2027-01-24" },
     ]);
   });
 });

@@ -19,13 +19,10 @@ type LinesProps = {
   twoWay?: boolean;
   defaultOut: boolean;
   placeholder: string;
-  /** Cards whose balance transfer is counted, and the switch for it. */
-  withBt?: readonly string[];
-  onToggleBt?: (card: string) => void;
 };
 
 /** An editable list with a one-box "amount and name" entry at the bottom. */
-export function CashLines({ title, lines, onChange, twoWay, defaultOut, placeholder, withBt, onToggleBt }: LinesProps) {
+export function CashLines({ title, lines, onChange, twoWay, defaultOut, placeholder }: LinesProps) {
   const [draft, setDraft] = useState("");
   const [invalid, setInvalid] = useState(false);
   const patch = (id: string, p: Partial<CashLine>) =>
@@ -56,19 +53,7 @@ export function CashLines({ title, lines, onChange, twoWay, defaultOut, placehol
               ariaLabel={`Count ${name}`}
             />
             {l.cardKey ? (
-              <span className="cash-plan-label">
-                {l.label}
-                {l.bt && l.card && onToggleBt ? (
-                  <label className="cash-plan-bt">
-                    <input
-                      type="checkbox"
-                      checked={!withBt?.includes(l.card)}
-                      onChange={() => onToggleBt(l.card!)}
-                    />
-                    Exclude balance transfer {fmt2(l.bt)}
-                  </label>
-                ) : null}
-              </span>
+              <span className="cash-plan-label">{l.label}</span>
             ) : (
               <input
                 type="text"
