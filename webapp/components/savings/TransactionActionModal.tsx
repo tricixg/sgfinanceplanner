@@ -15,6 +15,7 @@ import { DecimalTextInput } from "@/components/DecimalInput";
 import { fmtCardDate } from "@/components/credit-cards/card-ui";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import type { DomainEventName } from "@/lib/events/domain-events";
+import { useSubmitKey } from "@/hooks/useSubmitKey";
 
 /** System categories curated as reimbursement-worthy; any custom category the
  * user adds themselves (via Income Sources) also qualifies automatically —
@@ -175,6 +176,7 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
     }
   };
 
+  const reimburseKey = useSubmitKey();
   const reimburse = async () => {
     if (reimburseLock.current || busy) {
       console.info("[TransactionActionModal] reimburse skipped — already in flight");
@@ -192,23 +194,26 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
           `Amount exceeds statement outstanding (${fmt2(selectedStatement.outstandingBalance)})`
         );
       }
+      const payload = {
+        amount: Number(reimburseAmount || 0),
+        financialAccountId: financialAccountId || undefined,
+        incomeCategoryId: reimburseCategoryId || undefined,
+        benefitId: benefitId || undefined,
+        benefitClaimDate: benefitId ? benefitClaimDate || undefined : undefined,
+        statementId: statementId || undefined,
+      };
       const { res, data } = await fetchJson<{ error?: string }>(
         `${route}/reimburse`,
         {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            amount: Number(reimburseAmount || 0),
-            financialAccountId: financialAccountId || undefined,
-            incomeCategoryId: reimburseCategoryId || undefined,
-            benefitId: benefitId || undefined,
-            benefitClaimDate: benefitId ? benefitClaimDate || undefined : undefined,
-            statementId: statementId || undefined,
-          }),
+          // Same key when this reimbursement is re-submitted (retry after a timeout).
+          body: JSON.stringify({ ...payload, clientRequestId: reimburseKey.keyFor(payload) }),
         }
       );
       if (!res.ok) throw new Error(data.error ?? "Reimburse failed");
+      reimburseKey.reset();
       console.info("[TransactionActionModal] reimburse ok", { id: tx.id });
       onClose();
       dispatchDomainEvent(eventsForTransactionChange(tx.recordType));

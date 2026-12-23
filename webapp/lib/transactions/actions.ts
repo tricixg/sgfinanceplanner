@@ -2,23 +2,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
 import { restoreOtherLoanDrawDown } from "@/lib/other-loans/pay";
 import { deleteExpenseWithLedger } from "@/lib/expenses/expense-write";
-import { createBudgetTransaction, deleteBudgetTransaction, getBudgetTransactionById } from "@/lib/budget/transactions";
+import { deleteBudgetTransaction, getBudgetTransactionById } from "@/lib/budget/transactions";
 import {
   applyReimbursementCreditToStatement,
   previewStatementOutstanding,
   reverseStatementCreditByLedgerRecord,
   syncStatementAfterPaymentTransactionDelete,
 } from "@/lib/credit-cards/card-statements/pay";
-import { applyTransaction, deleteSavingsTransaction, getSavingsTransactionById } from "@/lib/savings/ledger";
-import { mapExpense } from "@/lib/savings/db-mappers";
+import { deleteSavingsTransaction, getSavingsTransactionById } from "@/lib/savings/ledger";
+import { mapExpense, mapTransaction } from "@/lib/savings/db-mappers";
+import { mapBudgetTransaction } from "@/lib/budget/mappers";
+import { callLedgerRpc } from "@/lib/supabase/rpc";
 import { applyReimbursementBudgetImpact } from "@/lib/transactions/reimburse-budget-impact";
 import { syncSettlementAfterDepositDelete } from "@/lib/travel/settlement-sync";
 import { formatReimbursementNote } from "@/lib/transactions/reimbursement-note";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
 import { findIncomeCategoryBySlug, verifyIncomeCategory } from "@/lib/income/load";
-import { deleteBenefitClaimByLedgerRecord, recordBenefitClaim, verifyBenefit } from "@/lib/benefits/load";
+import { deleteBenefitClaimByLedgerRecord, verifyBenefit } from "@/lib/benefits/load";
 
 export type TransactionRecordType = "expense" | "savings" | "budget";
+
+/** Migration that adds reimbursement_record. */
+export const REIMBURSEMENT_MIGRATION = "099_multi_step_writes.sql";
 
 export function normalizeRecordType(v: string): TransactionRecordType | null {
   return v === "expense" || v === "savings" || v === "budget" ? v : null;
@@ -137,6 +142,8 @@ export async function reimburseTransactionWithLedger(
     benefitClaimDate?: string;
     /** Credit card statement this reimbursement should also pay down (e.g. a refund posted directly to the card). */
     statementId?: string;
+    /** Idempotency key: a retry with the same key records the reimbursement once. */
+    clientRequestId?: string | null;
   }
 ): Promise<{ recordType: "savings" | "budget"; item: unknown }> {
   const { recordType, id, amount } = input;
@@ -240,60 +247,100 @@ export async function reimburseTransactionWithLedger(
         ? formatReimbursementNote(sourceMeta)
         : "Reimbursement";
 
-  let result: { recordType: "savings" | "budget"; item: unknown };
+  // The cash deposit or card credit row and the benefit claim are written in
+  // one database transaction, and a retry with the same clientRequestId
+  // records the reimbursement once (DATA-07).
+  const recorded = await callLedgerRpc<{
+    record_type: "savings" | "budget";
+    item: Record<string, unknown>;
+    replayed: boolean;
+  }>(
+    supabase,
+    "reimbursement_record",
+    {
+      p_user_id: userId,
+      p_source_type: recordType,
+      p_source_id: id,
+      p_amount: amount,
+      p_ledger:
+        account.accountType === "cash" && account.savingsAccountId
+          ? {
+              type: "savings",
+              account_id: account.savingsAccountId,
+              occurred_at: nowIso,
+              note,
+              income_category_id: incomeCategoryId,
+            }
+          : {
+              type: "budget",
+              row: {
+                financial_account_id: account.id,
+                ledger: account.name,
+                category,
+                subcategory: "",
+                currency: "SGD",
+                recorder: "",
+                spent_at: sgtTodayYmd(),
+                spent_time: sgtNowTimeHms(),
+                tag: "",
+                note,
+                import_batch_id: null,
+                budget_line_id: null,
+              },
+            },
+      p_benefit: benefit
+        ? {
+            benefit_id: benefit.id,
+            claimed_at:
+              input.benefitClaimDate ||
+              (sourceMeta ? sourceMeta.whenIso.slice(0, 10) : sgtTodayYmd()),
+            note,
+          }
+        : null,
+      p_client_request_id: input.clientRequestId ?? null,
+    },
+    REIMBURSEMENT_MIGRATION
+  );
 
-  if (account.accountType === "cash" && account.savingsAccountId) {
-    const row = await applyTransaction(supabase, {
-      userId,
-      accountId: account.savingsAccountId,
-      amount,
-      kind: "deposit",
-      occurredAt: nowIso,
-      note,
-      sourceRecordType: recordType,
-      sourceRecordId: id,
-      incomeCategoryId,
-    });
-    result = { recordType: "savings", item: row };
-  } else {
-    const row = await createBudgetTransaction(supabase, userId, {
-      financialAccountId: account.id,
-      ledger: account.name,
-      category,
-      amount,
-      spentAt: sgtTodayYmd(),
-      spentTime: sgtNowTimeHms(),
-      note,
-      transactionType: "income",
-      sourceRecordType: recordType,
-      sourceRecordId: id,
-    });
-    result = { recordType: "budget", item: row };
-  }
+  const result: { recordType: "savings" | "budget"; item: unknown } = {
+    recordType: recorded.record_type,
+    item:
+      recorded.record_type === "savings"
+        ? mapTransaction(recorded.item)
+        : mapBudgetTransaction(recorded.item),
+  };
+  const ledgerId = String(recorded.item.id);
 
-  if (benefit) {
-    const ledgerId = (result.item as { id: string }).id;
-    const defaultClaimDate = sourceMeta ? sourceMeta.whenIso.slice(0, 10) : sgtTodayYmd();
-    await recordBenefitClaim(supabase, userId, {
-      benefitId: benefit.id,
-      amount,
-      claimedAt: input.benefitClaimDate || defaultClaimDate,
-      note,
-      sourceRecordType: result.recordType,
-      sourceRecordId: ledgerId,
+  if (recorded.replayed) {
+    console.info("[tx-actions] reimbursement replayed (idempotency key)", {
+      recordType,
+      id,
+      ledgerRecordType: result.recordType,
     });
+    return result;
   }
 
   if (input.statementId) {
-    const ledgerId = (result.item as { id: string }).id;
-    await applyReimbursementCreditToStatement(
-      supabase,
-      userId,
-      input.statementId,
-      amount,
-      { recordType: result.recordType, recordId: ledgerId },
-      note
-    );
+    try {
+      await applyReimbursementCreditToStatement(
+        supabase,
+        userId,
+        input.statementId,
+        amount,
+        { recordType: result.recordType, recordId: ledgerId },
+        note
+      );
+    } catch (e) {
+      // Take the reimbursement back out, so it isn't left half-recorded.
+      await deleteTransactionWithLedger(supabase, userId, result.recordType, ledgerId).catch((undoErr) =>
+        console.error("[tx-actions] reimbursement undo failed", {
+          ledgerRecordType: result.recordType,
+          ledgerId,
+          error: undoErr instanceof Error ? undoErr.message : String(undoErr),
+        })
+      );
+      throw e;
+    }
   }
 
   console.info("[tx-actions] reimbursement complete", {
