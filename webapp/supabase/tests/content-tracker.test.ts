@@ -14,6 +14,7 @@ import {
 } from "@/lib/content/load";
 import {
   deleteCommissionWeek,
+  logCommissionWeek,
   payCommissionWeeks,
   saveCommissionWeek,
   undoCommissionPayment,
@@ -155,7 +156,8 @@ beforeEach(async () => {
   )[0]!.id;
 });
 
-const deposit = (amount: number) =>
+/** A deposit already in the app, as the backfill linked them. */
+const oldDeposit = (amount: number) =>
   applyTransaction(sb, {
     userId: user,
     accountId: account,
@@ -164,6 +166,7 @@ const deposit = (amount: number) =>
     occurredAt: "2026-12-23T01:00:00Z",
     incomeCategoryId: category,
   });
+const pay = (amount: number) => ({ receivedOn: "2026-12-23", amount, accountId: account, incomeCategoryId: category });
 
 describe("jobs", () => {
   it("saves every field, and a stage change leaves the rest alone", async () => {
@@ -233,7 +236,6 @@ describe("payouts", () => {
     const bundle = await loadContentBundle(sb, user);
     expect(bundle.payouts).toMatchObject([{ amount: 250, receivedOn: "2026-12-23", createdDeposit: true }]);
     expect(bundle.jobs.every((j) => j.payoutId === bundle.payouts[0]!.id)).toBe(true);
-    expect(bundle.deposits).toEqual([]);
 
     await expect(deleteContentJob(sb, user, a)).rejects.toThrow("has a payout");
     await expect(
@@ -246,38 +248,31 @@ describe("payouts", () => {
     expect((await loadContentBundle(sb, user)).jobs.map((j) => j.payoutId)).toEqual([null, null]);
   });
 
-  it("links an existing deposit without moving money, and unlinking keeps it", async () => {
-    const tx = await deposit(250);
+  it("keeps the deposit when a backfilled payout is unlinked", async () => {
+    const tx = await oldDeposit(250);
     const id = await createContentJob(sb, user, { name: "Nov", fee: 250, stage: "done", received: true });
-    expect((await loadContentBundle(sb, user)).deposits.map((d) => d.id)).toEqual([tx.id]);
-
-    await createContentPayout(sb, user, { jobIds: [id], savingsTransactionId: tx.id });
+    const [payout] = await db.query<{ id: string }>(
+      `insert into content_payouts (user_id, received_on, amount, created_deposit, savings_transaction_id)
+       values ($1, '2026-12-23', 250, false, $2) returning id`,
+      [user, tx.id]
+    );
+    await db.query("update content_jobs set payout_id = $1 where id = $2", [payout!.id, id]);
+    await deleteContentPayout(sb, user, payout!.id);
     expect(await balanceOf(db, "user_savings_accounts", account)).toBe(350);
-    const linked = await loadContentBundle(sb, user);
-    expect(linked.payouts).toMatchObject([{ amount: 250, createdDeposit: false, savingsTransactionId: tx.id }]);
-    expect(linked.deposits).toEqual([]);
-
-    const other = await createContentJob(sb, user, { name: "other", fee: 1 });
-    await expect(
-      createContentPayout(sb, user, { jobIds: [other], savingsTransactionId: tx.id })
-    ).rejects.toThrow("already linked");
-
-    await deleteContentPayout(sb, user, linked.payouts[0]!.id);
-    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(350);
-    const after = await loadContentBundle(sb, user);
-    expect(after.deposits).toHaveLength(1);
-    expect(after.jobs.find((j) => j.id === id)).toMatchObject({ payoutId: null, received: false });
+    expect((await loadContentBundle(sb, user)).jobs[0]).toMatchObject({ payoutId: null, received: false });
   });
 
-  it("refuses barter jobs, other people's jobs and other people's deposits", async () => {
-    const tx = await deposit(10);
+  it("refuses barter jobs, jobs already marked paid, other people's jobs and accounts, and moves no money", async () => {
     const barter = await createContentJob(sb, user, { name: "b", payType: "barter" });
-    await expect(createContentPayout(sb, user, { jobIds: [barter], savingsTransactionId: tx.id })).rejects.toThrow("barter");
+    const old = await createContentJob(sb, user, { name: "old", fee: 10, stage: "done", received: true });
+    await expect(createContentPayout(sb, user, { jobIds: [barter], ...pay(10) })).rejects.toThrow("barter");
+    await expect(createContentPayout(sb, user, { jobIds: [old], ...pay(10) })).rejects.toThrow("already marked as paid");
     const mallory = await createUser(db);
     const msb = clientAs(db, mallory);
-    await expect(createContentPayout(msb, mallory, { jobIds: [barter], savingsTransactionId: tx.id })).rejects.toThrow("Job not found");
+    await expect(createContentPayout(msb, mallory, { jobIds: [barter], ...pay(10) })).rejects.toThrow("Job not found");
     const own = await createContentJob(msb, mallory, { name: "m", fee: 10 });
-    await expect(createContentPayout(msb, mallory, { jobIds: [own], savingsTransactionId: tx.id })).rejects.toThrow("Transaction not found");
+    await expect(createContentPayout(msb, mallory, { jobIds: [own], ...pay(10) })).rejects.toThrow("Pick the account");
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(100);
   });
 });
 
@@ -307,21 +302,48 @@ describe("commission", () => {
     expect(await weeks()).toEqual([]);
   });
 
-  it("links one deposit to several weeks, and it can't be used for a job as well", async () => {
-    const tx = await deposit(3.34);
+  it("logs a paid week with its deposit, or neither if the deposit fails", async () => {
+    const { amount, ...deposit } = pay(12.34);
+    const week = { weekStart: "2026-12-14", amount };
+    await expect(logCommissionWeek(sb, user, { ...week, deposit: { ...deposit, accountId: "" } })).rejects.toThrow("Pick the account");
+    expect(await weeks()).toEqual([]);
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(100);
+
+    await logCommissionWeek(sb, user, { ...week, deposit });
+    expect(await weeks()).toMatchObject([{ amount: 12.34, receivedOn: "2026-12-23", createdDeposit: true }]);
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(112.34);
+    await expect(logCommissionWeek(sb, user, { ...week, deposit })).rejects.toThrow("already logged");
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(112.34);
+
+    await logCommissionWeek(sb, user, { weekStart: "2026-12-21", amount: 5 });
+    expect((await weeks()).find((w) => w.weekStart === "2026-12-21")).toMatchObject({ receivedOn: null });
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(112.34);
+  });
+
+  it("adds one deposit for several weeks, and undoing one undoes them all", async () => {
     for (const [weekStart, amount] of [["2026-06-22", 2.58], ["2026-06-29", 0.76]] as const) {
       await saveCommissionWeek(sb, user, null, { weekStart, amount });
     }
     const ids = (await weeks()).map((w) => w.id);
-    await payCommissionWeeks(sb, user, { weekIds: ids, savingsTransactionId: tx.id });
+    await payCommissionWeeks(sb, user, { weekIds: ids, ...pay(3.34) });
     expect(await balanceOf(db, "user_savings_accounts", account)).toBe(103.34);
-    expect((await loadContentBundle(sb, user)).deposits).toEqual([]);
-    const job = await createContentJob(sb, user, { name: "j", fee: 3.34 });
-    await expect(createContentPayout(sb, user, { jobIds: [job], savingsTransactionId: tx.id })).rejects.toThrow("already linked");
-    await expect(payCommissionWeeks(sb, user, { weekIds: ids, savingsTransactionId: tx.id })).rejects.toThrow("already has a deposit");
+    await expect(payCommissionWeeks(sb, user, { weekIds: ids, ...pay(3.34) })).rejects.toThrow("already has a deposit");
     await undoCommissionPayment(sb, user, ids[0]!);
     expect((await weeks()).map((w) => w.receivedOn)).toEqual([null, null]);
-    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(103.34);
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(100);
+  });
+
+  it("keeps the deposit when a backfilled week is undone", async () => {
+    const tx = await oldDeposit(5);
+    await saveCommissionWeek(sb, user, null, { weekStart: "2026-06-22", amount: 5 });
+    const id = (await weeks())[0]!.id;
+    await db.query(
+      "update content_commissions set received_on = '2026-07-08', savings_transaction_id = $1 where id = $2",
+      [tx.id, id]
+    );
+    await undoCommissionPayment(sb, user, id);
+    expect((await weeks())[0]).toMatchObject({ receivedOn: null, savingsTransactionId: null });
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(105);
   });
 
   it("is private to its owner", async () => {
@@ -331,7 +353,7 @@ describe("commission", () => {
     const msb = clientAs(db, mallory);
     expect((await loadContentBundle(msb, mallory)).commissions).toEqual([]);
     await expect(undoCommissionPayment(msb, mallory, id)).rejects.toThrow("Not found");
-    await expect(payCommissionWeeks(msb, mallory, { weekIds: [id] })).rejects.toThrow("Week not found");
+    await expect(payCommissionWeeks(msb, mallory, { weekIds: [id], ...pay(5) })).rejects.toThrow("Week not found");
   });
 });
 

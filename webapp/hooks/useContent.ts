@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import type {
+  CommissionLogInput,
   CommissionPaymentInput,
   CommissionWeekInput,
   ContentBundle,
@@ -13,7 +14,7 @@ import { dispatchDomainEvent, type DomainEventName } from "@/lib/events/domain-e
 import { fetchJson } from "@/lib/fetch-json";
 import { errorMessage } from "@/lib/ui/notify";
 
-const EMPTY: ContentBundle = { jobs: [], payouts: [], commissions: [], deposits: [] };
+const EMPTY: ContentBundle = { jobs: [], payouts: [], commissions: [] };
 
 /** Payouts can add or remove a deposit, so account and income pages refresh too. */
 const PAYOUT_EVENTS: DomainEventName[] = ["content:changed", "accounts:changed", "savings:changed"];
@@ -24,7 +25,6 @@ const toBundle = (d: BundleResponse): ContentBundle => ({
   jobs: d.jobs ?? [],
   payouts: d.payouts ?? [],
   commissions: d.commissions ?? [],
-  deposits: d.deposits ?? [],
 });
 
 export function useContent(enabled: boolean) {
@@ -107,16 +107,21 @@ export function useContent(enabled: boolean) {
       mutate(`/api/content/payouts/${id}`, "DELETE", undefined, PAYOUT_EVENTS, "Failed to delete the payout"),
     [mutate]
   );
-  /** Null id logs a new week. */
-  const saveWeek = useCallback(
-    (id: string | null, input: CommissionWeekInput) =>
+  /** Log a new week, with its deposit when it is already paid. */
+  const logWeek = useCallback(
+    (input: CommissionLogInput) =>
       mutate(
-        id ? `/api/content/commissions/${id}` : "/api/content/commissions",
-        id ? "PATCH" : "POST",
+        "/api/content/commissions",
+        "POST",
         input,
-        ["content:changed"],
+        input.deposit ? PAYOUT_EVENTS : ["content:changed"],
         "Failed to save the week"
       ),
+    [mutate]
+  );
+  const updateWeek = useCallback(
+    (id: string, input: CommissionWeekInput) =>
+      mutate(`/api/content/commissions/${id}`, "PATCH", input, ["content:changed"], "Failed to save the week"),
     [mutate]
   );
   const deleteWeek = useCallback(
@@ -146,7 +151,8 @@ export function useContent(enabled: boolean) {
     deleteJob,
     recordPayout,
     deletePayout,
-    saveWeek,
+    logWeek,
+    updateWeek,
     deleteWeek,
     payWeeks,
     undoWeekPayment,

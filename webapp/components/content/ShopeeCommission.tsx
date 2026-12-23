@@ -84,7 +84,7 @@ export function ShopeeCommission({ content, accounts, categories, today }: Props
           onSave={async (input) => {
             await content.payWeeks(input);
             setPaying(null);
-            setMsg({ text: `Added a ${fmt2(input.amount ?? 0)} deposit.` });
+            setMsg({ text: `Added a ${fmt2(input.amount)} deposit.` });
           }}
           onCancel={() => setPaying(null)}
         />
@@ -192,9 +192,19 @@ export function ShopeeCommission({ content, accounts, categories, today }: Props
           key={editing?.id ?? "new"}
           week={editing}
           defaultDay={addDays(weekStartOf(today), -7)}
+          today={today}
+          accounts={accounts}
+          categories={categories}
           onSave={async (input) => {
-            await content.saveWeek(editing?.id ?? null, input);
-            setMsg({ text: editing ? "Saved." : "Week logged." });
+            if (editing) await content.updateWeek(editing.id, input);
+            else await content.logWeek(input);
+            setMsg({
+              text: editing
+                ? "Saved."
+                : input.deposit
+                  ? `Week logged. Added a ${fmt2(input.amount ?? 0)} deposit.`
+                  : "Week logged.",
+            });
             setEditing(undefined);
           }}
           onDelete={() => setDeleting(editing)}
@@ -219,7 +229,7 @@ export function ShopeeCommission({ content, accounts, categories, today }: Props
           message={`${undoShared > 1 ? `The ${undoShared} weeks this deposit covers go` : "This week goes"} back to not paid. ${
             undoing.createdDeposit
               ? "The deposit is removed from your account and income."
-              : "The deposit stays in your account and income."
+              : "The deposit stays in your account and income, so recording the payment again would add a second one."
           }`}
           busy={busy}
           onCancel={() => setUndoing(null)}

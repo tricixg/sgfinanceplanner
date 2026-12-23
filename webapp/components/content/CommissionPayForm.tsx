@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DecimalTextInput } from "@/components/DecimalInput";
+import { DepositFields } from "@/components/content/DepositFields";
 import { findContentIncomeCategory } from "@/lib/content/calc";
 import { addDays, commissionStatus, sumCommission } from "@/lib/content/commission";
 import type { CommissionPaymentInput, CommissionWeek } from "@/lib/content/types";
@@ -103,27 +104,14 @@ export function CommissionPayForm({
           <span className="oncall-lbl">Amount received (S$)</span>
           <DecimalTextInput value={amountShown} onChange={setAmountText} />
         </label>
-        <label className="oncall-field">
-          <span className="oncall-lbl">Deposit to</span>
-          <select value={account} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.length === 0 ? <option value="">No accounts yet. Add one on Cash Accounts</option> : null}
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="oncall-field">
-          <span className="oncall-lbl">Income category</span>
-          <select value={category} onChange={(e) => setCategoryId(e.target.value)}>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <DepositFields
+          accounts={accounts}
+          categories={categories}
+          account={account}
+          category={category}
+          onAccount={setAccountId}
+          onCategory={setCategoryId}
+        />
       </div>
       {differs ? (
         <p className="content-warn">

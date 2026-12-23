@@ -64,19 +64,10 @@ export type ContentPayout = {
   receivedOn: string;
   /** SGD that reached the account. */
   amount: number;
-  /** False when it links a deposit that was already in the app. */
+  /** False for backfilled payouts, whose deposit was already in the app. */
   createdDeposit: boolean;
   savingsTransactionId: string | null;
   note: string;
-};
-
-/** An income deposit not linked to any payout yet. */
-export type LinkableDeposit = {
-  id: string;
-  receivedOn: string;
-  amount: number;
-  note: string;
-  incomeCategoryId: string | null;
 };
 
 /** One weekly Shopee affiliate bill, Monday to Sunday. */
@@ -96,7 +87,6 @@ export type ContentBundle = {
   jobs: ContentJob[];
   payouts: ContentPayout[];
   commissions: CommissionWeek[];
-  deposits: LinkableDeposit[];
 };
 
 /** Every key optional: a PATCH only touches the keys sent. `videos` replaces the whole list. */
@@ -106,16 +96,16 @@ export type ContentJobInput = Partial<
 
 export type CommissionWeekInput = Partial<Pick<CommissionWeek, "weekStart" | "amount" | "note">>;
 
+/** `deposit` logs the week as paid, adding a deposit for its amount. Leave it out if unpaid. */
+export type CommissionLogInput = CommissionWeekInput & { deposit?: Omit<DepositInput, "amount"> | null };
+
 export type CommissionPaymentInput = DepositInput & { weekIds: string[] };
 
 export type ContentPayoutInput = DepositInput & { jobIds: string[] };
 
 export type DepositInput = {
-  /** Link this existing deposit; its date and amount are used. */
-  savingsTransactionId?: string | null;
-  /** Otherwise add a new deposit. */
-  receivedOn?: string;
-  amount?: number;
-  accountId?: string;
-  incomeCategoryId?: string;
+  receivedOn: string;
+  amount: number;
+  accountId: string;
+  incomeCategoryId: string;
 };

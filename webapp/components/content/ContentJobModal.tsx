@@ -226,13 +226,14 @@ export function ContentJobModal({ job, brands, onSave, onDelete, onClose }: Prop
             ))}
           </div>
 
-          {payType === "paid" && !job?.payoutId ? (
+          {/* Only for jobs already marked this way; new payments go through Record payout. */}
+          {payType === "paid" && job?.received && !job.payoutId ? (
             <label className="oncall-check">
               <input type="checkbox" checked={received} onChange={(e) => setReceived(e.target.checked)} />
               <span>
-                Already paid, no deposit to record
+                Already paid, no deposit recorded
                 <span className="oncall-hint">
-                  For money received before you used this app. Otherwise use Record payout.
+                  Paid before you used this app. Untick to record a payout with a deposit.
                 </span>
               </span>
             </label>

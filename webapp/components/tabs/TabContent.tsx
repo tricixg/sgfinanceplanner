@@ -103,9 +103,7 @@ export function TabContent({ enabled }: Props) {
     await content.recordPayout(input);
     setPayFor(undefined);
     setMsg({
-      text: input.savingsTransactionId
-        ? `Linked the deposit to ${plural(input.jobIds.length, "job")}.`
-        : `Recorded ${fmt2(input.amount ?? 0)} for ${plural(input.jobIds.length, "job")}.`,
+      text: `Added a ${fmt2(input.amount)} deposit for ${plural(input.jobIds.length, "job")}.`,
     });
   };
 
@@ -177,7 +175,6 @@ export function TabContent({ enabled }: Props) {
         <ContentPayoutForm
           key={payFor ?? "any"}
           jobs={jobs}
-          deposits={content.deposits}
           accounts={accounts}
           categories={categories}
           initialJobId={payFor}
@@ -340,7 +337,7 @@ export function TabContent({ enabled }: Props) {
           message={
             deletingPayout.createdDeposit
               ? "Its jobs go back to unpaid and its deposit is removed from your account and income."
-              : "Its jobs go back to unpaid. The deposit stays in your account and income."
+              : "Its jobs go back to unpaid. The deposit stays in your account and income, so recording the payout again would add a second one."
           }
           busy={busy}
           onCancel={() => setDeletingPayout(null)}

@@ -20,7 +20,7 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "Job not found",
   "A barter job has no payout",
   "One of these jobs already has a payout",
-  "That deposit is already linked to a payout",
+  "One of these jobs is already marked as paid",
   // lib/content/commission-load.ts
   "Pick the week this commission is for",
   "Enter a commission amount above 0",
