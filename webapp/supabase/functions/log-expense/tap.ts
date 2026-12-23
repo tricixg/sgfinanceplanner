@@ -1,6 +1,11 @@
 /** Pure logic for the log-expense Edge Function. No Deno or npm imports, so vitest can load it. */
 
-export type CardAccount = { id: string; name: string };
+export type CardAccount = {
+  id: string;
+  name: string;
+  account_type: string;
+  savings_account_id: string | null;
+};
 export type PastExpense = { note: string; category: string; budget_line_id: string | null };
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim().slice(0, 200) : "");
@@ -42,23 +47,32 @@ export function merchantOf(body: Record<string, unknown>): string {
   return text(body.merchant) || text(body.name) || "Apple Pay";
 }
 
-/** ILIKE pattern for notes starting with the merchant; findRemembered does the exact check. */
-export function merchantPattern(merchant: string): string {
-  return `${merchant.replace(/[\\%_]/g, "\\$&")}%`;
+export function walletCardOf(body: Record<string, unknown>): string {
+  return text(body.card);
 }
 
-/**
- * The first (newest) categorised expense for this merchant. Its note must be the
- * merchant, optionally followed by the "(card)" that unmatched cards add.
- */
+/** Case-insensitive ILIKE pattern. PostgREST also reads * as a wildcard, so callers recheck. */
+export function exactPattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+/** The first (newest) categorised expense whose note is this merchant. */
 export function findRemembered(merchant: string, newestFirst: PastExpense[]): PastExpense | null {
   const key = merchant.toLowerCase();
   return (
-    newestFirst.find((e) => {
-      const note = e.note.trim().toLowerCase();
-      if (!e.category.trim() || !note.startsWith(key)) return false;
-      return /^( \(.*\))?$/.test(note.slice(key.length));
-    }) ?? null
+    newestFirst.find((e) => e.category.trim() && e.note.trim().toLowerCase() === key) ?? null
+  );
+}
+
+/** Account last used for this Wallet card (so a correction sticks), else a credit card by name. */
+export function chooseAccount(
+  walletCard: string,
+  accounts: CardAccount[],
+  lastAccountId: string | null
+): CardAccount | null {
+  return (
+    accounts.find((a) => a.id === lastAccountId) ??
+    matchCard(walletCard, accounts.filter((a) => a.account_type === "credit_card"))
   );
 }
 
@@ -68,58 +82,67 @@ export function sgtDateTime(now: Date): { date: string; time: string } {
   return { date: iso.slice(0, 10), time: iso.slice(11, 19) };
 }
 
+// Same ledger entries as planExpenseLedger in lib/expenses/ledger-sync.ts.
+function ledgerFor(
+  account: CardAccount | null,
+  e: { amount: number; category: string; note: string; spent_at: string; spent_time: string }
+) {
+  if (!account) return null;
+  if (account.account_type !== "credit_card") {
+    if (!account.savings_account_id) return null;
+    return {
+      type: "savings",
+      account_id: account.savings_account_id,
+      occurred_at: `${e.spent_at}T${e.spent_time}+08:00`,
+      note: e.note,
+    };
+  }
+  return {
+    type: "budget",
+    row: {
+      financial_account_id: account.id,
+      ledger: account.name,
+      category: e.category,
+      subcategory: "",
+      currency: "SGD",
+      amount: e.amount,
+      recorder: "",
+      spent_at: e.spent_at,
+      spent_time: e.spent_time,
+      tag: "",
+      note: e.note,
+      transaction_type: "expense",
+    },
+  };
+}
+
 /** Arguments for expense_create_with_ledger (073), or null if the amount isn't usable. */
 export function buildExpenseRpcArgs(
   body: Record<string, unknown>,
   userId: string,
-  accounts: CardAccount[],
+  account: CardAccount | null,
   past: PastExpense[],
   now: Date
 ) {
   const amount = parseSgdAmount(body.amount);
   if (amount === null) return null;
 
-  const walletCard = text(body.card);
-  const card = matchCard(walletCard, accounts);
-  const merchant = merchantOf(body);
-  const remembered = findRemembered(merchant, past);
+  const note = merchantOf(body);
+  const remembered = findRemembered(note, past);
   // Blank is what the app treats as uncategorized.
   const category = remembered?.category ?? "";
-  // Keep an unmatched card's name visible.
-  const note = card || !walletCard ? merchant : `${merchant} (${walletCard})`;
   const { date, time } = sgtDateTime(now);
+  const expense = { amount, category, note, spent_at: date, spent_time: time };
 
   return {
     p_user_id: userId,
     p_expense: {
-      amount,
-      category,
+      ...expense,
       budget_line_id: remembered?.budget_line_id ?? null,
-      spent_at: date,
-      spent_time: time,
-      note,
-      financial_account_id: card?.id ?? null,
+      financial_account_id: account?.id ?? null,
+      wallet_card: walletCardOf(body) || null,
       entry_source: "apple_pay",
     },
-    // Same card ledger row as planExpenseLedger in lib/expenses/ledger-sync.ts.
-    p_ledger: card
-      ? {
-          type: "budget",
-          row: {
-            financial_account_id: card.id,
-            ledger: card.name,
-            category,
-            subcategory: "",
-            currency: "SGD",
-            amount,
-            recorder: "",
-            spent_at: date,
-            spent_time: time,
-            tag: "",
-            note,
-            transaction_type: "expense",
-          },
-        }
-      : null,
+    p_ledger: ledgerFor(account, expense),
   };
 }

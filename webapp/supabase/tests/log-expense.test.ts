@@ -1,16 +1,17 @@
 /** log-expense Edge Function: payload parsing, and the row it writes through 073 + 088. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  buildExpenseRpcArgs, findRemembered, hashIngestKey, matchCard, merchantPattern, parseSgdAmount, type PastExpense,
+  buildExpenseRpcArgs, chooseAccount, exactPattern, findRemembered, hashIngestKey, matchCard, parseSgdAmount,
+  type CardAccount, type PastExpense,
 } from "../functions/log-expense/tap";
 import { hashApplePayKey } from "@/lib/apple-pay/keys";
 import { createTestDb, createUser, type TestDb } from "./test-db";
-import { one } from "./fixtures";
+import { balanceOf, newAccount, one } from "./fixtures";
 
-const cards = [
-  { id: "a", name: "DBS Altitude Visa" },
-  { id: "b", name: "DBS Woman's World Mastercard" },
-];
+const account = (id: string, name: string, type = "credit_card", savings: string | null = null): CardAccount => ({
+  id, name, account_type: type, savings_account_id: savings,
+});
+const cards = [account("a", "DBS Altitude Visa"), account("b", "DBS Woman's World Mastercard")];
 const now = new Date("2026-12-23T17:30:05Z"); // 24 Dec 01:30 in Singapore
 
 describe("parseSgdAmount", () => {
@@ -31,6 +32,18 @@ describe("matchCard", () => {
     expect(matchCard("DBS", cards)).toBeNull();
     expect(matchCard("Amex", cards)).toBeNull();
     expect(matchCard("", cards)).toBeNull();
+  });
+});
+
+describe("chooseAccount", () => {
+  const all = [...cards, account("c", "Trust Bank", "cash", "s1")];
+  it("prefers the account last used for that Wallet card", () => {
+    expect(chooseAccount("DBS Altitude Visa", all, "b")?.id).toBe("b");
+    expect(chooseAccount("Trust", all, "c")?.id).toBe("c");
+  });
+  it("falls back to a credit card by name, never a cash account", () => {
+    expect(chooseAccount("DBS Altitude Visa", all, "deleted")?.id).toBe("a");
+    expect(chooseAccount("Trust Bank", all, null)).toBeNull();
   });
 });
 
@@ -67,15 +80,15 @@ describe("apple_pay_keys", () => {
 
 describe("merchant memory", () => {
   const past = (note: string, category: string): PastExpense => ({ note, category, budget_line_id: null });
-  it("uses the newest categorised expense, ignoring case and a card suffix", () => {
-    const rows = [past("Jollibee", ""), past("jollibee (Amex)", "Food"), past("Jollibee", "Family")];
+  it("uses the newest categorised expense, ignoring case", () => {
+    const rows = [past("Jollibee", ""), past("jollibee", "Food"), past("Jollibee", "Family")];
     expect(findRemembered("JOLLIBEE", rows)?.category).toBe("Food");
   });
   it("doesn't match a longer merchant name", () => {
     expect(findRemembered("Grab", [past("GrabFood", "Food"), past("Grab home", "Transport")])).toBeNull();
   });
   it("escapes wildcards", () => {
-    expect(merchantPattern("50%_off")).toBe("50\\%\\_off%");
+    expect(exactPattern("50%_off")).toBe("50\\%\\_off");
   });
 });
 
@@ -90,8 +103,8 @@ describe("expense written by a tap", () => {
     await db?.close();
   });
 
-  const save = async (body: Record<string, unknown>, accounts: { id: string; name: string }[], past: PastExpense[] = []) => {
-    const args = buildExpenseRpcArgs(body, user, accounts, past, now)!;
+  const save = async (body: Record<string, unknown>, acct: CardAccount | null, past: PastExpense[] = []) => {
+    const args = buildExpenseRpcArgs(body, user, acct, past, now)!;
     const r = await one<{ r: { expense: Record<string, unknown> } }>(
       db,
       "select expense_create_with_ledger(p_user_id => $1, p_expense => $2::jsonb, p_ledger => $3::jsonb) r",
@@ -108,7 +121,7 @@ describe("expense written by a tap", () => {
     );
     const exp = await save(
       { amount: "S$12.50", merchant: "Jollibee", card: "DBS Altitude Visa" },
-      [{ id: card.id, name: "DBS Altitude Visa" }]
+      account(card.id, "DBS Altitude Visa")
     );
     expect(exp).toMatchObject({
       amount: 12.5, note: "Jollibee", category: "", entry_source: "apple_pay",
@@ -124,14 +137,25 @@ describe("expense written by a tap", () => {
     const line = await one<{ id: string }>(
       db, "insert into budget_lines (user_id, category, line_type) values ($1, 'Food', 'spend') returning id", [user]
     );
-    const exp = await save({ amount: "S$5", merchant: "Jollibee" }, [], [
+    const exp = await save({ amount: "S$5", merchant: "Jollibee" }, null, [
       { note: "jollibee", category: "Food", budget_line_id: line.id },
     ]);
     expect(exp).toMatchObject({ category: "Food", budget_line_id: line.id });
   });
 
-  it("unknown card: still saved, with the card name in the note", async () => {
-    const exp = await save({ amount: "S$1.00", merchant: "Test", card: "Amex" }, []);
-    expect(exp).toMatchObject({ note: "Test (Amex)", financial_account_id: null });
+  it("unknown card: still saved, keeping the Wallet name", async () => {
+    const exp = await save({ amount: "S$1.00", merchant: "Test", card: "Amex" }, null);
+    expect(exp).toMatchObject({ note: "Test", wallet_card: "Amex", financial_account_id: null });
+  });
+
+  it("cash account: withdraws from its savings account", async () => {
+    const savings = await newAccount(db, user, 20);
+    const cash = await one<{ id: string }>(
+      db,
+      "insert into financial_accounts (user_id, name, account_type, savings_account_id) values ($1, 'Trust', 'cash', $2) returning id",
+      [user, savings]
+    );
+    await save({ amount: "5", merchant: "Kopi" }, account(cash.id, "Trust", "cash", savings));
+    expect(await balanceOf(db, "user_savings_accounts", savings)).toBe(15);
   });
 });

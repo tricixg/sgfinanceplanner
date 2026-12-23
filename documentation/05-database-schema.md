@@ -95,6 +95,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 086 | `086_tax_income_extras.sql` | `tax_income_extras`: income for the tax estimate not recorded as deposits (e.g. payslips before using the app), gross and employee CPF per income year; moves no balance |
 | 088 | `088_expenses_apple_pay_source.sql` | Allows `entry_source = 'apple_pay'` on `expenses` (iPhone taps, see [12](./12-apple-pay-logging.md)) |
 | 089 | `089_apple_pay_keys.sql` | `apple_pay_keys`: hashed Apple Pay ingest key per user, read by the `log-expense` Edge Function |
+| 090 | `090_expense_change_account.sql` | `expenses.wallet_card`; `expense_change_account_with_ledger` moves an expense and its ledger entry to another account |
 
 ---
 

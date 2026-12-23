@@ -4,14 +4,55 @@
  *
  * Deployed with verify_jwt off; the x-ingest-key header is the only auth. Its
  * hash in apple_pay_keys (089) says whose expense the tap becomes.
+ *
+ * Optional secret TELEGRAM_BOT_TOKEN: users who linked the Telegram bot get a
+ * message to confirm each tap. The web app's bot handles its buttons.
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { buildExpenseRpcArgs, hashIngestKey, merchantOf, merchantPattern } from "./tap.ts";
+import { REVIEW_HEADING, reviewButtons, type TapExpense, tapText } from "./message.ts";
+import {
+  buildExpenseRpcArgs,
+  chooseAccount,
+  exactPattern,
+  hashIngestKey,
+  merchantOf,
+  walletCardOf,
+} from "./tap.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
+
+/** Best effort: the expense is already saved, so nothing here may fail the request. */
+async function notifyTelegram(userId: string, expense: TapExpense, accountName: string | null) {
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
+  if (!token) return;
+  try {
+    const { data: link, error } = await db
+      .from("telegram_links")
+      .select("telegram_chat_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!link) return;
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: link.telegram_chat_id,
+        text: tapText(expense, accountName, REVIEW_HEADING),
+        reply_markup: { inline_keyboard: reviewButtons(expense) },
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`Telegram ${res.status}: ${await res.text()}`);
+  } catch (e) {
+    // fetch errors can include the URL, which holds the bot token.
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[log-expense] telegram", msg.replaceAll(token, "***"));
+  }
+}
 
 Deno.serve(async (req) => {
   const key = req.headers.get("x-ingest-key")?.trim();
@@ -34,34 +75,61 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return new Response("Bad JSON", { status: 400 });
 
-  const [accounts, past] = await Promise.all([
+  const walletCard = walletCardOf(body);
+  const [accounts, past, lastCard] = await Promise.all([
     db
       .from("financial_accounts")
-      .select("id, name")
-      .eq("user_id", userId)
-      .eq("account_type", "credit_card"),
+      .select("id, name, account_type, savings_account_id")
+      .eq("user_id", userId),
     db
       .from("expenses")
       .select("note, category, budget_line_id")
       .eq("user_id", userId)
       .is("auto_category", null)
       .neq("category", "")
-      .ilike("note", merchantPattern(merchantOf(body)))
+      .ilike("note", exactPattern(merchantOf(body)))
       .order("spent_at", { ascending: false })
       .order("created_at", { ascending: false })
-      .limit(200),
+      .limit(50),
+    db
+      .from("expenses")
+      .select("financial_account_id")
+      .eq("user_id", userId)
+      .eq("wallet_card", walletCard)
+      .not("financial_account_id", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1),
   ]);
   // A failed lookup shouldn't lose the tap: save it without a card or category.
-  if (accounts.error) console.error("[log-expense] accounts", accounts.error.message);
-  if (past.error) console.error("[log-expense] past", past.error.message);
+  for (const { error } of [accounts, past, lastCard]) {
+    if (error) console.error("[log-expense] lookup", error.message);
+  }
 
-  const args = buildExpenseRpcArgs(body, userId, accounts.data ?? [], past.data ?? [], new Date());
+  let account = chooseAccount(
+    walletCard,
+    accounts.data ?? [],
+    walletCard ? (lastCard.data?.[0]?.financial_account_id ?? null) : null,
+  );
+  const now = new Date();
+  const args = buildExpenseRpcArgs(body, userId, account, past.data ?? [], now);
   if (!args) return new Response("Bad amount (SGD only)", { status: 400 });
 
-  const { error } = await db.rpc("expense_create_with_ledger", args);
-  if (error) {
-    console.error("[log-expense] save", error.message);
+  let saved = await db.rpc("expense_create_with_ledger", args);
+  // A database error (it has a code) rolled everything back, e.g. a cash account
+  // without enough balance. Save the tap without an account instead of losing it.
+  if (saved.error?.code && account) {
+    console.error("[log-expense] save with account", saved.error.message);
+    account = null;
+    saved = await db.rpc(
+      "expense_create_with_ledger",
+      buildExpenseRpcArgs(body, userId, null, past.data ?? [], now)!,
+    );
+  }
+  if (saved.error) {
+    console.error("[log-expense] save", saved.error.message);
     return new Response("Could not save", { status: 500 });
   }
+
+  await notifyTelegram(userId, saved.data.expense, account?.name ?? null);
   return new Response("Saved", { status: 201 });
 });
