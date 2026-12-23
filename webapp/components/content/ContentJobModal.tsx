@@ -17,6 +17,8 @@ import {
 type Props = {
   /** Null adds a new job. */
   job: ContentJob | null;
+  /** Brands already in use, offered as suggestions. */
+  brands: string[];
   onSave: (input: ContentJobInput) => Promise<void>;
   onDelete: () => void;
   onClose: () => void;
@@ -39,8 +41,9 @@ const DATES = [
   { key: "paymentOn", label: "Payment expected" },
 ] as const;
 
-export function ContentJobModal({ job, onSave, onDelete, onClose }: Props) {
+export function ContentJobModal({ job, brands, onSave, onDelete, onClose }: Props) {
   const [name, setName] = useState(job?.name ?? "");
+  const [brand, setBrand] = useState(job?.brand ?? "");
   const [stage, setStage] = useState<ContentStage>(job?.stage ?? "todo");
   const [platforms, setPlatforms] = useState<ContentPlatform[]>(job?.platforms ?? []);
   const [payType, setPayType] = useState(job?.payType ?? "paid");
@@ -86,6 +89,7 @@ export function ContentJobModal({ job, onSave, onDelete, onClose }: Props) {
     try {
       await onSave({
         name,
+        brand,
         stage,
         platforms,
         payType,
@@ -130,10 +134,29 @@ export function ContentJobModal({ job, onSave, onDelete, onClose }: Props) {
             <input
               type="text"
               value={name}
-              placeholder="Brand or campaign"
+              placeholder="Campaign or video"
               autoFocus={!job}
               onChange={(e) => setName(e.target.value)}
             />
+          </label>
+
+          <label className="oncall-field">
+            <span className="oncall-lbl">Brand</span>
+            <input
+              type="text"
+              list="content-brands"
+              value={brand}
+              placeholder="Who pays you"
+              onChange={(e) => setBrand(e.target.value)}
+            />
+            <span className="oncall-hint">
+              Adds up earnings for the same brand. Leave empty to use the job name.
+            </span>
+            <datalist id="content-brands">
+              {brands.map((b) => (
+                <option key={b} value={b} />
+              ))}
+            </datalist>
           </label>
 
           <div className="content-row">

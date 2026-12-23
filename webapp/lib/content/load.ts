@@ -61,6 +61,7 @@ function mapJob(r: Row, videos: ContentVideo[]): ContentJob {
   return {
     id: String(r.id),
     name: String(r.name ?? ""),
+    brand: String(r.brand ?? ""),
     stage: r.stage as ContentStage,
     platforms: (r.platforms ?? []) as ContentPlatform[],
     payType: r.pay_type === "barter" ? "barter" : "paid",
@@ -154,6 +155,7 @@ export function jobColumns(input: ContentJobInput): Row {
     if (!name) throw new Error("Enter a name for this job");
     row.name = name;
   }
+  if (input.brand !== undefined) row.brand = String(input.brand).trim();
   if (input.stage !== undefined) {
     if (!CONTENT_STAGES.some((s) => s.id === input.stage)) throw new Error("Unknown stage");
     row.stage = input.stage;

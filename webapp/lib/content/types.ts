@@ -38,6 +38,8 @@ export type ContentVideo = {
 export type ContentJob = {
   id: string;
   name: string;
+  /** Who pays. Empty = the job's own name stands for the brand. */
+  brand: string;
   stage: ContentStage;
   platforms: ContentPlatform[];
   payType: "paid" | "barter";

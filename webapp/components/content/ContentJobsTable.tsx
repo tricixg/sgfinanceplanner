@@ -5,20 +5,27 @@ import {
   fmtMoney,
   isAwaitingPayout,
   isOverdue,
+  jobDate,
+  jobStatus,
   nextDue,
-  paymentStatus,
-  type PaymentStatus,
+  paidOn,
+  type JobSort,
+  type JobStatus,
 } from "@/lib/content/calc";
 import {
   CONTENT_PLATFORMS,
   CONTENT_STAGES,
   type ContentJob,
+  type ContentPayout,
   type ContentStage,
 } from "@/lib/content/types";
 import { fmtOncallDay } from "@/lib/oncall/format";
 
 type Props = {
   jobs: ContentJob[];
+  payouts: ContentPayout[];
+  sort: JobSort;
+  onSort: (sort: JobSort) => void;
   today: string;
   empty: string;
   onOpen: (job: ContentJob) => void;
@@ -26,13 +33,36 @@ type Props = {
   onRecordPayout: (job: ContentJob) => void;
 };
 
-const PAYMENT: Record<PaymentStatus, { label: string; tone: string }> = {
-  barter: { label: "Barter", tone: "neutral" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+export const JOB_STATUS: Record<JobStatus, { label: string; tone: string }> = {
+  open: { label: "Not finished", tone: "neutral" },
+  owed: { label: "Waiting to be paid", tone: "watch" },
+  paid: { label: "Paid", tone: "good" },
   "no-fee": { label: "No fee set", tone: "neutral" },
-  pending: { label: "Pending", tone: "watch" },
-  received: { label: "Received", tone: "good" },
+  barter: { label: "Barter", tone: "neutral" },
+  kiv: { label: "On hold", tone: "neutral" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
 };
+
+const SORTS: { key: JobSort["key"]; label: string; className: string }[] = [
+  { key: "name", label: "Job", className: "left" },
+  { key: "date", label: "Date", className: "left" },
+  { key: "fee", label: "Fee", className: "num" },
+];
+
+/** What the job's own date is, once no deadline is left. */
+function dateLabel(j: ContentJob): string {
+  const done = j.stage === "posted" || j.stage === "done";
+  const kind = j.postingOn
+    ? done
+      ? "Posted"
+      : "Planned"
+    : j.submissionOn
+      ? "Submission"
+      : j.filmingOn
+        ? "Filming"
+        : "Added";
+  return `${kind} ${fmtOncallDay(jobDate(j))}`;
+}
 
 export function platformLabels(job: ContentJob): string {
   return CONTENT_PLATFORMS.filter((p) => job.platforms.includes(p.id))
@@ -40,7 +70,17 @@ export function platformLabels(job: ContentJob): string {
     .join(", ");
 }
 
-export function ContentJobsTable({ jobs, today, empty, onOpen, onStage, onRecordPayout }: Props) {
+export function ContentJobsTable({
+  jobs,
+  payouts,
+  sort,
+  onSort,
+  today,
+  empty,
+  onOpen,
+  onStage,
+  onRecordPayout,
+}: Props) {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const changeStage = async (job: ContentJob, stage: ContentStage) => {
@@ -57,11 +97,26 @@ export function ContentJobsTable({ jobs, today, empty, onOpen, onStage, onRecord
       <table className="oncall-table content-table">
         <thead>
           <tr>
-            <th className="left">Job</th>
+            {SORTS.map((s) => (
+              <th
+                key={s.key}
+                className={s.className}
+                aria-sort={sort.key !== s.key ? "none" : sort.desc ? "descending" : "ascending"}
+              >
+                <button
+                  type="button"
+                  className="content-sort"
+                  onClick={() =>
+                    onSort({ key: s.key, desc: sort.key === s.key ? !sort.desc : s.key !== "name" })
+                  }
+                >
+                  {s.label}
+                  <span aria-hidden="true">{sort.key === s.key ? (sort.desc ? " ↓" : " ↑") : ""}</span>
+                </button>
+              </th>
+            ))}
             <th className="left">Stage</th>
-            <th className="left">Date</th>
-            <th className="num">Fee</th>
-            <th className="left">Payment</th>
+            <th className="left">Status</th>
           </tr>
         </thead>
         <tbody>
@@ -75,8 +130,10 @@ export function ContentJobsTable({ jobs, today, empty, onOpen, onStage, onRecord
           {jobs.map((j) => {
             const due = nextDue(j);
             const overdue = isOverdue(j, today);
-            const pay = PAYMENT[paymentStatus(j)];
+            const status = JOB_STATUS[jobStatus(j)];
+            const paid = paidOn(j, payouts);
             const sub = [
+              j.brand && j.brand !== j.name ? j.brand : "",
               platformLabels(j),
               j.videos.length
                 ? `${j.videos.filter((v) => v.status === "done").length}/${j.videos.length} videos`
@@ -92,6 +149,17 @@ export function ContentJobsTable({ jobs, today, empty, onOpen, onStage, onRecord
                   </button>
                   {sub ? <span className="oncall-note-line">{sub}</span> : null}
                 </td>
+                <td className="left oncall-nowrap">
+                  {due ? (
+                    <>
+                      {due.kind} {fmtOncallDay(due.date)}
+                      {overdue ? <span className="status-pill risk content-overdue">Overdue</span> : null}
+                    </>
+                  ) : (
+                    dateLabel(j)
+                  )}
+                </td>
+                <td className="num">{j.fee === null ? "–" : fmtMoney(j.fee, j.currency)}</td>
                 <td className="left">
                   <select
                     aria-label={`Stage of ${j.name}`}
@@ -107,20 +175,8 @@ export function ContentJobsTable({ jobs, today, empty, onOpen, onStage, onRecord
                   </select>
                 </td>
                 <td className="left oncall-nowrap">
-                  {due ? (
-                    <>
-                      {due.kind} {fmtOncallDay(due.date)}
-                      {overdue ? <span className="status-pill risk content-overdue">Overdue</span> : null}
-                    </>
-                  ) : j.postingOn ? (
-                    `${j.stage === "posted" || j.stage === "done" ? "Posted" : "Planned"} ${fmtOncallDay(j.postingOn)}`
-                  ) : (
-                    "–"
-                  )}
-                </td>
-                <td className="num">{j.fee === null ? "–" : fmtMoney(j.fee, j.currency)}</td>
-                <td className="left oncall-nowrap">
-                  <span className={`status-pill ${pay.tone}`}>{pay.label}</span>
+                  <span className={`status-pill ${status.tone}`}>{status.label}</span>
+                  {paid ? <span className="oncall-note-line">{fmtOncallDay(paid)}</span> : null}
                   {isAwaitingPayout(j) ? (
                     <>
                       <button

@@ -9107,3 +9107,222 @@ button.cash-plan-sign {
 .commission-table td:first-child {
   width: 190px;
 }
+.content-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.oncall-page .content-duo > .card,
+.oncall-page > .content-earnings {
+  margin: 0;
+}
+.content-duo h3,
+.oncall-page > .card > h3 {
+  margin: 0;
+}
+.content-year {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.content-year select {
+  width: auto;
+  min-height: 44px;
+}
+.content-total-val {
+  margin: 4px 0 18px;
+  font-size: clamp(36px, 7vw, 48px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.content-total h3 {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.content-split {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin-bottom: 14px;
+}
+.content-split span {
+  min-width: 3px;
+  flex-basis: 0;
+  border-radius: 3px;
+}
+.content-split .jobs,
+.content-key.jobs::before,
+.content-rank-bar span {
+  background: var(--moss);
+}
+.content-split .commission,
+.content-key.commission::before {
+  background: var(--gold);
+}
+.content-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+}
+.content-parts b {
+  display: block;
+  font-size: 20px;
+}
+.content-key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.content-key::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.content-list,
+.content-rank,
+.content-lane ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.content-list {
+  margin-top: 10px;
+}
+.content-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.content-list li > span {
+  min-width: 0;
+}
+.content-list li > span > * {
+  display: block;
+}
+.content-list li > span > .status-pill {
+  display: inline-flex;
+  margin-top: 4px;
+}
+.content-list li > .num {
+  text-align: right;
+}
+.content-list .btn {
+  flex: none;
+}
+.content-numbers {
+  margin-top: 10px;
+}
+.content-numbers summary {
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.content-rank li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.content-rank li > span:first-child {
+  overflow-wrap: anywhere;
+}
+.content-rank-bar span {
+  display: block;
+  height: 12px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+.content-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.content-lane {
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+}
+.content-lane h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.content-lane li {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--card);
+}
+.content-lane .content-name {
+  overflow-wrap: anywhere;
+}
+.content-lane li > .status-pill {
+  align-self: flex-start;
+}
+.content-lane-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.content-hold {
+  align-self: flex-start;
+}
+.content-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.content-find select {
+  width: auto;
+}
+.content-sort {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 1100px) {
+  .content-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .content-duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .content-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .content-find {
+    width: 100%;
+  }
+  .content-find select {
+    flex: 1 1 100%;
+  }
+  .content-sort {
+    min-height: 44px;
+  }
+}

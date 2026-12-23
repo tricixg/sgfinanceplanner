@@ -1,5 +1,5 @@
 /**
- * 092 and 093 content tracker: lib/content/load.ts and commission-load.ts run against the real schema as the signed-in
+ * 092 to 094 content tracker: lib/content/load.ts and commission-load.ts run against the real schema as the signed-in
  * user, so constraints, RLS and the savings ledger all apply.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -332,5 +332,16 @@ describe("commission", () => {
     expect((await loadContentBundle(msb, mallory)).commissions).toEqual([]);
     await expect(undoCommissionPayment(msb, mallory, id)).rejects.toThrow("Not found");
     await expect(payCommissionWeeks(msb, mallory, { weekIds: [id] })).rejects.toThrow("Week not found");
+  });
+});
+
+describe("brand", () => {
+  it("defaults to empty, is trimmed, and is left alone by other edits", async () => {
+    const id = await createContentJob(sb, user, { name: "wk1" });
+    const brand = async () => (await loadContentBundle(sb, user)).jobs[0]!.brand;
+    expect(await brand()).toBe("");
+    await updateContentJob(sb, user, id, { brand: "  Sample brand " });
+    await updateContentJob(sb, user, id, { stage: "done" });
+    expect(await brand()).toBe("Sample brand");
   });
 });

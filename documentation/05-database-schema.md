@@ -99,6 +99,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 091 | `091_expense_payment_channel.sql` | `expenses.payment_channel` (`contactless`, `online`, `other` or null) for the reward cap tracker (see [07](./07-credit-cards-and-statements.md#reward-caps-migration-091)) |
 | 092 | `092_content_tracker.sql` | Content tracker: `content_jobs`, `content_videos`, `content_payouts` |
 | 093 | `093_content_commissions.sql` | `content_commissions`: weekly Shopee affiliate commission |
+| 094 | `094_content_job_brand.sql` | `content_jobs.brand`, for earnings per brand |
 
 ---
 

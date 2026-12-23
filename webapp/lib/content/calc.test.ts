@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
+  boardLanes,
   expectedSgd,
   fmtFeeTotal,
   groupByPostingMonth,
   isAwaitingPayout,
   isOverdue,
-  jobsForView,
+  jobStatus,
+  jobsToDo,
+  listJobs,
   nextDue,
   paymentStatus,
-  receivedTotal,
+  paidOn,
+  timelineJobs,
 } from "@/lib/content/calc";
 import type { ContentJob, ContentPayout } from "@/lib/content/types";
 
 const job = (over: Partial<ContentJob> = {}): ContentJob => ({
   id: over.name ?? "j",
   name: "j",
+  brand: "",
   stage: "todo",
   platforms: [],
   payType: "paid",
@@ -53,7 +58,7 @@ describe("paymentStatus", () => {
   it("never treats a cancelled job marked as paid as earnings", () => {
     const j = job({ stage: "cancelled", received: true });
     expect(paymentStatus(j)).toBe("cancelled");
-    expect(receivedTotal([j], [])).toBe(0);
+    expect(jobStatus(j)).toBe("cancelled");
   });
 });
 
@@ -82,13 +87,42 @@ describe("views", () => {
     job({ name: "paid", stage: "done", received: true, postingOn: "2026-06-01" }),
     job({ name: "dropped", stage: "cancelled" }),
   ];
-  const names = (v: Parameters<typeof jobsForView>[1]) => jobsForView(jobs, v).map((j) => j.name);
-  it("splits jobs the way the Notion page did, undated last", () => {
-    expect(names("todo")).toEqual(["soon", "undated"]);
-    expect(names("payout")).toEqual(["owed"]);
-    expect(names("done")).toEqual(["paid", "dropped", "owed"]);
-    expect(names("kiv")).toEqual(["kiv"]);
-    expect(groupByPostingMonth(jobsForView(jobs, "timeline")).map((g) => g.ym)).toEqual(["2026-12", ""]);
+  const names = (list: ContentJob[]) => list.map((j) => j.name);
+  it("puts each job in one lane, undated last, newest finished first", () => {
+    const more = [
+      ...jobs,
+      job({ name: "cut", stage: "edited" }),
+      job({ name: "gift", stage: "posted", payType: "barter" }),
+      job({ name: "by payout", stage: "done", payoutId: "p", postingOn: "2026-01-01" }),
+      job({ name: "old", stage: "done", received: true, postingOn: "2024-01-01" }),
+    ];
+    const lanes = boardLanes(more, [payout()], 2);
+    expect(lanes.map((l) => [l.id, names(l.jobs)])).toEqual([
+      ["todo", ["soon", "undated"]],
+      ["made", ["cut"]],
+      ["owed", ["owed"]],
+      ["finished", ["gift", "by payout", "paid"]],
+    ]);
+  });
+  it("keeps jobs that only wait for money out of the to-do list", () => {
+    expect(names(jobsToDo([...jobs, job({ name: "up", stage: "posted" })]))).toEqual(["soon", "undated"]);
+    expect(groupByPostingMonth(timelineJobs(jobs)).map((g) => g.ym)).toEqual(["2026-12", ""]);
+  });
+  it("gives every job one status", () => {
+    expect(jobs.map(jobStatus)).toEqual(["open", "open", "kiv", "owed", "paid", "cancelled"]);
+    expect(jobStatus(job({ payType: "barter", stage: "done" }))).toBe("barter");
+    expect(jobStatus(job({ stage: "done", fee: null }))).toBe("no-fee");
+  });
+  it("searches name and brand, filters by status and sorts both ways", () => {
+    const list = [job({ name: "a", brand: "Tea Co", fee: 5 }), job({ name: "b", fee: null }), job({ name: "tea", fee: 9, stage: "kiv" })];
+    expect(names(listJobs(list, { query: " TEA ", status: "all" }, { key: "name", desc: false }))).toEqual(["a", "tea"]);
+    expect(names(listJobs(list, { query: "", status: "open" }, { key: "name", desc: true }))).toEqual(["b", "a"]);
+    expect(names(listJobs(list, { query: "", status: "all" }, { key: "fee", desc: true }))).toEqual(["tea", "a", "b"]);
+  });
+  it("dates a paid job by its payout, else its payment date", () => {
+    expect(paidOn(job({ payoutId: "p", paymentOn: "2026-01-01" }), [payout()])).toBe("2026-12-23");
+    expect(paidOn(job({ received: true, paymentOn: "2026-01-01" }), [])).toBe("2026-01-01");
+    expect(paidOn(job({ paymentOn: "2026-01-01" }), [])).toBeNull();
   });
   it("does not ask for payment before the work is posted", () => {
     expect(isAwaitingPayout(job())).toBe(false);
@@ -102,15 +136,5 @@ describe("totals", () => {
     expect(fmtFeeTotal([usd, job({ fee: 50 })])).toBe("$50.00 + USD 180.00");
     expect(expectedSgd([usd, job()])).toBeNull();
     expect(expectedSgd([job({ fee: 100 }), job({ fee: 150 })])).toBe(250);
-  });
-  it("counts a payout once, whatever its jobs' fees, and filters by year", () => {
-    const jobs = [
-      job({ stage: "done", payoutId: "p", received: true }),
-      job({ stage: "done", payoutId: "p", fee: 150 }),
-      job({ stage: "done", received: true, fee: 40, postingOn: "2024-03-01" }),
-    ];
-    expect(receivedTotal(jobs, [payout()])).toBe(290);
-    expect(receivedTotal(jobs, [payout()], "2026")).toBe(250);
-    expect(receivedTotal(jobs, [payout()], "2024")).toBe(40);
   });
 });
