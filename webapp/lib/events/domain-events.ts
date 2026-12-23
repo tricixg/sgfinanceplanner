@@ -19,9 +19,23 @@ export type DomainEventName =
   | "tax:changed"
   | "cpf:changed";
 
+const anyEventListeners = new Set<() => void>();
+
+/**
+ * Run `handler` before every dispatch of any domain event (in this tab). Used to drop
+ * requests started early (lib/early-fetch.ts) once anything has been saved. Returns unsubscribe.
+ */
+export function onAnyDomainEvent(handler: () => void): () => void {
+  anyEventListeners.add(handler);
+  return () => {
+    anyEventListeners.delete(handler);
+  };
+}
+
 export function dispatchDomainEvent(name: DomainEventName | DomainEventName[]): void {
   if (typeof window === "undefined") return;
   const names = Array.isArray(name) ? name : [name];
+  for (const handler of anyEventListeners) handler();
   for (const eventName of names) {
     window.dispatchEvent(new CustomEvent(eventName));
     console.info("[domain-events] dispatched", eventName);

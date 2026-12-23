@@ -22,7 +22,7 @@ import {
   isBudgetMonthEditable,
   resolveBudgetMonth,
 } from "@/lib/budget/monthly";
-import { fetchJson } from "@/lib/fetch-json";
+import { fetchJsonEarly } from "@/lib/early-fetch";
 import type { BudgetExpenseSummary, CategoryBudgetSummary } from "@/lib/expenses/budget-summary";
 import { normalizeCategoryKey } from "@/lib/expenses/budget-match";
 import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
@@ -95,6 +95,15 @@ function splitBudgetRows(budget: BudgetItem[]): {
   };
 }
 
+export const budgetExpenseSummaryUrl = (ym: string) => `/api/expenses/summary?ym=${ym}`;
+export const BUDGET_SUBSCRIPTIONS_URL = "/api/recurring-subscriptions";
+export const BUDGET_INVESTMENTS_URL = "/api/recurring-investments";
+
+/** What the Budget tab requests on opening (it opens on the current month); see BudgetRoute. */
+export function budgetOpeningUrls(ym: string): string[] {
+  return [budgetExpenseSummaryUrl(ym), BUDGET_SUBSCRIPTIONS_URL, BUDGET_INVESTMENTS_URL];
+}
+
 export function TabBudgetSavings({
   state: S,
   setState,
@@ -147,9 +156,8 @@ export function TabBudgetSavings({
     if (editingAllocation) return;
     try {
       const ym = viewYm;
-      const { res, data } = await fetchJson<BudgetExpenseSummary & { error?: string }>(
-        `/api/expenses/summary?ym=${ym}`,
-        { credentials: "include" }
+      const { res, data } = await fetchJsonEarly<BudgetExpenseSummary & { error?: string }>(
+        budgetExpenseSummaryUrl(ym)
       );
       if (res.ok && ym === viewYmRef.current) {
         setExpenseSummary(data);
@@ -170,9 +178,8 @@ export function TabBudgetSavings({
 
   const loadSubscriptions = useCallback(async () => {
     try {
-      const { res, data } = await fetchJson<{ items?: RecurringSubscription[] }>(
-        "/api/recurring-subscriptions",
-        { credentials: "include" }
+      const { res, data } = await fetchJsonEarly<{ items?: RecurringSubscription[] }>(
+        BUDGET_SUBSCRIPTIONS_URL
       );
       if (res.ok) {
         setSubscriptions(data.items ?? []);
@@ -189,9 +196,8 @@ export function TabBudgetSavings({
 
   const loadInvestments = useCallback(async () => {
     try {
-      const { res, data } = await fetchJson<{ items?: RecurringInvestment[] }>(
-        "/api/recurring-investments",
-        { credentials: "include" }
+      const { res, data } = await fetchJsonEarly<{ items?: RecurringInvestment[] }>(
+        BUDGET_INVESTMENTS_URL
       );
       if (res.ok) {
         setInvestments(data.items ?? []);
