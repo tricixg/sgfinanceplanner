@@ -2,13 +2,14 @@ import { Bot, type Context } from "grammy";
 import { getTelegramBotToken, isTelegramConfigured } from "@/lib/telegram/config";
 import { getTelegramSupabase } from "@/lib/telegram/supabase";
 import {
+  claimConversation,
   clearConversation,
   getConversation,
   setConversation,
 } from "@/lib/telegram/conversations";
 import { handleTapAction } from "@/lib/telegram/apple-pay";
 import { getLinkedUserIdForChat } from "@/lib/telegram/auth-guard";
-import { consumeLinkCode, getLinkByChatId } from "@/lib/telegram/links";
+import { consumeLinkCode, getLinkByChatId, revokeLinkCode } from "@/lib/telegram/links";
 import {
   completeFlowWithAccount,
   proceedPokerToAccountStep,
@@ -59,6 +60,7 @@ import {
   formatBudgetSummaryMessage,
   HELP_LINKED,
   HELP_UNLINKED,
+  PRIVATE_CHAT_ONLY,
 } from "@/lib/telegram/messages";
 import {
   parseNonNegativeAmount,
@@ -162,6 +164,22 @@ function registerHandlers(bot: Bot): void {
       return;
     }
     await next();
+  });
+
+  // Links are per chat, so in a group every member would act as the linked user.
+  bot.use(async (ctx, next) => {
+    if (!ctx.chat || ctx.chat.type === "private") {
+      await next();
+      return;
+    }
+    if (ctx.callbackQuery) {
+      await ctx.answerCallbackQuery({ text: "This bot only works in a private chat." });
+      return;
+    }
+    if (!ctx.hasCommand(["start", "menu", "budget"])) return;
+    const code = ctx.hasCommand("start") ? ctx.match.trim().split(/\s+/)[0] : "";
+    if (code) await revokeLinkCode(getTelegramSupabase(), code);
+    await ctx.reply(PRIVATE_CHAT_ONLY);
   });
 
   bot.command("start", async (ctx) => {
@@ -302,11 +320,9 @@ function registerHandlers(bot: Bot): void {
       await replyNeedLink(ctx);
       return;
     }
-    const supabase = getTelegramSupabase();
-    const cid = chatId(ctx);
-    const conv = await getConversation(supabase, cid);
-    if (!conv || conv.step !== "account") {
-      await ctx.reply("No account step in progress.");
+    const conv = await claimConversation(getTelegramSupabase(), chatId(ctx), "account");
+    if (!conv) {
+      await ctx.reply("That was already handled. Use /menu to log something else.");
       return;
     }
     const data = ctx.callbackQuery.data;

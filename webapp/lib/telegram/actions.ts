@@ -29,7 +29,7 @@ export async function createManualExpense(
     spentTime?: string;
     financialAccountId?: string | null;
   }
-): Promise<{ ok: true; category: string; remaining: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; category: string; remaining: number | null } | { ok: false; error: string }> {
   await assertTelegramWriteScope(supabase, telegramChatId, userId);
 
   const spentAt = input.spentAt ?? sgtTodayYmd();
@@ -89,9 +89,14 @@ export async function createManualExpense(
     return { ok: false, error: ledgerSync.error };
   }
 
-  const ym = currentYm();
-  const summary = await loadMonthBudgetSummary(supabase, userId, ym);
-  const remaining = findCategoryRemaining(summary, input.budgetLineId) ?? 0;
+  // The expense is saved: failing here must not be reported as a failed save.
+  let remaining: number | null = null;
+  try {
+    const summary = await loadMonthBudgetSummary(supabase, userId, currentYm());
+    remaining = findCategoryRemaining(summary, input.budgetLineId) ?? 0;
+  } catch (e) {
+    console.error("[telegram] budget after expense failed", e instanceof Error ? e.message : e);
+  }
 
   console.info("[telegram] expense created", {
     userId,

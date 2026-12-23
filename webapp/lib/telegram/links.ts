@@ -108,6 +108,15 @@ export async function consumeLinkCode(
   return { ok: true, userId };
 }
 
+/** Makes a code unusable, e.g. after it was posted where other people can read it. */
+export async function revokeLinkCode(supabase: SupabaseClient, code: string): Promise<void> {
+  const { error } = await supabase
+    .from("telegram_link_codes")
+    .update({ used_at: new Date().toISOString() })
+    .eq("code", code.trim().toUpperCase());
+  if (error) console.error("[telegram] revokeLinkCode failed", error.message);
+}
+
 export async function getLinkByChatId(
   supabase: SupabaseClient,
   chatId: number

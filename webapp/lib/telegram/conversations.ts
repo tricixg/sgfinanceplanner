@@ -51,6 +51,30 @@ export async function setConversation(
   }
 }
 
+/**
+ * Takes the conversation out of the table in one statement, so of two taps
+ * handled at the same moment only one gets it. Call before saving anything.
+ */
+export async function claimConversation(
+  supabase: SupabaseClient,
+  chatId: number,
+  step?: string
+): Promise<ConversationState | null> {
+  let query = supabase.from("telegram_conversations").delete().eq("chat_id", chatId);
+  if (step) query = query.eq("step", step);
+  const { data, error } = await query.select("flow, step, payload").maybeSingle();
+  if (error) {
+    console.error("[telegram] claimConversation failed", error.message);
+    throw new Error(error.message);
+  }
+  if (!data) return null;
+  return {
+    flow: String(data.flow ?? ""),
+    step: String(data.step ?? ""),
+    payload: (data.payload as Record<string, unknown>) ?? {},
+  };
+}
+
 export async function clearConversation(
   supabase: SupabaseClient,
   chatId: number
