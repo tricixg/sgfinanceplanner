@@ -92,6 +92,21 @@ export async function listTripsForYear(
   return (data ?? []).map((r) => mapTrip(r));
 }
 
+/** Every calendar year touched by a trip, newest first. Matches what listTripsForYear returns. */
+export async function listTripYears(supabase: SupabaseClient, userId: string): Promise<number[]> {
+  const { data, error } = await supabase
+    .from("travel_trips")
+    .select("start_date, end_date")
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const years = new Set<number>();
+  for (const row of data ?? []) {
+    const last = Number(String(row.end_date).slice(0, 4));
+    for (let y = Number(String(row.start_date).slice(0, 4)); y <= last; y++) years.add(y);
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
 /** The trip happening now or starting soonest on/after `today` (any year). */
 export async function loadNextTrip(
   supabase: SupabaseClient,

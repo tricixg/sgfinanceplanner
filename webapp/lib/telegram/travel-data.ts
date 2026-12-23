@@ -3,6 +3,7 @@ import { ensureTravelBudgetLine } from "@/lib/travel/budget-line";
 import {
   listTravelExpensesForTrips,
   listTripBudgets,
+  listTripYears,
   listTripsForYear,
   loadSplitsForExpenses,
 } from "@/lib/travel/load";
@@ -43,4 +44,4 @@ export async function loadTravelTripsForYear(
   return buildTravelTripSummaries(trips, budgets, expenses, splitMap);
 }
 
-export { listTripBudgets };
+export { listTripBudgets, listTripYears };

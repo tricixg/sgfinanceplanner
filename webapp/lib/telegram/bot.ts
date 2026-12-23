@@ -67,8 +67,11 @@ import {
   parsePositiveInt,
 } from "@/lib/telegram/format";
 import { isRateLimited } from "@/lib/telegram/rate-limit";
-import { listTripBudgets } from "@/lib/telegram/travel-data";
-import { loadTravelTripsForYear } from "@/lib/telegram/travel-data";
+import {
+  listTripBudgets,
+  listTripYears,
+  loadTravelTripsForYear,
+} from "@/lib/telegram/travel-data";
 import { currentYm } from "@/lib/finance/helpers";
 
 let botInstance: Bot | null = null;
@@ -491,11 +494,15 @@ function registerHandlers(bot: Bot): void {
     }
 
     if (action === "travel") {
-      const y = new Date().getFullYear();
+      const years = await listTripYears(supabase, userId);
       await clearConversation(supabase, cid);
-      await ctx.reply("Pick trip year:", {
-        reply_markup: travelYearKeyboard([y, y - 1]),
-      });
+      if (years.length === 0) {
+        await ctx.reply("No trips yet. Add one under Travel in the app.", {
+          reply_markup: backToMenuKeyboard(),
+        });
+        return;
+      }
+      await ctx.reply("Pick trip year:", { reply_markup: travelYearKeyboard(years) });
       return;
     }
   });
