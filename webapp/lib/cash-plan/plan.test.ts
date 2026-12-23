@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimatedDues, issuedDues, listPaydays, nextPaydayYm } from "./card-dues";
+import { estimatedDues, issuedDues, listPaydays, startingYm } from "./card-dues";
 import {
   defaultCashPlan,
   normalizeCashPlan,
@@ -86,7 +86,7 @@ describe("startNextMonth", () => {
 
 describe("card bills", () => {
   it("places bills by payday and replaces only its own lines", () => {
-    const [payday, following] = listPaydays("2026-12", 25);
+    const [payday, following] = listPaydays("2026-11", 25);
     expect([payday, following]).toEqual(["2026-12-25", "2027-01-25"]);
     const cards = {
       issued: [
@@ -107,10 +107,13 @@ describe("card bills", () => {
     ]);
   });
 
-  it("moves to next month's payday from payday itself, and clamps short months", () => {
-    expect(nextPaydayYm("2026-12-24", 25)).toBe("2026-12");
-    expect(nextPaydayYm("2026-12-25", 25)).toBe("2027-01");
-    expect(listPaydays("2027-02", 31)).toEqual(["2027-02-28", "2027-03-31"]);
+  it("splits at next month's payday, moves on from payday itself, and clamps short months", () => {
+    // Paid on the 15th: on 23 Dec the lists are December and January, split at 15 Jan.
+    expect(startingYm("2026-12-23", 15)).toBe("2026-12");
+    expect(listPaydays("2026-12", 15)).toEqual(["2027-01-15", "2027-02-15"]);
+    expect(startingYm("2027-01-14", 15)).toBe("2026-12");
+    expect(startingYm("2027-01-15", 15)).toBe("2027-01");
+    expect(listPaydays("2027-01", 31)).toEqual(["2027-02-28", "2027-03-31"]);
   });
 
   it("uses what is still owed on the keyed-in statement, less a balance transfer", () => {
@@ -142,11 +145,11 @@ describe("card bills", () => {
       ],
       estimated: [{ cardKey: "c", label: "C", amount: 30, due: "2027-01-24" }],
     };
-    const before = withCardBills(sample(), cards, ...listPaydays("2026-12", 25));
-    const after = withCardBills(startNextMonth(before), cards, ...listPaydays("2027-01", 25));
+    const before = withCardBills(sample(), cards, ...listPaydays("2026-11", 25));
+    const after = withCardBills(startNextMonth(before), cards, ...listPaydays("2026-12", 25));
     expect(planTotals(after).now.left).toBe(planTotals(before).next.left);
     // Once A's payment is recorded it leaves the list without moving the total.
-    const paid = withCardBills(after, { ...cards, issued: cards.issued.slice(1) }, ...listPaydays("2027-01", 25));
+    const paid = withCardBills(after, { ...cards, issued: cards.issued.slice(1) }, ...listPaydays("2026-12", 25));
     expect(planTotals(paid).now.left).toBe(planTotals(before).next.left);
   });
 

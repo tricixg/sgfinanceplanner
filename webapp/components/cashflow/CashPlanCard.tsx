@@ -10,7 +10,7 @@ import { useAccounts } from "@/hooks/useAccounts";
 import type { useCardStatements } from "@/hooks/useCardStatements";
 import { useCashPlan } from "@/hooks/useCashPlan";
 import { useOutstandingCardStatements } from "@/hooks/useOutstandingCardStatements";
-import { estimatedDues, issuedDues, listPaydays, nextPaydayYm } from "@/lib/cash-plan/card-dues";
+import { estimatedDues, issuedDues, listPaydays, startingYm } from "@/lib/cash-plan/card-dues";
 import {
   planTotals,
   startNextMonth,
@@ -50,7 +50,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
     status,
   } = useCashPlan(
     authEnabled,
-    nextPaydayYm(sgtTodayYmd(), S.salaryCreditDay),
+    startingYm(sgtTodayYmd(), S.salaryCreditDay),
     stableTakeHome(S)
   );
   const { accounts } = useAccounts();
