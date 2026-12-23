@@ -68,9 +68,11 @@ export async function loadBalanceTransferInterestExclusion(
     .eq("source_credit_card_id", creditCardUuid)
     .is("paid_at", null);
 
+  // Never carry on as if there were no balance transfer: interest would be charged on the 0%
+  // amount, and the higher figure saved on the statement (FIN-06).
   if (error) {
     console.error("[interest-free] load BT failed", error.message);
-    return { principalExclusion: 0, financeChargeByDay: {} };
+    throw new Error(error.message);
   }
 
   let principalExclusion = 0;
