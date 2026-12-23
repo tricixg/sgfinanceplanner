@@ -22,9 +22,6 @@ import { deleteTransactionWithLedger } from "@/lib/transactions/actions";
 
 type Row = Record<string, unknown>;
 
-/** Newest income deposits offered for linking to a payout. */
-const LINKABLE_LIMIT = 300;
-
 const DATE_COLUMNS = {
   filmingOn: "filming_on",
   submissionOn: "submission_on",
@@ -88,34 +85,18 @@ export async function loadContentBundle(
     fetchAllRows<Row>((from, to) =>
       supabase.from(table).select("*").eq("user_id", userId).order(order).order("id").range(from, to)
     );
-  const [jobs, videos, payouts, commissions, deposits] = await Promise.all([
+  const [jobs, videos, payouts, commissions] = await Promise.all([
     all("content_jobs", "created_at"),
     all("content_videos", "sort_order"),
     all("content_payouts", "received_on"),
     all("content_commissions", "week_start"),
-    supabase
-      .from("savings_transactions")
-      .select("id, occurred_at, amount, note, income_category_id")
-      .eq("user_id", userId)
-      .eq("kind", "deposit")
-      .gt("amount", 0)
-      .not("income_category_id", "is", null)
-      .order("occurred_at", { ascending: false })
-      .order("id")
-      .limit(LINKABLE_LIMIT),
   ]);
-  if (deposits.error) throw new Error(deposits.error.message);
-
   const videosByJob = new Map<string, ContentVideo[]>();
   for (const v of videos) {
     const list = videosByJob.get(String(v.job_id)) ?? [];
     list.push(mapVideo(v));
     videosByJob.set(String(v.job_id), list);
   }
-  const linked = new Set(
-    [...payouts, ...commissions].map((p) => p.savings_transaction_id).filter(Boolean).map(String)
-  );
-
   return {
     jobs: jobs.map((j) => mapJob(j, videosByJob.get(String(j.id)) ?? [])),
     payouts: payouts.map((p) => ({
@@ -135,15 +116,6 @@ export async function loadContentBundle(
       savingsTransactionId: c.savings_transaction_id ? String(c.savings_transaction_id) : null,
       note: String(c.note ?? ""),
     })),
-    deposits: (deposits.data ?? [])
-      .filter((d) => !linked.has(String(d.id)))
-      .map((d) => ({
-        id: String(d.id),
-        receivedOn: isoInstantToSgtSortAt(String(d.occurred_at)).slice(0, 10),
-        amount: Number(d.amount),
-        note: String(d.note ?? ""),
-        incomeCategoryId: d.income_category_id ? String(d.income_category_id) : null,
-      })),
   };
 }
 
@@ -318,41 +290,13 @@ export async function deleteContentJob(
   console.info("[content] job deleted", { userId, id: jobId });
 }
 
-/** Link the existing deposit in `input`, or add a new one. Shared by job payouts and commission. */
-export async function takeDeposit(
+/** Add the income deposit for a payout. Shared by job payouts and commission. */
+export async function addDeposit(
   supabase: SupabaseClient,
   userId: string,
   input: DepositInput,
   note: string
-): Promise<{ transactionId: string; receivedOn: string; amount: number; createdDeposit: boolean }> {
-  if (input.savingsTransactionId) {
-    const { data: tx, error } = await supabase
-      .from("savings_transactions")
-      .select("id, amount, occurred_at")
-      .eq("id", input.savingsTransactionId)
-      .eq("user_id", userId)
-      .eq("kind", "deposit")
-      .gt("amount", 0)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!tx) throw new Error("Transaction not found");
-    for (const table of ["content_payouts", "content_commissions"]) {
-      const { data: used, error: usedErr } = await supabase
-        .from(table)
-        .select("id")
-        .eq("savings_transaction_id", tx.id)
-        .limit(1);
-      if (usedErr) throw new Error(usedErr.message);
-      if (used?.length) throw new Error("That deposit is already linked to a payout");
-    }
-    return {
-      transactionId: String(tx.id),
-      receivedOn: isoInstantToSgtSortAt(String(tx.occurred_at)).slice(0, 10),
-      amount: roundMoney(Number(tx.amount)),
-      createdDeposit: false,
-    };
-  }
-
+): Promise<{ transactionId: string; receivedOn: string; amount: number }> {
   if (!isRealDate(input.receivedOn)) throw new Error("Pick the date the money came in");
   const amount = roundMoney(Number(input.amount));
   if (!(amount > 0)) throw new Error("A deposit needs an amount above 0");
@@ -375,13 +319,10 @@ export async function takeDeposit(
     note: note.slice(0, 200),
     incomeCategoryId: input.incomeCategoryId,
   });
-  return { transactionId: tx.id, receivedOn: input.receivedOn, amount, createdDeposit: true };
+  return { transactionId: tx.id, receivedOn: input.receivedOn, amount };
 }
 
-/**
- * Record one payout for one or more jobs: either add a new income deposit, or link a
- * deposit that is already in the app (which moves no money).
- */
+/** Record one payout for one or more jobs, adding its income deposit. */
 export async function createContentPayout(
   supabase: SupabaseClient,
   userId: string,
@@ -399,8 +340,10 @@ export async function createContentPayout(
   if ((jobs ?? []).length !== jobIds.length) throw new Error("Job not found");
   if (jobs!.some((j) => j.pay_type === "barter")) throw new Error("A barter job has no payout");
   if (jobs!.some((j) => j.payout_id)) throw new Error("One of these jobs already has a payout");
+  // Its money is already counted, so a deposit now would count it twice.
+  if (jobs!.some((j) => j.received)) throw new Error("One of these jobs is already marked as paid");
 
-  const { transactionId, receivedOn, amount, createdDeposit } = await takeDeposit(
+  const { transactionId, receivedOn, amount } = await addDeposit(
     supabase,
     userId,
     input,
@@ -408,14 +351,12 @@ export async function createContentPayout(
   );
 
   // Undo everything if a later step fails, so income never shows money the tracker
-  // doesn't know about. A linked deposit is never touched.
+  // doesn't know about.
   const rollback = async (payoutId?: string) => {
     if (payoutId) await supabase.from("content_payouts").delete().eq("id", payoutId);
-    if (createdDeposit) {
-      await deleteTransactionWithLedger(supabase, userId, "savings", transactionId).catch((e) =>
-        console.error("[content] deposit rollback failed", e)
-      );
-    }
+    await deleteTransactionWithLedger(supabase, userId, "savings", transactionId).catch((e) =>
+      console.error("[content] deposit rollback failed", e)
+    );
   };
 
   const { data: payout, error: payoutErr } = await supabase
@@ -424,7 +365,7 @@ export async function createContentPayout(
       user_id: userId,
       received_on: receivedOn,
       amount,
-      created_deposit: createdDeposit,
+      created_deposit: true,
       savings_transaction_id: transactionId,
     })
     .select("id")
@@ -446,7 +387,7 @@ export async function createContentPayout(
     await rollback(String(payout.id));
     throw new Error(linkErr?.message ?? "One of these jobs already has a payout");
   }
-  console.info("[content] payout recorded", { userId, id: payout.id, jobs: jobIds.length, createdDeposit });
+  console.info("[content] payout recorded", { userId, id: payout.id, jobs: jobIds.length });
 }
 
 /** Delete a payout. Its jobs are unpaid again; the deposit goes only if the payout created it. */

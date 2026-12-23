@@ -13,7 +13,7 @@ import { dispatchDomainEvent, type DomainEventName } from "@/lib/events/domain-e
 import { fetchJson } from "@/lib/fetch-json";
 import { errorMessage } from "@/lib/ui/notify";
 
-const EMPTY: ContentBundle = { jobs: [], payouts: [], commissions: [], deposits: [] };
+const EMPTY: ContentBundle = { jobs: [], payouts: [], commissions: [] };
 
 /** Payouts can add or remove a deposit, so account and income pages refresh too. */
 const PAYOUT_EVENTS: DomainEventName[] = ["content:changed", "accounts:changed", "savings:changed"];
@@ -24,7 +24,6 @@ const toBundle = (d: BundleResponse): ContentBundle => ({
   jobs: d.jobs ?? [],
   payouts: d.payouts ?? [],
   commissions: d.commissions ?? [],
-  deposits: d.deposits ?? [],
 });
 
 export function useContent(enabled: boolean) {

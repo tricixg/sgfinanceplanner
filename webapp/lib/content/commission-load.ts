@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { roundMoney } from "@/lib/cards/interest-accrual";
 import { weekStartOf } from "@/lib/content/commission";
-import { isRealDate, takeDeposit } from "@/lib/content/load";
+import { addDeposit, isRealDate } from "@/lib/content/load";
 import type { CommissionPaymentInput, CommissionWeekInput } from "@/lib/content/types";
 import { deleteTransactionWithLedger } from "@/lib/transactions/actions";
 
@@ -64,7 +64,7 @@ export async function deleteCommissionWeek(
   console.info("[content] commission week deleted", { userId, id });
 }
 
-/** Mark weeks paid with one deposit: a new one, or one already in the app. */
+/** Mark weeks paid, adding one deposit for them. */
 export async function payCommissionWeeks(
   supabase: SupabaseClient,
   userId: string,
@@ -82,7 +82,7 @@ export async function payCommissionWeeks(
   if (weeks!.some((w) => w.savings_transaction_id)) throw new Error("One of these weeks already has a deposit");
 
   const starts = weeks!.map((w) => String(w.week_start).slice(0, 10)).sort();
-  const deposit = await takeDeposit(
+  const deposit = await addDeposit(
     supabase,
     userId,
     input,
@@ -95,14 +95,14 @@ export async function payCommissionWeeks(
     .update({
       received_on: deposit.receivedOn,
       savings_transaction_id: deposit.transactionId,
-      created_deposit: deposit.createdDeposit,
+      created_deposit: true,
     })
     .eq("user_id", userId)
     .in("id", weekIds)
     .is("savings_transaction_id", null)
     .select("id");
   if (linkErr || (updated ?? []).length !== weekIds.length) {
-    // Put every week back as it was, then remove the deposit if this added it.
+    // Put every week back as it was, then remove the deposit.
     for (const w of weeks!) {
       await supabase
         .from("content_commissions")
@@ -110,14 +110,12 @@ export async function payCommissionWeeks(
         .eq("id", w.id)
         .eq("savings_transaction_id", deposit.transactionId);
     }
-    if (deposit.createdDeposit) {
-      await deleteTransactionWithLedger(supabase, userId, "savings", deposit.transactionId).catch((e) =>
-        console.error("[content] commission deposit rollback failed", e)
-      );
-    }
+    await deleteTransactionWithLedger(supabase, userId, "savings", deposit.transactionId).catch((e) =>
+      console.error("[content] commission deposit rollback failed", e)
+    );
     throw new Error(linkErr?.message ?? "One of these weeks already has a deposit");
   }
-  console.info("[content] commission paid", { userId, weeks: weekIds.length, createdDeposit: deposit.createdDeposit });
+  console.info("[content] commission paid", { userId, weeks: weekIds.length });
 }
 
 /**
