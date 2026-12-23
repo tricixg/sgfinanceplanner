@@ -16,7 +16,7 @@ const seed = () => ({
     { id: H1, user_id: USER, name: "DBS", ticker: "D05.SI", market: "SGX", qty: 10, avg_cost: 30, last_price: 35, sector: "" },
     { id: H2, user_id: USER, name: "Apple", ticker: "AAPL", market: "US", qty: 5, avg_cost: 100, last_price: 120, sector: "" },
   ],
-  holding_dividends: [{ id: "d1", holding_id: H1 }],
+  holding_dividends: [{ id: "d1", holding_id: H1, user_id: USER }],
 });
 
 const holding = (o: Partial<Holding>): Holding =>
@@ -49,6 +49,15 @@ describe("saveHoldings", () => {
     const f = createFakeSupabase(seed());
     await saveHoldings(f.client, USER, [holding({ id: H1 })], [H2]);
     expect(f.table("holdings").map((r) => r.id)).toEqual([H1]);
+  });
+
+  it("removes a deleted holding's dividends first, since the database no longer cascades them", async () => {
+    const f = createFakeSupabase(seed());
+    await saveHoldings(f.client, USER, [holding({ id: H2, ticker: "AAPL", name: "Apple" })], [H1]);
+    expect(f.table("holdings").map((r) => r.id)).toEqual([H2]);
+    expect(f.table("holding_dividends")).toHaveLength(0);
+    const tables = f.deletes().map((d) => d.table);
+    expect(tables.indexOf("holding_dividends")).toBeLessThan(tables.indexOf("holdings"));
   });
 
   it("errors instead of recreating a row whose id no longer exists", async () => {

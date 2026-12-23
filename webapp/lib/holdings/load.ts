@@ -84,6 +84,14 @@ export async function saveHoldings(
     (id) => !incoming.some((h) => h.id === id)
   );
   if (toDelete.length > 0) {
+    // The database keeps a holding's dividends (no cascade, migration 103), so removing a
+    // holding from the list removes its dividends first, as it did before.
+    const { error: dividendsErr } = await supabase
+      .from("holding_dividends")
+      .delete()
+      .in("holding_id", toDelete)
+      .eq("user_id", userId);
+    if (dividendsErr) throw new Error(dividendsErr.message);
     const { error } = await supabase
       .from("holdings")
       .delete()

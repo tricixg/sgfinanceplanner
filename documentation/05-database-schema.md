@@ -388,3 +388,13 @@ Behaviour notes: accepting an invite leaves the accepter's previous solo househo
 `063_monthly_budgets.sql` adds `budget_months` and `budget_line_months` (RLS: `user_id = auth.uid()`) and seeds one baseline snapshot per user, dated the month before the migration runs (Singapore time), from the `budget_lines.amount` values and the profile salary. Run it in the SQL editor immediately before deploying the matching code; running it twice seeds nobody. Rollback of the code needs no SQL because `budget_lines.amount` keeps its rollout-time values.
 
 Known limit: PostgREST returns at most 1000 rows per query, so `budget_line_months` for one user could be truncated after roughly eight years of monthly edits. Not reachable today; a later change can load only the months needed.
+
+---
+
+## History kept and money limits (migration 103, DATA-10)
+
+`103_money_limits_and_history.sql`:
+
+- **History is kept.** These links no longer cascade on delete (`ON DELETE NO ACTION`), so deleting the parent row is refused while it still has history: `savings_transactions.account_id` and `.pool_id`, `card_statements.credit_card_id`, `card_cashback.credit_card_id`, `fund_transactions.fund_id`, `holding_dividends.holding_id`. The app already refuses to delete an account, pool, card or fund with history (hide it instead). Deleting a holding removes its dividends first in `saveHoldings`. Deleting a user or a household still removes everything, because the check runs at the end of the statement.
+- **Limits.** Amounts, premiums, instalments, prices and quantities that are never negative have `>= 0` checks; card and loan APR are 0 to 100; card statement and due days are 1 to 31; poker FX rates are positive. Signed ledger amounts and balances have no sign check. `numeric(14,2)` already caps size near 1e12.
+- Deploy the app code first, then run the migration (older code relied on the cascade when deleting a holding).

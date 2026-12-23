@@ -29,9 +29,9 @@ export async function loadCreditCards(
  * Save the card list. Matches rows by `card_key` and updates in place.
  *
  * Cards are only deleted when their key is in `deletedCardKeys` (and not also
- * present in `incoming`). Being absent from `incoming` NEVER deletes a card,
- * because `card_statements.credit_card_id` is ON DELETE CASCADE. A card that
- * has statements can't be deleted — hide it instead.
+ * present in `incoming`). Being absent from `incoming` NEVER deletes a card.
+ * A card that has statements can't be deleted — hide it instead (the database
+ * also refuses it, migration 103).
  */
 export async function saveCreditCards(
   supabase: SupabaseClient,

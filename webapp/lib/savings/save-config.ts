@@ -10,7 +10,7 @@ const persistedIds = (ids: unknown) => cleanIdList(ids);
  * Save the pool *configuration* (name / notes / flags / order) in place.
  *
  * - rows with a persisted id are UPDATED, never deleted and re-inserted, so the
- *   pool's ledger (savings_transactions.pool_id ON DELETE CASCADE) survives;
+ *   pool's ledger (savings_transactions.pool_id) keeps pointing at it;
  * - rows without a persisted id are INSERTED;
  * - rows are only deleted when listed in `deletedIds`, and never while they
  *   still have ledger transactions;
