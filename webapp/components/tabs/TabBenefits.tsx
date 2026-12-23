@@ -3,6 +3,7 @@
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { useMemo, useState } from "react";
 import type { BenefitClaim, BenefitClaimVia, BenefitInput, BenefitUsage } from "@/lib/benefits/types";
+import { moveBenefit, withListOrder } from "@/lib/benefits/order";
 import { useBenefits } from "@/hooks/useBenefits";
 import { useIncomeCategories } from "@/hooks/useIncomeCategories";
 import { DecimalInput, DecimalTextInput } from "@/components/DecimalInput";
@@ -107,7 +108,7 @@ export function TabBenefits({ enabled }: Props) {
     setSaving(true);
     setMsg("");
     try {
-      await benefitsApi.save(draft);
+      await benefitsApi.save(withListOrder(draft));
       setEditing(false);
       console.info("[TabBenefits] saved");
     } catch (e) {
@@ -127,6 +128,10 @@ export function TabBenefits({ enabled }: Props) {
 
   const removeRow = (i: number) => {
     setDraft((prev) => prev.filter((_, j) => j !== i));
+  };
+
+  const moveRow = (i: number, direction: -1 | 1) => {
+    setDraft((prev) => moveBenefit(prev, i, direction));
   };
 
   const claimForm = (benefitId: string): ClaimFormState =>
@@ -331,6 +336,325 @@ export function TabBenefits({ enabled }: Props) {
     </div>
   );
 
+  const draftRows = draft.map((b, i) => ({ b, i }));
+  const activeDraft = draftRows.filter(({ b }) => !b.hidden);
+  const archivedDraft = draftRows.filter(({ b }) => b.hidden);
+  const activeBenefits = benefitsApi.benefits.filter((b) => !b.hidden);
+  const archivedBenefits = benefitsApi.benefits.filter((b) => b.hidden);
+
+  /** `i` is the row's index in `draft`; `rows` is just the active or archived part of it. */
+  const renderEditTable = (rows: { b: BenefitInput; i: number }[]) => (
+    <div className="table-scroll">
+      <table className="ledger-table">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Name</th>
+            <th>Limit</th>
+            <th>Cycle (months, blank = one-time)</th>
+            <th>Cycle anchor date</th>
+            <th>Linked claim category</th>
+            <th>Notes</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ b, i }, pos) => (
+            <tr key={b.id ?? `new-${i}`}>
+              <td>
+                <div style={{ display: "flex", gap: 4 }}>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    aria-label={`Move ${b.name || "benefit"} up`}
+                    disabled={pos === 0}
+                    onClick={() => moveRow(i, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    aria-label={`Move ${b.name || "benefit"} down`}
+                    disabled={pos === rows.length - 1}
+                    onClick={() => moveRow(i, 1)}
+                  >
+                    ↓
+                  </button>
+                </div>
+              </td>
+              <td>
+                <input
+                  type="text"
+                  value={b.name}
+                  placeholder="e.g. Dental"
+                  onChange={(e) => updateRow(i, { name: e.target.value })}
+                />
+              </td>
+              <td>
+                <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={b.limitAmount == null}
+                    onChange={(e) =>
+                      updateRow(i, { limitAmount: e.target.checked ? null : 0 })
+                    }
+                  />
+                  No limit
+                </label>
+                {b.limitAmount != null ? (
+                  <DecimalInput
+                    value={b.limitAmount}
+                    step={1}
+                    min={0}
+                    onChange={(v) => updateRow(i, { limitAmount: v })}
+                  />
+                ) : null}
+              </td>
+              <td>
+                <DecimalInput
+                  value={b.cycleMonths ?? 0}
+                  step={1}
+                  min={0}
+                  onChange={(v) => updateRow(i, { cycleMonths: v > 0 ? v : null })}
+                />
+              </td>
+              <td>
+                <input
+                  type="date"
+                  value={b.cycleAnchorDate}
+                  onChange={(e) => updateRow(i, { cycleAnchorDate: e.target.value })}
+                />
+              </td>
+              <td>
+                <select
+                  value={b.incomeCategoryId ?? ""}
+                  onChange={(e) =>
+                    updateRow(i, { incomeCategoryId: e.target.value || null })
+                  }
+                >
+                  <option value="">— None —</option>
+                  {incomeCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>
+                <input
+                  type="text"
+                  value={b.notes ?? ""}
+                  placeholder="Notes"
+                  onChange={(e) => updateRow(i, { notes: e.target.value })}
+                />
+              </td>
+              <td>
+                <div style={{ display: "flex", gap: 4 }}>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => updateRow(i, { hidden: !b.hidden })}
+                  >
+                    {b.hidden ? "Restore" : "Archive"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn del sm"
+                    onClick={() => removeRow(i)}
+                  >
+                    del
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const renderBenefitCard = (b: BenefitUsage) => {
+    const pct = progressPct(b.usedInCycle, b.limitAmount);
+    const over = b.limitAmount != null && b.limitAmount > 0 && b.usedInCycle > b.limitAmount;
+    const form = claimForm(b.id);
+    return (
+      <div
+        key={b.id}
+        className="card"
+        // .debt-archive .card is styled to butt against its summary; these are standalone cards.
+        style={
+          b.hidden ? { borderTop: "1px solid var(--line)", borderRadius: "var(--r-sm)" } : undefined
+        }
+      >
+        <div className="category-budget-head">
+          <div>
+            <h3 className="category-budget-title">{b.name}</h3>
+            {b.incomeCategoryId ? (
+              <span className="tag t-ok">
+                Claim as: {incomeCategoryName(b.incomeCategoryId)}
+              </span>
+            ) : null}
+          </div>
+          <div className="category-budget-stats">
+            <span>
+              <span className="lbl">Limit</span>{" "}
+              {b.limitAmount == null ? "No limit" : fmt2(b.limitAmount)}
+            </span>
+            <span>
+              <span className="lbl">Used</span> {fmt2(b.usedInCycle)}
+            </span>
+            {b.remaining != null ? (
+              <span className={b.remaining < 0 ? "neg" : ""}>
+                <span className="lbl">Remaining</span> {fmt2(b.remaining)}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {b.limitAmount != null && b.limitAmount > 0 ? (
+          <div className="category-budget-progress-wrap">
+            <div
+              className={`category-budget-progress ${over ? "category-budget-progress--over" : ""}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        ) : null}
+
+        <p className="note" style={{ fontSize: 12 }}>
+          {cycleLabel(b)}
+          {b.notes ? ` · ${b.notes}` : ""}
+        </p>
+
+        {b.hidden ? null : (
+          <div className="ctrl" style={{ marginBottom: 6 }}>
+            <label style={{ fontSize: 12 }}>
+              Log usage amount
+              <DecimalTextInput
+                value={form.amount}
+                onChange={(v) => updateClaimForm(b.id, { amount: v })}
+              />
+            </label>
+            <label style={{ fontSize: 12 }}>
+              Date
+              <input
+                type="date"
+                value={form.claimedAt}
+                onChange={(e) => updateClaimForm(b.id, { claimedAt: e.target.value })}
+              />
+            </label>
+            <label style={{ fontSize: 12 }}>
+              Note
+              <input
+                type="text"
+                value={form.note}
+                placeholder="Optional"
+                onChange={(e) => updateClaimForm(b.id, { note: e.target.value })}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={claimBusyId === b.id}
+              onClick={() => void logUsage(b.id)}
+            >
+              {claimBusyId === b.id ? "Saving…" : "Log usage"}
+            </button>
+          </div>
+        )}
+        {claimMsg[b.id] ? <p className="pin-error">{claimMsg[b.id]}</p> : null}
+
+        {b.currentCycleClaims.length ? (
+          b.cycleMonths == null &&
+          b.currentCycleClaims.length > NO_CYCLE_VISIBLE_CLAIMS ? (
+            <>
+              {renderClaimsTable(
+                b.currentCycleClaims.slice(0, NO_CYCLE_VISIBLE_CLAIMS),
+                b.id
+              )}
+              <details className="debt-archive" style={{ marginTop: 12 }}>
+                <summary>
+                  View more —{" "}
+                  {b.currentCycleClaims.length - NO_CYCLE_VISIBLE_CLAIMS} older
+                </summary>
+                <div style={{ marginTop: 10 }}>
+                  {renderClaimsTable(
+                    b.currentCycleClaims.slice(NO_CYCLE_VISIBLE_CLAIMS),
+                    b.id
+                  )}
+                </div>
+              </details>
+            </>
+          ) : (
+            renderClaimsTable(b.currentCycleClaims, b.id)
+          )
+        ) : (
+          <p className="note" style={{ fontSize: 12 }}>
+            No claims logged yet.
+          </p>
+        )}
+
+        {b.pastCycles.length > 0 ? (
+          <details className="debt-archive" style={{ marginTop: 12 }}>
+            <summary>Past cycles — {b.pastCycles.length}</summary>
+            <div style={{ marginTop: 10 }}>
+              {b.pastCycles.map((p) => {
+                const pPct = progressPct(p.usedInCycle, b.limitAmount);
+                const pOver =
+                  b.limitAmount != null &&
+                  b.limitAmount > 0 &&
+                  p.usedInCycle > b.limitAmount;
+                const pRemaining = b.limitAmount != null ? b.limitAmount - p.usedInCycle : null;
+                const pFullyUsed = pRemaining != null && pRemaining <= 0.01;
+                return (
+                  <div key={p.cycleStart} style={{ marginBottom: 14 }}>
+                    <div className="category-budget-head">
+                      <p className="note" style={{ fontSize: 12, fontWeight: 600, margin: 0 }}>
+                        {p.cycleStart} → {p.cycleEnd}
+                        {pFullyUsed ? (
+                          <span className="tag t-live" style={{ marginLeft: 6 }}>
+                            fully used
+                          </span>
+                        ) : null}
+                      </p>
+                      <div className="category-budget-stats">
+                        <span>
+                          <span className="lbl">Used</span> {fmt2(p.usedInCycle)}
+                        </span>
+                        {b.limitAmount != null ? (
+                          <>
+                            <span>
+                              <span className="lbl">Limit</span> {fmt2(b.limitAmount)}
+                            </span>
+                            <span className={pRemaining != null && pRemaining < 0 ? "neg" : ""}>
+                              <span className="lbl">
+                                {pOver ? "Over by" : "Remaining"}
+                              </span>{" "}
+                              {fmt2(Math.abs(pRemaining ?? 0))}
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                    {b.limitAmount != null && b.limitAmount > 0 ? (
+                      <div className="category-budget-progress-wrap">
+                        <div
+                          className={`category-budget-progress ${pOver ? "category-budget-progress--over" : ""}`}
+                          style={{ width: `${pPct}%` }}
+                        />
+                      </div>
+                    ) : null}
+                    {renderClaimsTable(p.claims, b.id)}
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <section className="panel on">
       {pendingClaimDelete ? (
@@ -357,7 +681,8 @@ export function TabBenefits({ enabled }: Props) {
         set there (not necessarily the day the reimbursement lands) to decide which cycle it
         counts toward — edit a claim&apos;s date below any time that&apos;s wrong. Use &quot;Log
         usage&quot; below for claims that don&apos;t go through reimbursement (e.g. paid
-        directly to the clinic).
+        directly to the clinic). Use Edit to change the order or archive a benefit you no longer
+        use: it keeps its history but moves out of the main list and the claim pickers.
       </div>
 
       <div className="section-head">
@@ -387,102 +712,19 @@ export function TabBenefits({ enabled }: Props) {
             {draft.length === 0 ? (
               <p className="note">No benefits yet. Add one below.</p>
             ) : (
-              <div className="table-scroll">
-                <table className="ledger-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Limit</th>
-                      <th>Cycle (months, blank = one-time)</th>
-                      <th>Cycle anchor date</th>
-                      <th>Linked claim category</th>
-                      <th>Notes</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draft.map((b, i) => (
-                      <tr key={b.id ?? `new-${i}`}>
-                        <td>
-                          <input
-                            type="text"
-                            value={b.name}
-                            placeholder="e.g. Dental"
-                            onChange={(e) => updateRow(i, { name: e.target.value })}
-                          />
-                        </td>
-                        <td>
-                          <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12 }}>
-                            <input
-                              type="checkbox"
-                              checked={b.limitAmount == null}
-                              onChange={(e) =>
-                                updateRow(i, { limitAmount: e.target.checked ? null : 0 })
-                              }
-                            />
-                            No limit
-                          </label>
-                          {b.limitAmount != null ? (
-                            <DecimalInput
-                              value={b.limitAmount}
-                              step={1}
-                              min={0}
-                              onChange={(v) => updateRow(i, { limitAmount: v })}
-                            />
-                          ) : null}
-                        </td>
-                        <td>
-                          <DecimalInput
-                            value={b.cycleMonths ?? 0}
-                            step={1}
-                            min={0}
-                            onChange={(v) => updateRow(i, { cycleMonths: v > 0 ? v : null })}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="date"
-                            value={b.cycleAnchorDate}
-                            onChange={(e) => updateRow(i, { cycleAnchorDate: e.target.value })}
-                          />
-                        </td>
-                        <td>
-                          <select
-                            value={b.incomeCategoryId ?? ""}
-                            onChange={(e) =>
-                              updateRow(i, { incomeCategoryId: e.target.value || null })
-                            }
-                          >
-                            <option value="">— None —</option>
-                            {incomeCategories.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            value={b.notes ?? ""}
-                            placeholder="Notes"
-                            onChange={(e) => updateRow(i, { notes: e.target.value })}
-                          />
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn del sm"
-                            onClick={() => removeRow(i)}
-                          >
-                            del
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {activeDraft.length ? (
+                  renderEditTable(activeDraft)
+                ) : (
+                  <p className="note">No active benefits. See archive below.</p>
+                )}
+                {archivedDraft.length ? (
+                  <details className="debt-archive">
+                    <summary>Archive — {archivedDraft.length}</summary>
+                    <div style={{ marginTop: 10 }}>{renderEditTable(archivedDraft)}</div>
+                  </details>
+                ) : null}
+              </>
             )}
             <div className="ctrl" style={{ marginTop: 10 }}>
               <button type="button" className="btn ghost sm" onClick={addRow}>
@@ -493,179 +735,21 @@ export function TabBenefits({ enabled }: Props) {
         ) : benefitsApi.benefits.length === 0 ? (
           <p className="note">No benefits yet. Click Edit to add dental, medical, WFH, etc.</p>
         ) : (
-          <div className="grid g2">
-            {benefitsApi.benefits.map((b) => {
-              const pct = progressPct(b.usedInCycle, b.limitAmount);
-              const over = b.limitAmount != null && b.limitAmount > 0 && b.usedInCycle > b.limitAmount;
-              const form = claimForm(b.id);
-              return (
-                <div key={b.id} className="card">
-                  <div className="category-budget-head">
-                    <div>
-                      <h3 className="category-budget-title">{b.name}</h3>
-                      {b.incomeCategoryId ? (
-                        <span className="tag t-ok">
-                          Claim as: {incomeCategoryName(b.incomeCategoryId)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="category-budget-stats">
-                      <span>
-                        <span className="lbl">Limit</span>{" "}
-                        {b.limitAmount == null ? "No limit" : fmt2(b.limitAmount)}
-                      </span>
-                      <span>
-                        <span className="lbl">Used</span> {fmt2(b.usedInCycle)}
-                      </span>
-                      {b.remaining != null ? (
-                        <span className={b.remaining < 0 ? "neg" : ""}>
-                          <span className="lbl">Remaining</span> {fmt2(b.remaining)}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {b.limitAmount != null && b.limitAmount > 0 ? (
-                    <div className="category-budget-progress-wrap">
-                      <div
-                        className={`category-budget-progress ${over ? "category-budget-progress--over" : ""}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  ) : null}
-
-                  <p className="note" style={{ fontSize: 12 }}>
-                    {cycleLabel(b)}
-                    {b.notes ? ` · ${b.notes}` : ""}
-                  </p>
-
-                  <div className="ctrl" style={{ marginBottom: 6 }}>
-                    <label style={{ fontSize: 12 }}>
-                      Log usage amount
-                      <DecimalTextInput
-                        value={form.amount}
-                        onChange={(v) => updateClaimForm(b.id, { amount: v })}
-                      />
-                    </label>
-                    <label style={{ fontSize: 12 }}>
-                      Date
-                      <input
-                        type="date"
-                        value={form.claimedAt}
-                        onChange={(e) => updateClaimForm(b.id, { claimedAt: e.target.value })}
-                      />
-                    </label>
-                    <label style={{ fontSize: 12 }}>
-                      Note
-                      <input
-                        type="text"
-                        value={form.note}
-                        placeholder="Optional"
-                        onChange={(e) => updateClaimForm(b.id, { note: e.target.value })}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      disabled={claimBusyId === b.id}
-                      onClick={() => void logUsage(b.id)}
-                    >
-                      {claimBusyId === b.id ? "Saving…" : "Log usage"}
-                    </button>
-                  </div>
-                  {claimMsg[b.id] ? <p className="pin-error">{claimMsg[b.id]}</p> : null}
-
-                  {b.currentCycleClaims.length ? (
-                    b.cycleMonths == null &&
-                    b.currentCycleClaims.length > NO_CYCLE_VISIBLE_CLAIMS ? (
-                      <>
-                        {renderClaimsTable(
-                          b.currentCycleClaims.slice(0, NO_CYCLE_VISIBLE_CLAIMS),
-                          b.id
-                        )}
-                        <details className="debt-archive" style={{ marginTop: 12 }}>
-                          <summary>
-                            View more —{" "}
-                            {b.currentCycleClaims.length - NO_CYCLE_VISIBLE_CLAIMS} older
-                          </summary>
-                          <div style={{ marginTop: 10 }}>
-                            {renderClaimsTable(
-                              b.currentCycleClaims.slice(NO_CYCLE_VISIBLE_CLAIMS),
-                              b.id
-                            )}
-                          </div>
-                        </details>
-                      </>
-                    ) : (
-                      renderClaimsTable(b.currentCycleClaims, b.id)
-                    )
-                  ) : (
-                    <p className="note" style={{ fontSize: 12 }}>
-                      No claims logged yet.
-                    </p>
-                  )}
-
-                  {b.pastCycles.length > 0 ? (
-                    <details className="debt-archive" style={{ marginTop: 12 }}>
-                      <summary>Past cycles — {b.pastCycles.length}</summary>
-                      <div style={{ marginTop: 10 }}>
-                        {b.pastCycles.map((p) => {
-                          const pPct = progressPct(p.usedInCycle, b.limitAmount);
-                          const pOver =
-                            b.limitAmount != null &&
-                            b.limitAmount > 0 &&
-                            p.usedInCycle > b.limitAmount;
-                          const pRemaining = b.limitAmount != null ? b.limitAmount - p.usedInCycle : null;
-                          const pFullyUsed = pRemaining != null && pRemaining <= 0.01;
-                          return (
-                            <div key={p.cycleStart} style={{ marginBottom: 14 }}>
-                              <div className="category-budget-head">
-                                <p className="note" style={{ fontSize: 12, fontWeight: 600, margin: 0 }}>
-                                  {p.cycleStart} → {p.cycleEnd}
-                                  {pFullyUsed ? (
-                                    <span className="tag t-live" style={{ marginLeft: 6 }}>
-                                      fully used
-                                    </span>
-                                  ) : null}
-                                </p>
-                                <div className="category-budget-stats">
-                                  <span>
-                                    <span className="lbl">Used</span> {fmt2(p.usedInCycle)}
-                                  </span>
-                                  {b.limitAmount != null ? (
-                                    <>
-                                      <span>
-                                        <span className="lbl">Limit</span> {fmt2(b.limitAmount)}
-                                      </span>
-                                      <span className={pRemaining != null && pRemaining < 0 ? "neg" : ""}>
-                                        <span className="lbl">
-                                          {pOver ? "Over by" : "Remaining"}
-                                        </span>{" "}
-                                        {fmt2(Math.abs(pRemaining ?? 0))}
-                                      </span>
-                                    </>
-                                  ) : null}
-                                </div>
-                              </div>
-                              {b.limitAmount != null && b.limitAmount > 0 ? (
-                                <div className="category-budget-progress-wrap">
-                                  <div
-                                    className={`category-budget-progress ${pOver ? "category-budget-progress--over" : ""}`}
-                                    style={{ width: `${pPct}%` }}
-                                  />
-                                </div>
-                              ) : null}
-                              {renderClaimsTable(p.claims, b.id)}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </details>
-                  ) : null}
+          <>
+            {activeBenefits.length ? (
+              <div className="grid g2">{activeBenefits.map(renderBenefitCard)}</div>
+            ) : (
+              <p className="note">No active benefits. See archive below.</p>
+            )}
+            {archivedBenefits.length ? (
+              <details className="debt-archive">
+                <summary>Archive — {archivedBenefits.length}</summary>
+                <div className="grid g2" style={{ marginTop: 10 }}>
+                  {archivedBenefits.map(renderBenefitCard)}
                 </div>
-              );
-            })}
-          </div>
+              </details>
+            ) : null}
+          </>
         )}
       </div>
     </section>
