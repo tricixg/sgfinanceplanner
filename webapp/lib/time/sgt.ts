@@ -110,7 +110,7 @@ function nextYmd(ymd: string): string {
  * calendar day `ymd` (00:00 SGT, which is 16:00 UTC the day before).
  */
 export function sgtDayStartIso(ymd: string): string {
-  if (!YMD.test(ymd)) throw new Error(`sgtDayStartIso: expected YYYY-MM-DD, got ${ymd}`);
+  if (!YMD.test(ymd)) throw new RangeError(`sgtDayStartIso: expected YYYY-MM-DD, got ${ymd}`);
   return `${ymd}T00:00:00${SGT_OFFSET}`;
 }
 
@@ -119,7 +119,7 @@ export function sgtDayStartIso(ymd: string): string {
  * day after `ymd`, so the whole of `ymd` in Singapore time is included.
  */
 export function sgtNextDayStartIso(ymd: string): string {
-  if (!YMD.test(ymd)) throw new Error(`sgtNextDayStartIso: expected YYYY-MM-DD, got ${ymd}`);
+  if (!YMD.test(ymd)) throw new RangeError(`sgtNextDayStartIso: expected YYYY-MM-DD, got ${ymd}`);
   return `${nextYmd(ymd)}T00:00:00${SGT_OFFSET}`;
 }
 
