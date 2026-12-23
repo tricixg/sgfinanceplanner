@@ -3,8 +3,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { budgetLinePatchForCategoryEdit } from "@/lib/expenses/budget-line-link";
 import { isPaymentChannel } from "@/lib/expenses/payment-channel";
-import { mapExpense } from "@/lib/savings/db-mappers";
-import { deleteExpenseWithLedger, isExpenseDeleteBlocked } from "@/lib/expenses/expense-write";
+import {
+  deleteExpenseWithLedger,
+  isExpenseDeleteBlocked,
+  isExpenseEditRefusal,
+  updateExpenseWithLedger,
+  type ExpenseEditPatch,
+} from "@/lib/expenses/expense-write";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
@@ -38,10 +43,13 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
     return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
   }
 
-  const patch: Record<string, unknown> = {
-    updated_at: new Date().toISOString(),
-  };
-  if (typeof body.amount === "number") patch.amount = body.amount;
+  const patch: ExpenseEditPatch = {};
+  if (body.amount !== undefined) {
+    if (typeof body.amount !== "number" || !Number.isFinite(body.amount) || body.amount <= 0) {
+      return NextResponse.json({ error: "Amount must be a number above 0" }, { status: 400 });
+    }
+    patch.amount = body.amount;
+  }
   if (typeof body.category === "string") patch.category = body.category;
   if (typeof body.spentAt === "string") patch.spent_at = body.spentAt.slice(0, 10);
   if (typeof body.note === "string") patch.note = body.note;
@@ -60,24 +68,22 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
       return apiError("api/expenses/[id]", msg, { fallback: "Failed to update category" });
     }
   }
-  const { data: row, error } = await supabase
-    .from("expenses")
-    .update(patch)
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .select("*")
-    .maybeSingle();
 
-  if (error) {
-    console.error("[api/expenses] PATCH failed", error.message);
-    return apiError("api/expenses/[id]", error);
+  // The expense and its cash withdrawal / card ledger row change together (DATA-05).
+  let item: Awaited<ReturnType<typeof updateExpenseWithLedger>>;
+  try {
+    item = await updateExpenseWithLedger(supabase, user.id, id, patch);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[api/expenses] PATCH failed", msg);
+    return apiError("api/expenses/[id]", e, { status: isExpenseEditRefusal(msg) ? 400 : 500 });
   }
-  if (!row) {
+  if (!item) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   console.info("[api/expenses] PATCH ok", { id, userId: user.id });
-  return NextResponse.json({ item: mapExpense(row) });
+  return NextResponse.json({ item });
 });
 
 export const DELETE = withRequestId(async function DELETE(_req: NextRequest, { params }: Params) {

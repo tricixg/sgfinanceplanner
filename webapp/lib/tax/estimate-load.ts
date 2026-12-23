@@ -3,6 +3,7 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { roundCents } from "@/lib/tax/calc";
 import { sgtDayStartIso, sgtNextDayStartIso, sgtYmOfStored } from "@/lib/time/sgt";
 import type { EstimateCategory, EstimateExtra } from "@/lib/tax/estimate";
+import { callLedgerRpc } from "@/lib/supabase/rpc";
 
 /**
  * Each income category with its deposits in calendar `year`. Deposits linked to an
@@ -122,31 +123,22 @@ export function parseEstimateExtras(raw: unknown): EstimateExtra[] | string {
   return out;
 }
 
-/** Replace the year's extra income lines. */
+/** Replace the year's extra income lines, in one database transaction (DATA-07). */
 export async function saveEstimateExtras(
   supabase: SupabaseClient,
   userId: string,
   year: number,
   extras: EstimateExtra[]
 ): Promise<void> {
-  const { error: delErr } = await supabase
-    .from("tax_income_extras")
-    .delete()
-    .eq("user_id", userId)
-    .eq("income_year", year);
-  if (delErr) throw new Error(delErr.message);
-  if (extras.length) {
-    const { error } = await supabase.from("tax_income_extras").insert(
-      extras.map((x, i) => ({
-        user_id: userId,
-        income_year: year,
-        label: x.label,
-        gross_amount: x.gross,
-        employee_cpf: x.employeeCpf,
-        sort_order: i,
-      }))
-    );
-    if (error) throw new Error(error.message);
-  }
+  await callLedgerRpc<null>(
+    supabase,
+    "tax_income_extras_save",
+    {
+      p_user_id: userId,
+      p_year: year,
+      p_lines: extras.map((x) => ({ label: x.label, gross: x.gross, employee_cpf: x.employeeCpf })),
+    },
+    "099_multi_step_writes.sql"
+  );
   console.info("[lib/tax] estimate extras saved", { userId, year, lines: extras.length });
 }

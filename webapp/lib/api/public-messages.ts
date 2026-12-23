@@ -8,6 +8,10 @@
  * text. `public-messages.test.ts` scans the source and fails until it is listed.
  */
 export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
+  // supabase/migrations/097 and lib/expenses/expense-write.ts — expense edits.
+  "Amount must be a number above 0",
+  "Can't change the amount of a loan, BNPL or fund payment. Delete it and record it again.",
+  "This payment is linked to more than one cash entry. Delete it and record it again.",
   // supabase/migrations/096 and lib/credit-cards/card-statements/pay.ts — card payments.
   "This statement has changed since the page loaded. Refresh and try again.",
   "The balance transfer has changed since this page loaded. Refresh and try again.",

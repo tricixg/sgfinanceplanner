@@ -10,6 +10,7 @@ import { effectivePaymentChannel } from "@/lib/expenses/payment-channel";
 import type { Expense } from "@/lib/savings/types";
 import type { BudgetTransactionType, UnifiedTransaction } from "@/lib/transactions/types";
 import { UNCATEGORIZED_CATEGORY_FILTER } from "@/lib/transactions/types";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 export type ExpenseForTransaction = Expense & {
   accountName: string | null;
@@ -138,11 +139,12 @@ export async function listExpensesForTransactions(
 
   const expenseIds = rows.map((e) => e.id);
   if (expenseIds.length) {
-    const { data: savingsRows } = await supabase
+    const { data: savingsRows, error: balanceErr } = await supabase
       .from("savings_transactions")
       .select("expense_id, balance_after")
       .in("expense_id", expenseIds)
       .eq("user_id", userId);
+    if (balanceErr) throw new Error(balanceErr.message);
 
     const balanceByExpense = new Map<string, number>();
     for (const sr of savingsRows ?? []) {
@@ -175,26 +177,28 @@ export async function sumExpenseAmountsForTransactions(
     return 0;
   }
 
-  let query = supabase.from("expenses").select("amount").eq("user_id", userId);
+  // Paged: a bare select stops at 1,000 rows and the total comes out short (DATA-06).
+  const rows = await fetchAllRows<{ amount: unknown }>((from, to) => {
+    let query = supabase.from("expenses").select("amount").eq("user_id", userId);
 
-  if (opts.financialAccountId) {
-    query = query.eq("financial_account_id", opts.financialAccountId);
-  }
-  if (opts.transactionType === "subscription") {
-    query = query.eq("auto_category", "subscription");
-  } else if (opts.transactionType === "expense") {
-    query = query.or("auto_category.is.null,auto_category.neq.subscription");
-  }
-  if (opts.category === UNCATEGORIZED_CATEGORY_FILTER) {
-    query = query.eq("category", "");
-  } else if (opts.category) {
-    query = query.eq("category", opts.category);
-  }
-  if (opts.dateFrom) query = query.gte("spent_at", opts.dateFrom);
-  if (opts.dateTo) query = query.lte("spent_at", opts.dateTo);
+    if (opts.financialAccountId) {
+      query = query.eq("financial_account_id", opts.financialAccountId);
+    }
+    if (opts.transactionType === "subscription") {
+      query = query.eq("auto_category", "subscription");
+    } else if (opts.transactionType === "expense") {
+      query = query.or("auto_category.is.null,auto_category.neq.subscription");
+    }
+    if (opts.category === UNCATEGORIZED_CATEGORY_FILTER) {
+      query = query.eq("category", "");
+    } else if (opts.category) {
+      query = query.eq("category", opts.category);
+    }
+    if (opts.dateFrom) query = query.gte("spent_at", opts.dateFrom);
+    if (opts.dateTo) query = query.lte("spent_at", opts.dateTo);
 
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
+    return query.order("spent_at").order("id").range(from, to);
+  });
 
-  return (data ?? []).reduce((sum, row) => sum - Number(row.amount ?? 0), 0);
+  return rows.reduce((sum, row) => sum - Number(row.amount ?? 0), 0);
 }

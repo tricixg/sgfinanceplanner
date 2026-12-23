@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Expense } from "@/lib/savings/types";
 import { createExpenseLedger, reverseExpenseLedger } from "@/lib/expenses/ledger-sync";
 import { adjustLoanOutstanding } from "@/lib/expenses/auto-payment";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 export async function syncExpenseLedgerAfterCreate(
   supabase: SupabaseClient,
@@ -41,7 +42,11 @@ export async function syncExpenseLedgerAfterCreate(
       }
     }
 
-    await supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", userId);
+    await undoWrite(
+      "expense-ledger",
+      supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", userId),
+      { expenseId: expense.id }
+    );
     return { ok: false, error: message };
   }
 }

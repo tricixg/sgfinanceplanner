@@ -8,6 +8,7 @@ import { applyTransaction, deleteSavingsTransaction } from "@/lib/savings/ledger
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
 import { roundMoney } from "@/lib/travel/split";
 import type { TravelExpenseRow } from "@/lib/travel/types";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 const AMOUNT_EPS = 0.005;
 
@@ -235,7 +236,11 @@ export async function recordCompanionRepaymentExpense(
   const expense = mapExpense(data);
   const ledger = await syncExpenseLedgerAfterCreate(supabase, userId, expense, { occurredAt });
   if (!ledger.ok) {
-    await supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", userId);
+    await undoWrite(
+      "travel-settlement-ledger",
+      supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", userId),
+      { expenseId: expense.id }
+    );
     throw new Error(ledger.error);
   }
 

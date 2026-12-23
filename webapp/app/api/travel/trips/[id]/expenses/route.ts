@@ -12,6 +12,7 @@ import { loadTrip, listTripExpenses } from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -110,7 +111,11 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     splitInput
   );
   if (!splitSave.ok) {
-    await supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", auth.user.id);
+    await undoWrite(
+      "api/travel/trips/[id]/expenses",
+      supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", auth.user.id),
+      { expenseId: expense.id }
+    );
     return NextResponse.json({ error: splitSave.error }, { status: 400 });
   }
 
@@ -118,7 +123,11 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     occurredAt,
   });
   if (!ledgerSync.ok) {
-    await supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", auth.user.id);
+    await undoWrite(
+      "api/travel/trips/[id]/expenses",
+      supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", auth.user.id),
+      { expenseId: expense.id }
+    );
     return apiError("api/travel/trips/[id]/expenses", ledgerSync.error);
   }
 

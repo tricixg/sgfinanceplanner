@@ -14,6 +14,7 @@ import {
   savingsOccurredAtLowerBound,
   savingsOccurredAtUpperBoundExclusive,
 } from "@/lib/transactions/date-range";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 export type ApplyTransactionInput = {
   userId: string;
@@ -387,32 +388,34 @@ export async function sumSavingsTransactionAmounts(
   const filters = await resolveSavingsListFilters(supabase, opts);
   if (!filters.ok) return 0;
 
-  let query = supabase
-    .from("savings_transactions")
-    .select("amount")
-    .is("expense_id", null);
+  // Paged: a bare select stops at 1,000 rows and the total comes out short (DATA-06).
+  const rows = await fetchAllRows<{ amount: unknown }>((from, to) => {
+    let query = supabase
+      .from("savings_transactions")
+      .select("amount")
+      .is("expense_id", null);
 
-  query = applySavingsVisibilityFilters(query, opts, filters.scope);
+    query = applySavingsVisibilityFilters(query, opts, filters.scope);
 
-  if (opts.kind) query = query.eq("kind", opts.kind);
-  if (opts.incomeCategoryId) query = query.eq("income_category_id", opts.incomeCategoryId);
-  if (opts.categoryBlank) {
-    query = query.is("income_category_id", null).eq("exclude_from_budget", false);
-  }
-  if (opts.excludeFromBudget) {
-    query = query.is("income_category_id", null).eq("exclude_from_budget", true);
-  }
-  if (opts.dateFrom) {
-    query = query.gte("occurred_at", savingsOccurredAtLowerBound(opts.dateFrom));
-  }
-  if (opts.dateTo) {
-    query = query.lt("occurred_at", savingsOccurredAtUpperBoundExclusive(opts.dateTo));
-  }
+    if (opts.kind) query = query.eq("kind", opts.kind);
+    if (opts.incomeCategoryId) query = query.eq("income_category_id", opts.incomeCategoryId);
+    if (opts.categoryBlank) {
+      query = query.is("income_category_id", null).eq("exclude_from_budget", false);
+    }
+    if (opts.excludeFromBudget) {
+      query = query.is("income_category_id", null).eq("exclude_from_budget", true);
+    }
+    if (opts.dateFrom) {
+      query = query.gte("occurred_at", savingsOccurredAtLowerBound(opts.dateFrom));
+    }
+    if (opts.dateTo) {
+      query = query.lt("occurred_at", savingsOccurredAtUpperBoundExclusive(opts.dateTo));
+    }
 
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
+    return query.order("occurred_at").order("id").range(from, to);
+  });
 
-  return (data ?? []).reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
+  return rows.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
 }
 
 export async function listAccountTransactions(

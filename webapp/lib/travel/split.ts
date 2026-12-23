@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TravelExpenseSplit, TravelSplitInput } from "@/lib/travel/types";
+import { callLedgerRpc } from "@/lib/supabase/rpc";
 
 const AMOUNT_EPS = 0.005;
 
@@ -86,6 +87,14 @@ export function validateSplitInput(
   };
 }
 
+/** Migration that adds travel_expense_split_save. */
+export const MULTI_STEP_WRITES_MIGRATION = "099_multi_step_writes.sql";
+
+/**
+ * Replaces an expense's split (header and shares) in one database transaction
+ * (DATA-07). Before, the shares were deleted and then re-inserted, so a
+ * refused insert left the expense with no shares.
+ */
 export async function upsertExpenseSplit(
   supabase: SupabaseClient,
   userId: string,
@@ -93,38 +102,25 @@ export async function upsertExpenseSplit(
   expenseId: string,
   split: TravelExpenseSplit | null
 ): Promise<void> {
-  if (!split) {
-    await supabase.from("travel_expense_split_shares").delete().eq("expense_id", expenseId);
-    await supabase.from("travel_expense_splits").delete().eq("expense_id", expenseId);
-    return;
-  }
-
-  const { error: splitErr } = await supabase.from("travel_expense_splits").upsert(
+  await callLedgerRpc<null>(
+    supabase,
+    "travel_expense_split_save",
     {
-      expense_id: expenseId,
-      user_id: userId,
-      trip_id: tripId,
-      paid_by_companion_id: split.paidByCompanionId,
-      updated_at: new Date().toISOString(),
+      p_user_id: userId,
+      p_trip_id: tripId,
+      p_expense_id: expenseId,
+      p_split: split
+        ? {
+            paid_by_companion_id: split.paidByCompanionId,
+            shares: split.shares.map((s) => ({
+              companion_id: s.companionId,
+              share_amount: s.shareAmount,
+            })),
+          }
+        : null,
     },
-    { onConflict: "expense_id" }
+    MULTI_STEP_WRITES_MIGRATION
   );
-  if (splitErr) throw new Error(splitErr.message);
-
-  await supabase.from("travel_expense_split_shares").delete().eq("expense_id", expenseId);
-
-  const rows = split.shares.map((s) => ({
-    expense_id: expenseId,
-    user_id: userId,
-    companion_id: s.companionId,
-    share_amount: s.shareAmount,
-    updated_at: new Date().toISOString(),
-  }));
-
-  if (rows.length > 0) {
-    const { error: shareErr } = await supabase.from("travel_expense_split_shares").insert(rows);
-    if (shareErr) throw new Error(shareErr.message);
-  }
 }
 
 export function mapSplitFromDb(

@@ -32,6 +32,7 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     benefitId?: string;
     benefitClaimDate?: string;
     statementId?: string;
+    clientRequestId?: string;
   };
   try {
     body = await req.json();
@@ -55,6 +56,10 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
       benefitId: body.benefitId,
       benefitClaimDate: body.benefitClaimDate,
       statementId: body.statementId,
+      clientRequestId:
+        typeof body.clientRequestId === "string" && body.clientRequestId.length > 0 && body.clientRequestId.length <= 100
+          ? body.clientRequestId
+          : null,
     });
     return NextResponse.json(result);
   } catch (e) {

@@ -96,3 +96,59 @@ export async function deleteExpenseWithLedger(
   });
   return { expense: result.expense };
 }
+
+/** Migration that adds expense_update_with_ledger. */
+export const EXPENSE_UPDATE_MIGRATION = "097_expense_update_with_ledger.sql";
+
+/** expenses columns an edit may change, as sent to the database. */
+export type ExpenseEditPatch = {
+  amount?: number;
+  category?: string;
+  note?: string;
+  spent_at?: string;
+  spent_time?: string;
+  payment_channel?: string | null;
+  budget_line_id?: string | null;
+};
+
+/** Refusals from expense_update_with_ledger that the user can act on (400). */
+export const EXPENSE_EDIT_REFUSALS: readonly string[] = [
+  "Amount must be a number above 0",
+  "Can't change the amount of a loan, BNPL or fund payment. Delete it and record it again.",
+  "This payment is linked to more than one cash entry. Delete it and record it again.",
+  "Insufficient balance",
+];
+
+export function isExpenseEditRefusal(message: string): boolean {
+  return EXPENSE_EDIT_REFUSALS.includes(message);
+}
+
+/**
+ * Edits an expense and keeps its ledger entry equal to it in one database
+ * transaction (DATA-05): the cash withdrawal moves the account balance by the
+ * change in amount, the card ledger row gets the new amount, date, category
+ * and note. Returns null when the expense doesn't exist.
+ */
+export async function updateExpenseWithLedger(
+  supabase: SupabaseClient,
+  userId: string,
+  expenseId: string,
+  patch: ExpenseEditPatch
+): Promise<Expense | null> {
+  if (patch.amount !== undefined && !(Number.isFinite(patch.amount) && patch.amount > 0)) {
+    throw new Error("Amount must be a number above 0");
+  }
+  const row = await callLedgerRpc<Record<string, unknown> | null>(
+    supabase,
+    "expense_update_with_ledger",
+    { p_user_id: userId, p_expense_id: expenseId, p_patch: patch },
+    EXPENSE_UPDATE_MIGRATION
+  );
+  if (!row) return null;
+  console.info("[expense-write] expense updated with ledger", {
+    userId,
+    expenseId,
+    fields: Object.keys(patch),
+  });
+  return mapExpense(row as Parameters<typeof mapExpense>[0]);
+}

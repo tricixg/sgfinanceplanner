@@ -13,6 +13,7 @@ import { fmt2 } from "@/lib/finance/helpers";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { formatTravelSpentAtDisplay } from "@/lib/travel/expense-input";
 import type { TravelCompanion, TravelExpenseRow } from "@/lib/travel/types";
+import { useSubmitKey } from "@/hooks/useSubmitKey";
 
 type Props = {
   tripId: string;
@@ -158,6 +159,7 @@ export function TravelExpenseActionModal({
     }
   };
 
+  const reimburseKey = useSubmitKey();
   const reimburse = async () => {
     if (reimburseLock.current || busy) {
       console.info("[TravelExpenseActionModal] reimburse skipped — already in flight");
@@ -167,19 +169,25 @@ export function TravelExpenseActionModal({
     setBusy(true);
     setMsg("");
     try {
+      const reimbursePayload = {
+        amount: Number(reimburseAmount || 0),
+        financialAccountId: reimburseAccountId || undefined,
+      };
       const { res, data } = await fetchJson<{ error?: string }>(
         `${txRoute}/reimburse`,
         {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
+          // Same key when this reimbursement is re-submitted (retry after a timeout).
           body: JSON.stringify({
-            amount: Number(reimburseAmount || 0),
-            financialAccountId: reimburseAccountId || undefined,
+            ...reimbursePayload,
+            clientRequestId: reimburseKey.keyFor(reimbursePayload),
           }),
         }
       );
       if (!res.ok) throw new Error(data.error ?? "Reimburse failed");
+      reimburseKey.reset();
       console.info("[TravelExpenseActionModal] reimburse ok", { expenseId: expense.id });
       onClose();
       dispatchDomainEvent(["expense:changed", "accounts:changed", "savings:changed"]);

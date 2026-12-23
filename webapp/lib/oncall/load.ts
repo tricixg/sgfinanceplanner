@@ -19,6 +19,7 @@ import type {
   OncallPaymentInput,
   OncallSettings,
 } from "@/lib/oncall/types";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
 
@@ -312,7 +313,13 @@ export async function createOncallPayment(
   // Undo the deposit if the payment rows can't be written, so income never
   // shows money the tracker doesn't know about.
   const rollback = async (paymentId?: string) => {
-    if (paymentId) await supabase.from("oncall_payments").delete().eq("id", paymentId);
+    if (paymentId) {
+      await undoWrite(
+        "oncall",
+        supabase.from("oncall_payments").delete().eq("id", paymentId).eq("user_id", userId),
+        { paymentId }
+      );
+    }
     if (savingsTransactionId) {
       await deleteTransactionWithLedger(supabase, userId, "savings", savingsTransactionId).catch(
         (e) => console.error("[oncall] deposit rollback failed", e)

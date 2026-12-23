@@ -13,6 +13,26 @@ import { resolveSessionFx } from "@/lib/poker/resolve-fx";
 export type { PokerSessionBody } from "@/lib/poker/session-input";
 import type { PokerSession } from "@/lib/poker/types";
 import { pokerProfitSgd } from "@/lib/fx/convert";
+import { deleteSavingsTransaction } from "@/lib/savings/ledger";
+import { undoWrite } from "@/lib/supabase/check-write";
+
+/** Removes a ledger entry whose session link couldn't be saved. Logs, never throws. */
+async function undoPokerLedgerEntry(
+  supabase: SupabaseClient,
+  userId: string,
+  txId: string,
+  sessionId: string
+): Promise<void> {
+  try {
+    await deleteSavingsTransaction(supabase, userId, txId);
+  } catch (e) {
+    console.error("[poker] ledger undo failed", {
+      sessionId,
+      txId,
+      error: e instanceof Error ? e.message : String(e),
+    });
+  }
+}
 
 export async function insertPokerSession(
   supabase: SupabaseClient,
@@ -56,19 +76,29 @@ export async function insertPokerSession(
   const profit = pokerProfitSgd(session);
 
   if (profit !== 0) {
+    let txId: string | null = null;
     try {
-      const txId = await createPokerLedger(supabase, userId, session);
+      txId = await createPokerLedger(supabase, userId, session);
       if (txId) {
-        const { data: updated } = await supabase
+        const { data: updated, error: linkErr } = await supabase
           .from("poker_sessions")
           .update({ savings_transaction_id: txId })
           .eq("id", session.id)
+          .eq("user_id", userId)
           .select("*, poker_games(*)")
           .single();
+        if (linkErr) throw new Error(linkErr.message);
         if (updated) session = mapPokerSession(updated);
       }
     } catch (ledgerErr) {
-      await supabase.from("poker_sessions").delete().eq("id", session.id);
+      // Undo the ledger entry too, or the balance would keep a change that no
+      // session points to.
+      if (txId) await undoPokerLedgerEntry(supabase, userId, txId, session.id);
+      await undoWrite(
+        "poker",
+        supabase.from("poker_sessions").delete().eq("id", session.id).eq("user_id", userId),
+        { sessionId: session.id }
+      );
       const msg = ledgerErr instanceof Error ? ledgerErr.message : "Ledger sync failed";
       console.error("[poker] insert ledger failed", msg);
       return { error: msg };
@@ -137,18 +167,23 @@ export async function updatePokerSession(
 
   let session = mapPokerSession(row);
 
+  let txId: string | null = null;
   try {
-    const txId = await resyncPokerLedger(supabase, userId, previous, session);
+    txId = await resyncPokerLedger(supabase, userId, previous, session);
     if (txId) {
-      const { data: withTx } = await supabase
+      const { data: withTx, error: linkErr } = await supabase
         .from("poker_sessions")
         .update({ savings_transaction_id: txId })
         .eq("id", sessionId)
+        .eq("user_id", userId)
         .select("*, poker_games(*)")
         .single();
+      if (linkErr) throw new Error(linkErr.message);
       if (withTx) session = mapPokerSession(withTx);
     }
   } catch (ledgerErr) {
+    // The session is saved without a ledger entry; saving it again writes one.
+    if (txId) await undoPokerLedgerEntry(supabase, userId, txId, sessionId);
     const msg = ledgerErr instanceof Error ? ledgerErr.message : "Ledger sync failed";
     console.error("[poker] update ledger failed", { sessionId, msg });
     return { error: msg };

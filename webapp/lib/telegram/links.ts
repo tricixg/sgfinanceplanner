@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "crypto";
+import { undoWrite } from "@/lib/supabase/check-write";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -138,7 +139,10 @@ export async function consumeLinkCode(
   if (linkErr) {
     console.error("[telegram] link save failed", linkErr);
     // Nothing was linked, so the code can be sent again.
-    await supabase.from("telegram_link_codes").update({ used_at: null }).eq("code", normalized);
+    await undoWrite(
+      "telegram",
+      supabase.from("telegram_link_codes").update({ used_at: null }).eq("code", normalized)
+    );
     return { ok: false, error: LINK_FAILED };
   }
 
