@@ -1,21 +1,31 @@
 import type { BTOInputs } from "./bto";
 
-/** EHG tiers for first-timer families — BTO / resale (HDB, 2024–2026 policy). */
-const EHG_FAMILY_TIERS: { maxIncome: number; grant: number }[] = [
-  { maxIncome: 1500, grant: 80000 },
-  { maxIncome: 2000, grant: 75000 },
-  { maxIncome: 2500, grant: 70000 },
-  { maxIncome: 3000, grant: 65000 },
-  { maxIncome: 3500, grant: 60000 },
-  { maxIncome: 4000, grant: 55000 },
-  { maxIncome: 4500, grant: 50000 },
-  { maxIncome: 5000, grant: 45000 },
-  { maxIncome: 5500, grant: 40000 },
-  { maxIncome: 6000, grant: 35000 },
-  { maxIncome: 6500, grant: 30000 },
-  { maxIncome: 7000, grant: 25000 },
-  { maxIncome: 7500, grant: 20000 },
-  { maxIncome: 8000, grant: 15000 },
+/**
+ * EHG amounts for first-timer couples and families, copied from HDB's
+ * "EHG amount (Couples and Families)" sheet dated Aug 2024, the version still
+ * published as of 2026-12-23 (EHG_FAMILY_TIERS_SOURCE_URL). Each row is the
+ * grant for an average monthly household income up to and including
+ * `maxIncome`; above $9,000 there is no EHG. Re-check the sheet when HDB
+ * revises the grant and update EHG_FAMILY_TIERS_AS_OF.
+ */
+export const EHG_FAMILY_TIERS_AS_OF = "2024-08";
+export const EHG_FAMILY_TIERS_SOURCE_URL =
+  "https://www.hdb.gov.sg/-/media/buying-a-flat/flat-grant-and-loan-eligibility/couples-and-families/enhanced-cpf-housing-grant/EHG-amount-Couples-and-Families-Aug-2024.pdf";
+export const EHG_FAMILY_TIERS: readonly { maxIncome: number; grant: number }[] = [
+  { maxIncome: 1500, grant: 120000 },
+  { maxIncome: 2000, grant: 110000 },
+  { maxIncome: 2500, grant: 105000 },
+  { maxIncome: 3000, grant: 95000 },
+  { maxIncome: 3500, grant: 90000 },
+  { maxIncome: 4000, grant: 80000 },
+  { maxIncome: 4500, grant: 70000 },
+  { maxIncome: 5000, grant: 65000 },
+  { maxIncome: 5500, grant: 55000 },
+  { maxIncome: 6000, grant: 50000 },
+  { maxIncome: 6500, grant: 40000 },
+  { maxIncome: 7000, grant: 30000 },
+  { maxIncome: 7500, grant: 25000 },
+  { maxIncome: 8000, grant: 20000 },
   { maxIncome: 8500, grant: 10000 },
   { maxIncome: 9000, grant: 5000 },
 ];
@@ -39,7 +49,7 @@ export const BTO_SCHEME_DEFS: BTOSchemeDef[] = [
     name: "Enhanced CPF Housing Grant (EHG)",
     appliesTo: "both",
     summary:
-      "Main grant for first-timer families on BTO or resale. Credited to CPF OA to reduce loan and cash needed.",
+      "Main grant for first-timer families on BTO or resale, up to $120,000 (HDB tiers, Aug 2024). Credited to CPF OA to reduce loan and cash needed.",
     eligibility:
       "First-timer family; average household income ≤ $9,000/mo (assessed over 12 months at HFE application).",
     sourceUrl:

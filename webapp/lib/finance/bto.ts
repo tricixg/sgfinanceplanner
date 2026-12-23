@@ -669,7 +669,7 @@ export function computeBTO(inputs: BTOInputs) {
   // the same split at that point, so UI consumers can show a self/partner
   // breakdown per month without re-deriving it (to + po === balance always).
   const pooledSeries: { month: number; balance: number; due: number; to: number; po: number }[] =
-    [{ month: 0, balance: pooled, due: aflOffset > 0 ? dueAFL : dueKC, to, po }];
+    [];
 
   let cpfAvailAFL = pooled;
   let cpfUsedAFL = Math.min(dueAFL, cpfAvailAFL);
@@ -694,6 +694,75 @@ export function computeBTO(inputs: BTOInputs) {
   const startShare = to + po > 0 ? to / (to + po) : 0.5;
   let cpfUsedAFLSelf = cpfUsedAFL * startShare;
   let cpfUsedKCSelf = 0;
+
+  // Draw the AFL / key-collection bill from pooled OA (CPF first, cash for the
+  // rest) and plot the before/after points. Shared by month 0 (a bill due
+  // now) and the monthly loop below so both draw the same way.
+  const payAFL = () => {
+    cpfAvailAFL = pooled;
+    cpfUsedAFL = Math.min(dueAFL, cpfAvailAFL);
+    cashAFL = dueAFL - cpfUsedAFL;
+
+    labels.push("AFL");
+    tSeries.push(to);
+    pSeries.push(po);
+    neededSeries.push(dueAFL);
+
+    const totalBeforeAFL = to + po;
+    const toShareAFL = totalBeforeAFL > 0 ? to / totalBeforeAFL : 0.5;
+    cpfUsedAFLSelf = cpfUsedAFL * toShareAFL;
+    to -= cpfUsedAFL * toShareAFL;
+    po -= cpfUsedAFL * (1 - toShareAFL);
+    pooled -= cpfUsedAFL;
+    balAfterAFL = pooled;
+
+    labels.push("AFL (paid)");
+    tSeries.push(to);
+    pSeries.push(po);
+    neededSeries.push(dueKC);
+  };
+
+  const payKC = () => {
+    cpfAvailKC = pooled;
+    toAtKC = to;
+    poAtKC = po;
+    cpfUsedKC = Math.min(dueKC - mandatoryCashAtKC(), cpfAvailKC);
+    cashKC = dueKC - cpfUsedKC;
+
+    labels.push("Key collection");
+    tSeries.push(to);
+    pSeries.push(po);
+    neededSeries.push(dueKC);
+
+    const totalBeforeKC = to + po;
+    const toShareKC = totalBeforeKC > 0 ? to / totalBeforeKC : 0.5;
+    cpfUsedKCSelf = cpfUsedKC * toShareKC;
+    to -= cpfUsedKC * toShareKC;
+    po -= cpfUsedKC * (1 - toShareKC);
+    pooled -= cpfUsedKC;
+    balAfterKC = pooled;
+
+    labels.push("Key collection (paid)");
+    tSeries.push(to);
+    pSeries.push(po);
+    neededSeries.push(0);
+  };
+
+  // Month 0 (FIN-03): a bill due this month is paid from today's balances.
+  // The loop below starts at month 1, so without this an AFL bill due now
+  // was never drawn from OA (key collection later saw the undrawn balance)
+  // and a key-collection bill due now was shown as all cash. No inflow or
+  // interest is added for month 0, matching the loop's convention that this
+  // month's contribution and interest aren't estimated.
+  if (aflOffset === 0) payAFL();
+  if (kcOffset === 0) payKC();
+  pooledSeries.push({
+    month: 0,
+    balance: kcOffset === 0 ? cpfAvailKC : pooled,
+    to: kcOffset === 0 ? toAtKC : to,
+    po: kcOffset === 0 ? poAtKC : po,
+    due: aflOffset > 0 ? dueAFL : dueKC,
+  });
 
   // CPF-first, cash-fills-the-remainder waterfall at each payment stage —
   // amounts drawn from a pooled (self + partner) OA balance that keeps
@@ -721,54 +790,12 @@ export function computeBTO(inputs: BTOInputs) {
     }
 
     if (m === aflOffset) {
-      cpfAvailAFL = pooled;
-      cpfUsedAFL = Math.min(dueAFL, cpfAvailAFL);
-      cashAFL = dueAFL - cpfUsedAFL;
-
-      labels.push("AFL");
-      tSeries.push(to);
-      pSeries.push(po);
-      neededSeries.push(dueAFL);
-
-      const totalBeforeAFL = to + po;
-      const toShareAFL = totalBeforeAFL > 0 ? to / totalBeforeAFL : 0.5;
-      cpfUsedAFLSelf = cpfUsedAFL * toShareAFL;
-      to -= cpfUsedAFL * toShareAFL;
-      po -= cpfUsedAFL * (1 - toShareAFL);
-      pooled -= cpfUsedAFL;
-      balAfterAFL = pooled;
-
-      labels.push("AFL (paid)");
-      tSeries.push(to);
-      pSeries.push(po);
-      neededSeries.push(dueKC);
+      payAFL();
       milestoneHit = true;
     }
 
     if (m === kcOffset) {
-      cpfAvailKC = pooled;
-      toAtKC = to;
-      poAtKC = po;
-      cpfUsedKC = Math.min(dueKC - mandatoryCashAtKC(), cpfAvailKC);
-      cashKC = dueKC - cpfUsedKC;
-
-      labels.push("Key collection");
-      tSeries.push(to);
-      pSeries.push(po);
-      neededSeries.push(dueKC);
-
-      const totalBeforeKC = to + po;
-      const toShareKC = totalBeforeKC > 0 ? to / totalBeforeKC : 0.5;
-      cpfUsedKCSelf = cpfUsedKC * toShareKC;
-      to -= cpfUsedKC * toShareKC;
-      po -= cpfUsedKC * (1 - toShareKC);
-      pooled -= cpfUsedKC;
-      balAfterKC = pooled;
-
-      labels.push("Key collection (paid)");
-      tSeries.push(to);
-      pSeries.push(po);
-      neededSeries.push(0);
+      payKC();
       milestoneHit = true;
     }
 

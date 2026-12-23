@@ -1,7 +1,7 @@
 import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
-import { acceptPartnerInvite } from "@/lib/household/accept-invite";
+import { acceptPartnerInvite, declinePartnerInvite } from "@/lib/household/accept-invite";
 import { saveErrorStatus } from "@/lib/sync/save-error";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
@@ -67,10 +67,14 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     if (!isInvitee) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    await supabase
-      .from("partner_invites")
-      .update({ status: "declined", responded_at: new Date().toISOString() })
-      .eq("id", id);
+    try {
+      await declinePartnerInvite(supabase, id);
+    } catch (e) {
+      return apiError("api/partner/invites/[id]", e, {
+        status: saveErrorStatus(e),
+        fallback: "Failed to decline invite",
+      });
+    }
     console.info("[api/partner/invites] declined", { id, userId: user.id });
     return NextResponse.json({ ok: true });
   }
