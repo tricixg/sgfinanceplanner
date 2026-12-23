@@ -227,47 +227,87 @@ export async function listUnifiedTransactions(
   const window = offset + limit;
   const needsReimbursements = fetchExpenses || fetchBudget;
 
-  const [savingsPage, budgetPage, expensePage, reimbursements] = await Promise.all([
-    fetchSavings
-      ? listAllTransactions(supabase, {
-          userId,
-          limit: window,
-          offset: 0,
-          accountId: accountFilters.accountId,
-          poolId: accountFilters.poolId,
-          kind: opts.kind,
-          dateFrom: opts.dateFrom,
-          dateTo: opts.dateTo,
-          incomeCategoryId: categoryFilter.incomeCategoryId,
-          categoryBlank: categoryFilter.categoryBlank,
-          excludeFromBudget: categoryFilter.excludeFromBudget,
-        })
-      : Promise.resolve({ items: [], total: 0, nextOffset: null }),
-    fetchBudget
-      ? listBudgetTransactions(supabase, userId, {
-          limit: window,
-          offset: 0,
-          financialAccountId: accountFilters.financialAccountId,
-          transactionType: opts.transactionType,
-          dateFrom: opts.dateFrom,
-          dateTo: opts.dateTo,
-          category: opts.category,
-        })
-      : Promise.resolve({ items: [], total: 0, nextOffset: null }),
-    fetchExpenses
-      ? listExpensesForTransactions(supabase, userId, {
-          limit: window,
-          offset: 0,
-          financialAccountId: accountFilters.financialAccountId,
-          transactionType: opts.transactionType,
-          dateFrom: opts.dateFrom,
-          dateTo: opts.dateTo,
-          category: opts.category,
-        })
-      : Promise.resolve({ items: [], total: 0, nextOffset: null }),
-    needsReimbursements
-      ? loadReimbursementTotals(supabase, userId)
-      : Promise.resolve({ expense: new Map(), budget: new Map() } as ReimbursementTotalsBySource),
+  // The filtered total doesn't depend on the page, so it is asked for at the same time (PERF-06).
+  const sumsPromise: Promise<[number, number, number]> | null = unifiedListHasFilters(opts)
+    ? Promise.all([
+        fetchSavings
+          ? sumSavingsTransactionAmounts(supabase, {
+              userId,
+              accountId: accountFilters.accountId,
+              poolId: accountFilters.poolId,
+              kind: opts.kind,
+              dateFrom: opts.dateFrom,
+              dateTo: opts.dateTo,
+              incomeCategoryId: categoryFilter.incomeCategoryId,
+              categoryBlank: categoryFilter.categoryBlank,
+              excludeFromBudget: categoryFilter.excludeFromBudget,
+            })
+          : Promise.resolve(0),
+        fetchBudget
+          ? sumBudgetTransactionAmounts(supabase, userId, {
+              financialAccountId: accountFilters.financialAccountId,
+              transactionType: opts.transactionType,
+              dateFrom: opts.dateFrom,
+              dateTo: opts.dateTo,
+              category: opts.category,
+            })
+          : Promise.resolve(0),
+        fetchExpenses
+          ? sumExpenseAmountsForTransactions(supabase, userId, {
+              financialAccountId: accountFilters.financialAccountId,
+              transactionType: opts.transactionType,
+              dateFrom: opts.dateFrom,
+              dateTo: opts.dateTo,
+              category: opts.category,
+            })
+          : Promise.resolve(0),
+      ])
+    : null;
+
+  const [[savingsPage, budgetPage, expensePage, reimbursements], sums] = await Promise.all([
+    Promise.all([
+      fetchSavings
+        ? listAllTransactions(supabase, {
+            userId,
+            limit: window,
+            offset: 0,
+            accountId: accountFilters.accountId,
+            poolId: accountFilters.poolId,
+            kind: opts.kind,
+            dateFrom: opts.dateFrom,
+            dateTo: opts.dateTo,
+            incomeCategoryId: categoryFilter.incomeCategoryId,
+            categoryBlank: categoryFilter.categoryBlank,
+            excludeFromBudget: categoryFilter.excludeFromBudget,
+          })
+        : Promise.resolve({ items: [], total: 0, nextOffset: null }),
+      fetchBudget
+        ? listBudgetTransactions(supabase, userId, {
+            limit: window,
+            offset: 0,
+            financialAccountId: accountFilters.financialAccountId,
+            transactionType: opts.transactionType,
+            dateFrom: opts.dateFrom,
+            dateTo: opts.dateTo,
+            category: opts.category,
+          })
+        : Promise.resolve({ items: [], total: 0, nextOffset: null }),
+      fetchExpenses
+        ? listExpensesForTransactions(supabase, userId, {
+            limit: window,
+            offset: 0,
+            financialAccountId: accountFilters.financialAccountId,
+            transactionType: opts.transactionType,
+            dateFrom: opts.dateFrom,
+            dateTo: opts.dateTo,
+            category: opts.category,
+          })
+        : Promise.resolve({ items: [], total: 0, nextOffset: null }),
+      needsReimbursements
+        ? loadReimbursementTotals(supabase, userId)
+        : Promise.resolve({ expense: new Map(), budget: new Map() } as ReimbursementTotalsBySource),
+    ]),
+    sumsPromise,
   ]);
 
   const savingsTotal = fetchSavings ? savingsPage.total : 0;
@@ -287,43 +327,7 @@ export async function listUnifiedTransactions(
   const total = savingsTotal + budgetTotal + expenseTotal;
   const nextOffset = offset + items.length < total ? offset + limit : null;
 
-  let amountTotal: number | null = null;
-  if (unifiedListHasFilters(opts)) {
-    const [savingsSum, budgetSum, expenseSum] = await Promise.all([
-      fetchSavings
-        ? sumSavingsTransactionAmounts(supabase, {
-            userId,
-            accountId: accountFilters.accountId,
-            poolId: accountFilters.poolId,
-            kind: opts.kind,
-            dateFrom: opts.dateFrom,
-            dateTo: opts.dateTo,
-            incomeCategoryId: categoryFilter.incomeCategoryId,
-            categoryBlank: categoryFilter.categoryBlank,
-            excludeFromBudget: categoryFilter.excludeFromBudget,
-          })
-        : Promise.resolve(0),
-      fetchBudget
-        ? sumBudgetTransactionAmounts(supabase, userId, {
-            financialAccountId: accountFilters.financialAccountId,
-            transactionType: opts.transactionType,
-            dateFrom: opts.dateFrom,
-            dateTo: opts.dateTo,
-            category: opts.category,
-          })
-        : Promise.resolve(0),
-      fetchExpenses
-        ? sumExpenseAmountsForTransactions(supabase, userId, {
-            financialAccountId: accountFilters.financialAccountId,
-            transactionType: opts.transactionType,
-            dateFrom: opts.dateFrom,
-            dateTo: opts.dateTo,
-            category: opts.category,
-          })
-        : Promise.resolve(0),
-    ]);
-    amountTotal = roundCents(savingsSum + budgetSum + expenseSum);
-  }
+  const amountTotal = sums ? roundCents(sums[0] + sums[1] + sums[2]) : null;
 
   console.info("[transactions] unified list", {
     userId,

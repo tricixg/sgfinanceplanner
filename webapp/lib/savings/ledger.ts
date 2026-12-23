@@ -207,11 +207,15 @@ async function enrichTransactionsWithSourceNames(
   const accountNames = new Map<string, string>();
   const poolNames = new Map<string, string>();
 
-  if (accountIds.length) {
-    const { data, error } = await supabase
-      .from("user_savings_accounts")
-      .select("id, name")
-      .in("id", accountIds);
+  const [accountRes, poolRes] = await Promise.all([
+    accountIds.length
+      ? supabase.from("user_savings_accounts").select("id, name").in("id", accountIds)
+      : null,
+    poolIds.length ? supabase.from("savings_pools").select("id, name").in("id", poolIds) : null,
+  ]);
+
+  if (accountRes) {
+    const { data, error } = accountRes;
     if (error) {
       console.warn("[ledger] account name lookup failed", error.message);
     } else {
@@ -224,11 +228,8 @@ async function enrichTransactionsWithSourceNames(
     }
   }
 
-  if (poolIds.length) {
-    const { data, error } = await supabase
-      .from("savings_pools")
-      .select("id, name")
-      .in("id", poolIds);
+  if (poolRes) {
+    const { data, error } = poolRes;
     if (error) {
       console.warn("[ledger] pool name lookup failed", error.message);
     } else {
@@ -255,6 +256,27 @@ async function enrichTransactionsWithSourceNames(
     }
     return { ...t, sourceType: null, sourceName: null };
   });
+}
+
+/**
+ * Category, goal and source names in one round (PERF-06): each lookup runs on the same rows
+ * at once and only sets its own fields, so the result is what running them one after another
+ * gave.
+ */
+async function enrichTransactionsWithAllNames(
+  supabase: SupabaseClient,
+  items: SavingsTransaction[]
+): Promise<SavingsTransaction[]> {
+  const [withCategories, withGoals, withSources] = await Promise.all([
+    enrichTransactionsWithIncomeCategoryNames(supabase, items),
+    enrichTransactionsWithGoalNames(supabase, items),
+    enrichTransactionsWithSourceNames(supabase, items),
+  ]);
+  return items.map((_, i) => ({
+    ...withSources[i]!,
+    incomeCategoryName: withCategories[i]!.incomeCategoryName,
+    goalName: withGoals[i]!.goalName,
+  }));
 }
 
 export type ListTransactionsOpts = {
@@ -368,10 +390,10 @@ export async function listAllTransactions(
 
   if (error) throw new Error(error.message);
 
-  let items = (data ?? []).map((r) => mapTransaction(r));
-  items = await enrichTransactionsWithIncomeCategoryNames(supabase, items);
-  items = await enrichTransactionsWithGoalNames(supabase, items);
-  items = await enrichTransactionsWithSourceNames(supabase, items);
+  const items = await enrichTransactionsWithAllNames(
+    supabase,
+    (data ?? []).map((r) => mapTransaction(r))
+  );
 
   return {
     items,

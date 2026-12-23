@@ -10,17 +10,13 @@ export async function loadSavingsVisibilityScope(
   supabase: SupabaseClient,
   userId: string
 ): Promise<SavingsVisibilityScope> {
-  const { data: accounts, error: acctErr } = await supabase
-    .from("user_savings_accounts")
-    .select("id")
-    .eq("user_id", userId);
+  // The accounts and the household don't depend on each other: ask for both at once (PERF-06).
+  const [{ data: accounts, error: acctErr }, { data: membership, error: memErr }] =
+    await Promise.all([
+      supabase.from("user_savings_accounts").select("id").eq("user_id", userId),
+      supabase.from("household_members").select("household_id").eq("user_id", userId).maybeSingle(),
+    ]);
   if (acctErr) throw new Error(acctErr.message);
-
-  const { data: membership, error: memErr } = await supabase
-    .from("household_members")
-    .select("household_id")
-    .eq("user_id", userId)
-    .maybeSingle();
   if (memErr) throw new Error(memErr.message);
 
   let poolIds: string[] = [];
