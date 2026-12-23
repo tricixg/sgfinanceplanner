@@ -40,6 +40,7 @@ Technical reference for the **webapp** (`webapp/`): architecture, routes, featur
 | [09-telegram-bot-setup.md](./09-telegram-bot-setup.md) | Telegram bot: BotFather, webhook, account linking |
 | [10-design-system.md](./10-design-system.md) | Design tokens, layout breakpoints, shared UI components |
 | [11-fire-planner.md](./11-fire-planner.md) | FIRE Planner: Singapore rules and sources, formulas, CPF/SRS model, data hierarchy, limitations |
+| [12-apple-pay-logging.md](./12-apple-pay-logging.md) | iPhone Apple Pay taps to expenses: shortcut, Edge Function, per-user keys, limits |
 
 ## Related
 

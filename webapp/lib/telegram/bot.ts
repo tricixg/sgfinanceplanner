@@ -6,6 +6,7 @@ import {
   getConversation,
   setConversation,
 } from "@/lib/telegram/conversations";
+import { handleTapAction } from "@/lib/telegram/apple-pay";
 import { getLinkedUserIdForChat } from "@/lib/telegram/auth-guard";
 import { consumeLinkCode, getLinkByChatId } from "@/lib/telegram/links";
 import {
@@ -309,6 +310,31 @@ function registerHandlers(bot: Bot): void {
     const financialAccountId = data === "acct:none" ? null : data.slice("acct:".length);
     const ok = await completeFlowWithAccount(ctx, userId, conv, financialAccountId);
     if (ok) await showMainMenu(ctx);
+  });
+
+  // Buttons on the Apple Pay message sent by the log-expense Edge Function.
+  bot.callbackQuery(/^tap:/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    const userId = await getLinkedUserId(ctx);
+    if (!userId) {
+      await replyNeedLink(ctx);
+      return;
+    }
+    try {
+      const view = await handleTapAction(
+        getTelegramSupabase(),
+        userId,
+        chatId(ctx),
+        ctx.callbackQuery.data
+      );
+      await ctx.editMessageText(view.text, { reply_markup: { inline_keyboard: view.buttons } });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Something went wrong";
+      // Pressing the same button twice leaves the message as it was.
+      if (msg.includes("message is not modified")) return;
+      console.error("[telegram] apple pay action failed", msg);
+      await ctx.reply(`Couldn't update that expense: ${msg}`);
+    }
   });
 
   bot.callbackQuery("poker:ante:skip", async (ctx) => {
