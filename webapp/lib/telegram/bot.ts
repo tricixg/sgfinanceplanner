@@ -31,7 +31,7 @@ import {
   travelTripsKeyboard,
   travelYearKeyboard,
 } from "@/lib/telegram/keyboards";
-import { listPokerLocations } from "@/lib/poker/locations";
+import { listPokerLocationRecords } from "@/lib/poker/locations";
 import { buildPokerStatsMessage } from "@/lib/telegram/poker-stats-message";
 import {
   applyPokerCurrency,
@@ -54,12 +54,13 @@ import {
   tryApplyPokerPlayedAtFromText,
 } from "@/lib/telegram/poker-flow";
 import { POKER_PROMPTS } from "@/lib/telegram/poker-prompts";
-import { showMainMenu } from "@/lib/telegram/menu";
+import { showMainMenu, showMenuAfterSave } from "@/lib/telegram/menu";
 import type { ConversationState } from "@/lib/telegram/conversations";
 import {
   formatBudgetSummaryMessage,
   HELP_LINKED,
   HELP_UNLINKED,
+  OUTDATED_BUTTON,
   PRIVATE_CHAT_ONLY,
 } from "@/lib/telegram/messages";
 import {
@@ -72,12 +73,14 @@ import { isRateLimited } from "@/lib/telegram/rate-limit";
 import {
   listTripBudgets,
   listTripYears,
+  loadTripBudget,
   loadTravelTripsForYear,
 } from "@/lib/telegram/travel-data";
 import { currentYm } from "@/lib/finance/helpers";
 
-let botInstance: Bot | null = null;
-let botInitPromise: Promise<void> | null = null;
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+let botPromise: Promise<Bot> | null = null;
 
 function chatId(ctx: Context): number {
   return ctx.chat?.id ?? 0;
@@ -138,23 +141,48 @@ async function finishTravelNote(
 
 /** Webhook mode requires `bot.init()` before `handleUpdate`. */
 export async function getTelegramBot(): Promise<Bot> {
-  if (!botInstance) {
+  if (!botPromise) {
     const token = getTelegramBotToken();
     if (!token) {
       throw new Error("TELEGRAM_BOT_TOKEN not set");
     }
-    botInstance = new Bot(token);
-    registerHandlers(botInstance);
-    botInitPromise = botInstance.init();
+    const bot = new Bot(token);
+    registerHandlers(bot);
     console.info("[telegram] bot initializing");
+    botPromise = bot.init().then(() => bot);
+    // Start over on the next update instead of keeping the failure.
+    botPromise.catch(() => {
+      botPromise = null;
+    });
   }
-  await botInitPromise;
-  return botInstance;
+  return botPromise;
 }
 
 function registerHandlers(bot: Bot): void {
-  bot.catch((err) => {
-    console.error("[telegram] handler error", err.error ?? err);
+  // Telegram refuses to acknowledge taps older than a few minutes; the tap itself still counts.
+  bot.api.config.use(async (prev, method, payload, signal) => {
+    const res = await prev(method, payload, signal);
+    if (!res.ok && method === "answerCallbackQuery") {
+      return { ok: true, result: true } as unknown as typeof res;
+    }
+    return res;
+  });
+
+  // Tell the user instead of failing silently. (bot.catch only applies to long polling.)
+  bot.use(async (ctx, next) => {
+    try {
+      await next();
+    } catch (e) {
+      console.error("[telegram] handler error", e instanceof Error ? e.message : e);
+      try {
+        await ctx.reply("Something went wrong. Please try again in a moment.");
+      } catch (replyErr) {
+        console.error(
+          "[telegram] error reply failed",
+          replyErr instanceof Error ? replyErr.message : replyErr
+        );
+      }
+    }
   });
 
   bot.use(async (ctx, next) => {
@@ -328,7 +356,7 @@ function registerHandlers(bot: Bot): void {
     const data = ctx.callbackQuery.data;
     const financialAccountId = data === "acct:none" ? null : data.slice("acct:".length);
     const ok = await completeFlowWithAccount(ctx, userId, conv, financialAccountId);
-    if (ok) await showMainMenu(ctx);
+    if (ok) await showMenuAfterSave(ctx);
   });
 
   // Buttons on the Apple Pay message sent by the log-expense Edge Function.
@@ -631,7 +659,7 @@ function registerHandlers(bot: Bot): void {
         return;
       }
       const page = Number(data.slice("poker:loc:page:".length)) || 0;
-      const locations = await listPokerLocations(supabase, userId);
+      const locations = await listPokerLocationRecords(supabase, userId);
       await ctx.editMessageText(POKER_PROMPTS.locationPick, {
         reply_markup: pokerLocationsKeyboard(locations, page),
       });
@@ -647,9 +675,13 @@ function registerHandlers(bot: Bot): void {
       ) {
         return;
       }
-      const encoded = data.slice("poker:loc:".length);
-      const location = decodeURIComponent(encoded);
-      await applyPokerLocation(ctx, userId, conv, location);
+      const id = data.slice("poker:loc:".length);
+      const location = (await listPokerLocationRecords(supabase, userId)).find((l) => l.id === id);
+      if (!location) {
+        await ctx.reply(OUTDATED_BUTTON);
+        return;
+      }
+      await applyPokerLocation(ctx, userId, conv, location.name);
       return;
     }
 
@@ -745,12 +777,20 @@ function registerHandlers(bot: Bot): void {
     }
 
     if (data.startsWith("travel:sub:")) {
-      const subCategory = decodeURIComponent(data.slice("travel:sub:".length));
-      const conv = await getConversation(supabase, cid);
+      const budgetId = data.slice("travel:sub:".length);
+      // Messages sent before buttons carried ids have the category name here.
+      const budget = UUID_RE.test(budgetId)
+        ? await loadTripBudget(supabase, userId, budgetId)
+        : null;
+      if (!budget) {
+        await ctx.reply(OUTDATED_BUTTON);
+        return;
+      }
+      const { tripId, subCategory } = budget;
       await setConversation(supabase, cid, {
         flow: "travel",
         step: "amount",
-        payload: { ...(conv?.payload ?? {}), subCategory },
+        payload: { tripId, subCategory },
       });
       await ctx.reply(`Amount for ${subCategory}?`);
     }

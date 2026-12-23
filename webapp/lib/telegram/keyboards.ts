@@ -7,6 +7,8 @@ import type { TravelTripSummary } from "@/lib/travel/types";
 import { fmtMoney, truncateLabel } from "@/lib/telegram/format";
 
 const PAGE_SIZE = 8;
+/** Telegram allows 100 buttons per message; leave room for the fixed ones. */
+const MAX_ITEMS = 90;
 
 export function skipNoteKeyboard(): InlineKeyboard {
   return new InlineKeyboard().text("Skip note", "note:skip");
@@ -29,7 +31,7 @@ function accountPickerButtonLabel(a: AccountPickerOption): string {
 export function accountPickerKeyboard(accounts: AccountPickerOption[]): InlineKeyboard {
   const kb = new InlineKeyboard();
   kb.text("No account (skip ledger)", "acct:none").row();
-  for (const a of accounts.slice(0, 10)) {
+  for (const a of accounts.slice(0, MAX_ITEMS)) {
     kb.text(accountPickerButtonLabel(a), `acct:${a.id}`).row();
   }
   kb.text("Cancel", "menu:main");
@@ -93,14 +95,16 @@ export function pokerTypeKeyboard(): InlineKeyboard {
     .text("Back", "menu:main");
 }
 
-export function pokerLocationsKeyboard(locations: string[], page = 0): InlineKeyboard {
+export function pokerLocationsKeyboard(
+  locations: Array<{ id: string; name: string }>,
+  page = 0
+): InlineKeyboard {
   const kb = new InlineKeyboard();
   const start = page * PAGE_SIZE;
   const slice = locations.slice(start, start + PAGE_SIZE);
 
   for (const loc of slice) {
-    const encoded = encodeURIComponent(loc);
-    kb.text(truncateLabel(loc, 36), `poker:loc:${encoded}`).row();
+    kb.text(truncateLabel(loc.name, 36), `poker:loc:${loc.id}`).row();
   }
 
   const totalPages = Math.max(1, Math.ceil(locations.length / PAGE_SIZE));
@@ -138,7 +142,7 @@ export function pokerCurrencyKeyboard(page = 0): InlineKeyboard {
 
 export function pokerGamesKeyboard(games: PokerGame[]): InlineKeyboard {
   const kb = new InlineKeyboard();
-  for (const g of games.slice(0, 11)) {
+  for (const g of games.slice(0, MAX_ITEMS)) {
     const stakes = `${g.smallBlind}/${g.bigBlind}`;
     kb.text(truncateLabel(`${g.name} (${stakes})`, 36), `poker:game:${g.id}`).row();
   }
@@ -178,7 +182,7 @@ export function travelYearKeyboard(years: number[]): InlineKeyboard {
 
 export function travelTripsKeyboard(trips: TravelTripSummary[]): InlineKeyboard {
   const kb = new InlineKeyboard();
-  for (const t of trips.slice(0, 10)) {
+  for (const t of trips.slice(0, MAX_ITEMS)) {
     const label = truncateLabel(
       `${t.name} (${fmtMoney(t.spent)}/${fmtMoney(t.budgeted)})`,
       40
@@ -193,12 +197,12 @@ export function travelTripsKeyboard(trips: TravelTripSummary[]): InlineKeyboard 
 }
 
 export function travelSubcategoryKeyboard(
-  subs: Array<{ subCategory: string }>
+  subs: Array<{ id: string; subCategory: string }>
 ): InlineKeyboard {
   const kb = new InlineKeyboard();
   for (const s of subs) {
-    const encoded = encodeURIComponent(s.subCategory);
-    kb.text(s.subCategory, `travel:sub:${encoded}`).row();
+    // The row id: names can exceed the 64-byte limit, and the id also says which trip.
+    kb.text(truncateLabel(s.subCategory, 40), `travel:sub:${s.id}`).row();
   }
   kb.text("Cancel", "menu:main");
   return kb;

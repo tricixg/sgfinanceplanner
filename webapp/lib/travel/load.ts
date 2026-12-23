@@ -243,6 +243,21 @@ export async function listTripBudgets(
   return (data ?? []).map((r) => mapBudget(r));
 }
 
+export async function loadTripBudget(
+  supabase: SupabaseClient,
+  userId: string,
+  budgetId: string
+): Promise<TravelTripBudget | null> {
+  const { data, error } = await supabase
+    .from("travel_trip_budgets")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("id", budgetId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapBudget(data) : null;
+}
+
 export async function saveTripBudgets(
   supabase: SupabaseClient,
   userId: string,

@@ -1,3 +1,4 @@
+import { apiError } from "@/lib/api/api-error";
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { getBotUsername } from "@/lib/telegram/bot-info";
@@ -19,7 +20,14 @@ export const GET = withRequestId(async function GET() {
   if ("response" in auth) return auth.response;
 
   const supabase = await createAuthedSupabaseClient();
-  const link = await getLinkByUserId(supabase, auth.user.id);
+  let link;
+  try {
+    link = await getLinkByUserId(supabase, auth.user.id);
+  } catch (e) {
+    return apiError("api/integrations/telegram/link", e, {
+      fallback: "Couldn't load your Telegram link status.",
+    });
+  }
 
   return NextResponse.json({
     configured: true,

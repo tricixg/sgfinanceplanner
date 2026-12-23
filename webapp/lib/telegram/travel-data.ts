@@ -4,6 +4,7 @@ import {
   listTravelExpensesForTrips,
   listTripBudgets,
   listTripYears,
+  loadTripBudget,
   listTripsForYear,
   loadSplitsForExpenses,
 } from "@/lib/travel/load";
@@ -44,4 +45,4 @@ export async function loadTravelTripsForYear(
   return buildTravelTripSummaries(trips, budgets, expenses, splitMap);
 }
 
-export { listTripBudgets, listTripYears };
+export { listTripBudgets, listTripYears, loadTripBudget };

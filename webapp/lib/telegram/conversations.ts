@@ -18,7 +18,7 @@ export async function getConversation(
 
   if (error) {
     console.error("[telegram] getConversation failed", error.message);
-    return null;
+    throw new Error(error.message);
   }
   if (!data) return null;
 

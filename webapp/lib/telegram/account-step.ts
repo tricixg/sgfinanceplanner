@@ -14,7 +14,7 @@ import type { ConversationState } from "@/lib/telegram/conversations";
 import { claimConversation, clearConversation, setConversation } from "@/lib/telegram/conversations";
 import { fmtMoney } from "@/lib/telegram/format";
 import { accountPickerKeyboard } from "@/lib/telegram/keyboards";
-import { showMainMenu } from "@/lib/telegram/menu";
+import { showMenuAfterSave } from "@/lib/telegram/menu";
 import { assertTelegramWriteScope, TelegramScopeError } from "@/lib/telegram/auth-guard";
 import { getTelegramSupabase } from "@/lib/telegram/supabase";
 import { sgtNowInputDateTime } from "@/lib/time/sgt";
@@ -264,7 +264,7 @@ export async function promptCashAccountStep(
         : "No cash accounts with savings linked. Add one under Cash Accounts in the app. Saving without ledger sync.";
     await ctx.reply(emptyMsg);
     const ok = await completeFlowWithAccount(ctx, userId, conv, null);
-    if (ok) await showMainMenu(ctx);
+    if (ok) await showMenuAfterSave(ctx);
     return;
   }
 

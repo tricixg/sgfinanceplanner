@@ -43,6 +43,42 @@ export async function createLinkCode(
   return { code, expiresAt };
 }
 
+const LINK_FAILED = "Couldn't link your account. Please try the code again in a moment.";
+
+/**
+ * Points the user's link at this Telegram account, taking it from any other app
+ * account that had it. Returns an error message, with the old links still in place.
+ */
+async function replaceLink(
+  supabase: SupabaseClient,
+  link: {
+    user_id: string;
+    telegram_user_id: number;
+    telegram_chat_id: number;
+    username: string | null;
+    linked_at: string;
+  }
+): Promise<string | null> {
+  const { data: taken, error: delErr } = await supabase
+    .from("telegram_links")
+    .delete()
+    .neq("user_id", link.user_id)
+    .or(
+      `telegram_user_id.eq.${link.telegram_user_id},telegram_chat_id.eq.${link.telegram_chat_id}`
+    )
+    .select("*");
+  if (delErr) return delErr.message;
+
+  // Overwrites the user's own link in place, so a failure leaves it as it was.
+  const { error } = await supabase.from("telegram_links").upsert(link, { onConflict: "user_id" });
+  if (!error) return null;
+  if (taken?.length) {
+    const { error: undoErr } = await supabase.from("telegram_links").insert(taken);
+    if (undoErr) console.error("[telegram] restoring link failed", undoErr.message);
+  }
+  return error.message;
+}
+
 export async function consumeLinkCode(
   supabase: SupabaseClient,
   code: string,
@@ -63,7 +99,7 @@ export async function consumeLinkCode(
 
   if (error) {
     console.error("[telegram] consumeLinkCode lookup failed", error.message);
-    return { ok: false, error: error.message };
+    return { ok: false, error: LINK_FAILED };
   }
   if (!row) {
     return { ok: false, error: "Code not found or expired" };
@@ -77,29 +113,33 @@ export async function consumeLinkCode(
 
   const userId = String(row.user_id);
 
-  const { error: markErr } = await supabase
+  // One statement, so two people sending the same code can't both use it.
+  const { data: claimed, error: markErr } = await supabase
     .from("telegram_link_codes")
     .update({ used_at: new Date().toISOString() })
-    .eq("code", normalized);
+    .eq("code", normalized)
+    .is("used_at", null)
+    .select("code")
+    .maybeSingle();
 
   if (markErr) {
-    return { ok: false, error: markErr.message };
+    console.error("[telegram] consumeLinkCode claim failed", markErr.message);
+    return { ok: false, error: LINK_FAILED };
   }
+  if (!claimed) return { ok: false, error: "Code already used" };
 
-  await supabase.from("telegram_links").delete().eq("telegram_user_id", telegramUserId);
-  await supabase.from("telegram_links").delete().eq("telegram_chat_id", telegramChatId);
-  await supabase.from("telegram_links").delete().eq("user_id", userId);
-
-  const { error: insErr } = await supabase.from("telegram_links").insert({
+  const linkErr = await replaceLink(supabase, {
     user_id: userId,
     telegram_user_id: telegramUserId,
     telegram_chat_id: telegramChatId,
     username,
+    linked_at: new Date().toISOString(),
   });
-
-  if (insErr) {
-    console.error("[telegram] link insert failed", insErr.message);
-    return { ok: false, error: insErr.message };
+  if (linkErr) {
+    console.error("[telegram] link save failed", linkErr);
+    // Nothing was linked, so the code can be sent again.
+    await supabase.from("telegram_link_codes").update({ used_at: null }).eq("code", normalized);
+    return { ok: false, error: LINK_FAILED };
   }
 
   console.info("[telegram] account linked", {
@@ -129,7 +169,7 @@ export async function getLinkByChatId(
 
   if (error) {
     console.error("[telegram] getLinkByChatId failed", error.message);
-    return null;
+    throw new Error("Couldn't check your Telegram link.");
   }
   if (!data) return null;
 
@@ -154,7 +194,7 @@ export async function getLinkByUserId(
 
   if (error) {
     console.error("[telegram] getLinkByUserId failed", error.message);
-    return null;
+    throw new Error("Couldn't check your Telegram link.");
   }
   if (!data) return null;
 

@@ -133,7 +133,7 @@ export function TelegramLinkCard() {
     );
   }
 
-  const botUser = codeInfo?.botUsername ?? "your_bot";
+  const botUser = codeInfo?.botUsername;
 
   return (
     <div className="card">
@@ -164,13 +164,17 @@ export function TelegramLinkCard() {
           </p>
           <p className="note">
             Open{" "}
-            <a
-              href={`https://t.me/${botUser}?start=${codeInfo.code}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              t.me/{botUser}
-            </a>{" "}
+            {botUser ? (
+              <a
+                href={`https://t.me/${botUser}?start=${codeInfo.code}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                t.me/{botUser}
+              </a>
+            ) : (
+              "your bot in Telegram"
+            )}{" "}
             and send <code>/start {codeInfo.code}</code> before{" "}
             {codeInfo.expiresAt
               ? new Date(codeInfo.expiresAt).toLocaleTimeString("en-SG")

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Row = Record<string, unknown>;
-type Filter = { col: string; op: "eq" | "in" | "neq" | "or"; val: unknown };
+type Filter = { col: string; op: "eq" | "in" | "neq" | "or" | "is"; val: unknown };
 
 export type FakeOp = {
   table: string;
@@ -38,7 +38,13 @@ export function createFakeSupabase(
     filters.every((f) => {
       if (f.op === "eq") return row[f.col] === f.val;
       if (f.op === "neq") return row[f.col] !== f.val;
-      if (f.op === "or") return (f.val as Filter[]).some((g) => matches(row, [g]));
+      if (f.op === "is") return (row[f.col] ?? null) === f.val;
+      if (f.op === "or") {
+        // Values parsed from the filter string are text, so compare eq as text.
+        return (f.val as Filter[]).some((g) =>
+          g.op === "eq" ? String(row[g.col]) === g.val : matches(row, [g])
+        );
+      }
       return (f.val as unknown[]).includes(row[f.col]);
     });
 
@@ -139,7 +145,8 @@ export function createFakeSupabase(
       or: (expr: string) => {
         const parts = expr.split(",").map((p) => {
           const [col, op, ...rest] = p.split(".");
-          return { col, op: op as "eq", val: rest.join(".") } as Filter;
+          const val = rest.join(".");
+          return { col, op: op as "eq", val: op === "is" && val === "null" ? null : val } as Filter;
         });
         filters.push({ col: "", op: "or", val: parts });
         return api;
@@ -151,6 +158,7 @@ export function createFakeSupabase(
       gte: () => api,
       not: () => api,
       eq: (col: string, val: unknown) => (filters.push({ col, op: "eq", val }), api),
+      is: (col: string, val: null | boolean) => (filters.push({ col, op: "is", val }), api),
       neq: (col: string, val: unknown) => (filters.push({ col, op: "neq", val }), api),
       in: (col: string, val: unknown[]) => (filters.push({ col, op: "in", val }), api),
       then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>

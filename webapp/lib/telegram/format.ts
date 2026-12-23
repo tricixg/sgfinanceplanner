@@ -4,10 +4,19 @@ export function fmtMoney(n: number): string {
   return fmt2(n);
 }
 
+/**
+ * Plain decimals, with commas only as thousands separators. "12,50" is refused
+ * rather than read as 1250.
+ */
+function parseNumber(text: string): number | null {
+  const cleaned = text.trim().replace(/^\$\s*/, "");
+  if (!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d*)?$/.test(cleaned) || !/\d/.test(cleaned)) return null;
+  return Number(cleaned.replace(/,/g, ""));
+}
+
 export function parsePositiveAmount(text: string): number | null {
-  const cleaned = text.replace(/[$,\s]/g, "").trim();
-  const n = Number(cleaned);
-  if (!Number.isFinite(n) || n <= 0) return null;
+  const n = parseNumber(text);
+  if (n == null || n <= 0) return null;
   return n;
 }
 
@@ -18,17 +27,15 @@ export function parseNonNegativeHours(text: string): number | null {
 
 /** Amounts that may be zero (e.g. blinds). */
 export function parseNonNegativeAmount(text: string): number | null {
-  const cleaned = text.replace(/[$,\s]/g, "").trim();
-  const n = Number(cleaned);
-  if (!Number.isFinite(n) || n < 0) return null;
+  const n = parseNumber(text);
+  if (n == null || n < 0) return null;
   return n;
 }
 
 /** Whole number ≥ 1 (e.g. tournament place, field size). */
 export function parsePositiveInt(text: string): number | null {
-  const cleaned = text.replace(/[,\s]/g, "").trim();
-  const n = Number(cleaned);
-  if (!Number.isFinite(n) || n < 1) return null;
+  const n = parseNumber(text);
+  if (n == null || n < 1) return null;
   return Math.round(n);
 }
 

@@ -68,6 +68,7 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "Cannot delete a game that is used by past sessions",
   "Cannot invite yourself",
   "Cannot link an account when a companion paid",
+  "Couldn't check your Telegram link.",
   "Cannot reimburse an income entry",
   "Card not found",
   "Card not found for statement",
