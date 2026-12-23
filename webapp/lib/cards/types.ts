@@ -46,6 +46,8 @@ export type OpenCycleEstimate = {
   cycleEndDate: string;
   carriedForward: number;
   newSpend: number;
+  /** Interest-free balance transfer (principal and fee) logged as spend within `newSpend`. */
+  balanceTransferSpend?: number;
   interestEstimate: number;
   estimatedTotal: number;
   daysLeftInCycle: number;

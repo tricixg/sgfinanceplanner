@@ -42,22 +42,17 @@
     ]
   },
   "/this-month-cashflow": {
-    "cards": [
-      "cardsApi"
+    "prefs": [
+      "prefs"
     ],
-    "budget": [
-      "budget"
+    "cards": [
+      "cardsApi",
+      "creditCards"
     ],
     "profile": [
-      "ilpPolicies",
-      "insurancePolicies",
-      "monthlySal"
-    ],
-    "loans": [
-      "loans"
-    ],
-    "otherLoans": [
-      "otherLoans"
+      "dateOfBirth",
+      "monthlySal",
+      "salaryCreditDay"
     ]
   },
   "/past-cashflow": {},

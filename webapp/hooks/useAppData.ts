@@ -896,16 +896,20 @@ export function useAppDataProvider(
     console.info("[useAppData] cpf contribution updated", { id });
   }, []);
 
-  const savePrefs = useCallback(async (nextPrefs: DashboardState["prefs"]) => {
-    assertDomainLoaded("prefs"); // the PUT replaces all stored prefs
-    const { res } = await fetchJson("/api/state", {
-      method: "PUT",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data: { prefs: nextPrefs } }),
-    });
-    if (!res.ok) throw new Error("Failed to save preferences");
-    setPrefs(nextPrefs);
+  /** Saves only the given prefs keys; the server keeps the others as stored. */
+  const savePrefs = useCallback(async (patch: NonNullable<DashboardState["prefs"]>) => {
+    assertDomainLoaded("prefs");
+    const { res, data } = await fetchJson<{ data?: { prefs?: DashboardState["prefs"] }; error?: string }>(
+      "/api/state",
+      {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefs: patch }),
+      }
+    );
+    if (!res.ok) throw new Error(data.error ?? "Failed to save preferences");
+    setPrefs((prev) => data.data?.prefs ?? { ...prev, ...patch });
   }, [assertDomainLoaded]);
 
   const saveProfilePolicies = useCallback(

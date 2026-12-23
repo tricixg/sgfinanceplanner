@@ -9,7 +9,10 @@ import {
   roundMoney,
   statementCarryIn,
 } from "@/lib/cards/interest-accrual";
-import { interestFreeBalanceTransferPrincipal } from "@/lib/other-loans/interest-free";
+import {
+  interestFreeBalanceTransferPrincipal,
+  loadBalanceTransferInterestExclusion,
+} from "@/lib/other-loans/interest-free";
 import { recomputeInterestForStatement } from "./interest";
 import { latestClosedOf } from "./latest";
 import {
@@ -430,6 +433,12 @@ export async function loadCardStatementsBundle(
         }
         return p;
       };
+      const balanceTransfer = await loadBalanceTransferInterestExclusion(
+        supabase,
+        userId,
+        card.id,
+        today
+      );
       if (viewedClosed) {
         const tracked = cycleSpendTotal(
           spendIndex,
@@ -437,19 +446,13 @@ export async function loadCardStatementsBundle(
           viewedClosed.cycleEndDate
         );
         const interest = await interestFor(viewedClosed);
-        const btInterestFree = await interestFreeBalanceTransferPrincipal(
-          supabase,
-          userId,
-          card.id,
-          today
-        );
         statements.push(
           enrichStatement(
             viewedClosed,
             { creditCardKey: card.cardKey, cardName: card.name },
             interest,
             tracked,
-            btInterestFree,
+            balanceTransfer.principalExclusion,
             cashbackByStatement.get(viewedClosed.id) ?? null
           )
         );
@@ -480,6 +483,15 @@ export async function loadCardStatementsBundle(
       }
 
       const newSpend = cycleSpendTotal(spendIndex, cycleStart, cycleEnd);
+      const balanceTransferSpend = roundMoney(
+        Math.min(
+          Math.max(0, newSpend),
+          Object.entries(balanceTransfer.financeChargeByDay).reduce(
+            (sum, [day, amount]) => (day >= cycleStart && day <= cycleEnd ? sum + amount : sum),
+            0
+          )
+        )
+      );
 
       const daysLeft = Math.max(
         0,
@@ -499,6 +511,7 @@ export async function loadCardStatementsBundle(
         cycleEndDate: cycleEnd,
         carriedForward,
         newSpend,
+        balanceTransferSpend,
         interestEstimate,
         estimatedTotal: roundMoney(
           carriedForward + newSpend + interestEstimate

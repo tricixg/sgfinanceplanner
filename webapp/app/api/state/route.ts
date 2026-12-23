@@ -130,3 +130,57 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
     source: "database",
   });
 });
+
+/**
+ * Save some prefs keys, keeping the rest as stored. Each feature saves only its own key, so a
+ * tab or device holding older prefs cannot overwrite another feature's data.
+ */
+export const PATCH = withRequestId(async function PATCH(req: NextRequest) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const patch = (body as { prefs?: unknown } | null)?.prefs;
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+
+  if (!isSupabaseAuthConfigured()) {
+    return NextResponse.json({
+      data: { prefs: patch },
+      warning: "Supabase not configured — data not persisted",
+    });
+  }
+
+  const auth = await requireSessionUser();
+  if ("response" in auth) return auth.response;
+  const { user } = auth;
+
+  const supabase = await createAuthedSupabaseClient();
+  const { data: row, error: readError } = await supabase
+    .from("dashboard_state")
+    .select("data")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (readError) {
+    console.error("[api/state] PATCH read error", readError.message);
+    return apiError("api/state", readError);
+  }
+
+  const slim: PrefsPayload = {
+    prefs: { ...prefsOnlyFromRaw(row?.data).prefs, ...patch },
+    _migrated_v2: true,
+  };
+  const { error } = await supabase
+    .from("dashboard_state")
+    .upsert({ user_id: user.id, data: slim, updated_at: new Date().toISOString() });
+  if (error) {
+    console.error("[api/state] PATCH error", error.message);
+    return apiError("api/state", error);
+  }
+
+  console.info("[api/state] PATCH ok", { userId: user.id, keys: Object.keys(patch) });
+  return NextResponse.json({ data: slim });
+});

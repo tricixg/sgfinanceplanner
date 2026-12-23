@@ -96,7 +96,7 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         label: "This Month Cashflow",
         href: "/this-month-cashflow",
         icon: "flow",
-        summary: "This month in/out with actual credit card statement bills due.",
+        summary: "What's left after this month's bills, carried into next month's pay.",
       },
     ],
   },

@@ -40,11 +40,7 @@ export function useFirePlan(userId: string | undefined) {
   );
   const [status, setStatus] = useState<FirePlanSaveStatus>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prefsRef = useRef(state.prefs);
   const editedRef = useRef(false);
-  useEffect(() => {
-    prefsRef.current = state.prefs;
-  }, [state.prefs]);
 
   // If prefs arrive after mount (e.g. a reload), adopt them unless the user has already edited.
   const storedKey = JSON.stringify(state.prefs?.firePlanner ?? null);
@@ -64,7 +60,7 @@ export function useFirePlan(userId: string | undefined) {
       }
       setStatus("saving");
       try {
-        await savePrefs({ ...(prefsRef.current ?? {}), firePlanner: next as unknown as Record<string, unknown> });
+        await savePrefs({ firePlanner: next as unknown as Record<string, unknown> });
         setStatus("saved");
         console.info("[useFirePlan] saved");
       } catch (e) {
