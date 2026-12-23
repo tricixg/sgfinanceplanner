@@ -14,6 +14,7 @@ import {
 } from "@/lib/content/load";
 import {
   deleteCommissionWeek,
+  logCommissionWeek,
   payCommissionWeeks,
   saveCommissionWeek,
   undoCommissionPayment,
@@ -299,6 +300,24 @@ describe("commission", () => {
     expect((await weeks())[0]).toMatchObject({ receivedOn: null, savingsTransactionId: null, note: "ok" });
     await deleteCommissionWeek(sb, user, id);
     expect(await weeks()).toEqual([]);
+  });
+
+  it("logs a paid week with its deposit, or neither if the deposit fails", async () => {
+    const { amount, ...deposit } = pay(12.34);
+    const week = { weekStart: "2026-12-14", amount };
+    await expect(logCommissionWeek(sb, user, { ...week, deposit: { ...deposit, accountId: "" } })).rejects.toThrow("Pick the account");
+    expect(await weeks()).toEqual([]);
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(100);
+
+    await logCommissionWeek(sb, user, { ...week, deposit });
+    expect(await weeks()).toMatchObject([{ amount: 12.34, receivedOn: "2026-12-23", createdDeposit: true }]);
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(112.34);
+    await expect(logCommissionWeek(sb, user, { ...week, deposit })).rejects.toThrow("already logged");
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(112.34);
+
+    await logCommissionWeek(sb, user, { weekStart: "2026-12-21", amount: 5 });
+    expect((await weeks()).find((w) => w.weekStart === "2026-12-21")).toMatchObject({ receivedOn: null });
+    expect(await balanceOf(db, "user_savings_accounts", account)).toBe(112.34);
   });
 
   it("adds one deposit for several weeks, and undoing one undoes them all", async () => {

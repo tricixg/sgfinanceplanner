@@ -192,9 +192,19 @@ export function ShopeeCommission({ content, accounts, categories, today }: Props
           key={editing?.id ?? "new"}
           week={editing}
           defaultDay={addDays(weekStartOf(today), -7)}
+          today={today}
+          accounts={accounts}
+          categories={categories}
           onSave={async (input) => {
-            await content.saveWeek(editing?.id ?? null, input);
-            setMsg({ text: editing ? "Saved." : "Week logged." });
+            if (editing) await content.updateWeek(editing.id, input);
+            else await content.logWeek(input);
+            setMsg({
+              text: editing
+                ? "Saved."
+                : input.deposit
+                  ? `Week logged. Added a ${fmt2(input.amount ?? 0)} deposit.`
+                  : "Week logged.",
+            });
             setEditing(undefined);
           }}
           onDelete={() => setDeleting(editing)}

@@ -96,6 +96,9 @@ export type ContentJobInput = Partial<
 
 export type CommissionWeekInput = Partial<Pick<CommissionWeek, "weekStart" | "amount" | "note">>;
 
+/** `deposit` logs the week as paid, adding a deposit for its amount. Leave it out if unpaid. */
+export type CommissionLogInput = CommissionWeekInput & { deposit?: Omit<DepositInput, "amount"> | null };
+
 export type CommissionPaymentInput = DepositInput & { weekIds: string[] };
 
 export type ContentPayoutInput = DepositInput & { jobIds: string[] };

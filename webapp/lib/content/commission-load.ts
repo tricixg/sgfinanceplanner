@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { roundMoney } from "@/lib/cards/interest-accrual";
 import { weekStartOf } from "@/lib/content/commission";
 import { addDeposit, isRealDate } from "@/lib/content/load";
-import type { CommissionPaymentInput, CommissionWeekInput } from "@/lib/content/types";
+import type { CommissionLogInput, CommissionPaymentInput, CommissionWeekInput } from "@/lib/content/types";
 import { deleteTransactionWithLedger } from "@/lib/transactions/actions";
 
 type Row = Record<string, unknown>;
@@ -23,13 +23,13 @@ async function loadWeek(supabase: SupabaseClient, userId: string, id: string): P
   return data;
 }
 
-/** Log a week, or edit one when `id` is given. Any day of the week can be sent. */
+/** Save a week, or edit one when `id` is given, and return its id. Any day of the week can be sent. */
 export async function saveCommissionWeek(
   supabase: SupabaseClient,
   userId: string,
   id: string | null,
   input: CommissionWeekInput
-): Promise<void> {
+): Promise<string> {
   const before = id ? await loadWeek(supabase, userId, id) : null;
   const weekDay = input.weekStart ?? (before ? String(before.week_start).slice(0, 10) : undefined);
   if (!isRealDate(weekDay)) throw new Error("Pick the week this commission is for");
@@ -45,11 +45,13 @@ export async function saveCommissionWeek(
     amount,
     note: String(input.note ?? before?.note ?? ""),
   };
-  const { error } = id
-    ? await supabase.from("content_commissions").update(row).eq("id", id).eq("user_id", userId)
-    : await supabase.from("content_commissions").insert({ ...row, user_id: userId });
+  const { data, error } = id
+    ? await supabase.from("content_commissions").update(row).eq("id", id).eq("user_id", userId).select("id").single()
+    : await supabase.from("content_commissions").insert({ ...row, user_id: userId }).select("id").single();
   if (error) throw saveError(error.message);
-  console.info("[content] commission week saved", { userId, id, week: row.week_start });
+  const savedId = String(data.id);
+  console.info("[content] commission week saved", { userId, id: savedId, week: row.week_start });
+  return savedId;
 }
 
 export async function deleteCommissionWeek(
@@ -147,4 +149,28 @@ export async function undoCommissionPayment(
     .in("id", ids);
   if (error) throw new Error(error.message);
   console.info("[content] commission payment undone", { userId, weeks: ids.length });
+}
+
+/** Log a new week and, when it is already paid, add its deposit. Saves both or neither. */
+export async function logCommissionWeek(
+  supabase: SupabaseClient,
+  userId: string,
+  { deposit, ...week }: CommissionLogInput
+): Promise<void> {
+  const id = await saveCommissionWeek(supabase, userId, null, week);
+  if (!deposit) return;
+  try {
+    await payCommissionWeeks(supabase, userId, {
+      weekIds: [id],
+      receivedOn: deposit.receivedOn,
+      amount: Number(week.amount),
+      accountId: deposit.accountId,
+      incomeCategoryId: deposit.incomeCategoryId,
+    });
+  } catch (e) {
+    await deleteCommissionWeek(supabase, userId, id).catch((err) =>
+      console.error("[content] commission week rollback failed", err)
+    );
+    throw e;
+  }
 }

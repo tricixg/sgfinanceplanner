@@ -1,9 +1,9 @@
 import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
-import { saveCommissionWeek } from "@/lib/content/commission-load";
+import { logCommissionWeek } from "@/lib/content/commission-load";
 import { loadContentBundle } from "@/lib/content/load";
-import type { CommissionWeekInput } from "@/lib/content/types";
+import type { CommissionLogInput } from "@/lib/content/types";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
@@ -17,7 +17,7 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
   if ("response" in auth) return auth.response;
   const { user } = auth;
 
-  let body: CommissionWeekInput;
+  let body: CommissionLogInput;
   try {
     body = await req.json();
   } catch {
@@ -29,7 +29,7 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
 
   try {
     const supabase = await createAuthedSupabaseClient();
-    await saveCommissionWeek(supabase, user.id, null, body);
+    await logCommissionWeek(supabase, user.id, body);
     return NextResponse.json(await loadContentBundle(supabase, user.id));
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed to save the week";

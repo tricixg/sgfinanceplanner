@@ -252,7 +252,7 @@ The page has three views. **Overview**: total earned for a year or all time spli
 
 A **payout** is SGD received and can cover several jobs. Recording one always adds an income deposit to a cash account. Payouts backfilled from before the page existed point at a deposit that was already in the app (`created_deposit` false). Deleting a payout makes its jobs unpaid again and removes the deposit only if the payout created it. "Already paid" on a job (backfilled jobs only) marks it received with no payout; it is not offered on new jobs. Fees in different currencies are never added together, and cancelled or barter jobs never count as earnings.
 
-**Shopee commission** (third view): one row per weekly affiliate bill, Monday to Sunday, with a chart by week or month. Log the week when Shopee bills it; when it is paid, record the payment to add a deposit. One deposit can cover several weeks. Commission is kept apart from job pay: when Shopee pays both on one bill, the job part is recorded as a job payout and only the rest is logged here.
+**Shopee commission** (third view): one row per weekly affiliate bill, Monday to Sunday, with a chart by week or month. Logging a week adds its deposit in the same step: pick the date, account and income category (Content Creation by default). Choose "Not paid yet" for a week Shopee has only billed, then record its payment later. One deposit can cover several weeks. Commission is kept apart from job pay: when Shopee pays both on one bill, the job part is recorded as a job payout and only the rest is logged here.
 
 | Layer | Location |
 |-------|----------|
