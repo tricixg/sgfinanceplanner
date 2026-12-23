@@ -10,8 +10,8 @@ import {
   statementCarryIn,
 } from "@/lib/cards/interest-accrual";
 import {
-  interestFreeBalanceTransferPrincipal,
   loadBalanceTransferInterestExclusion,
+  type BalanceTransferInterestExclusion,
 } from "@/lib/other-loans/interest-free";
 import { recomputeInterestForStatement } from "./interest";
 import { latestClosedOf } from "./latest";
@@ -292,12 +292,26 @@ export function findLatestClosedStatement(
   return findClosedStatementAtOffset(rows, today, 0);
 }
 
+/** Balance transfer amounts logged as spend from `from` to `to`, at most `spend`. */
+function balanceTransferSpendIn(
+  bt: BalanceTransferInterestExclusion,
+  from: string,
+  to: string,
+  spend: number
+): number {
+  const total = Object.entries(bt.financeChargeByDay).reduce(
+    (sum, [day, amount]) => (day >= from && day <= to ? sum + amount : sum),
+    0
+  );
+  return roundMoney(Math.min(Math.max(0, spend), total));
+}
+
 function enrichStatement(
   row: DbCardStatement,
   meta: { creditCardKey: string; cardName: string },
   interest: number,
   tracked: number,
-  btInterestFree: number,
+  balanceTransfer: BalanceTransferInterestExclusion,
   cashback: number | null
 ): CardStatementComputed {
   const base = toCardStatementRow(
@@ -320,7 +334,7 @@ function enrichStatement(
     amountPaid: base.amountPaid,
   });
   const isClosed = isStatementClosed(base.statementCloseDate, today);
-  const btPortion = balanceTransferWithinStatement(base, outstanding, btInterestFree);
+  const btPortion = balanceTransferWithinStatement(base, outstanding, balanceTransfer.principalExclusion);
   const isOverdue =
     today > base.paymentDueDate && outstanding - btPortion > 0.01 && !base.paidAt;
 
@@ -330,6 +344,12 @@ function enrichStatement(
     untrackedAmount: untracked,
     outstandingBalance: outstanding,
     balanceTransferPortion: btPortion,
+    balanceTransferSpend: balanceTransferSpendIn(
+      balanceTransfer,
+      base.cycleStartDate,
+      base.cycleEndDate,
+      tracked
+    ),
     isOverdue,
     isClosed,
   };
@@ -452,7 +472,7 @@ export async function loadCardStatementsBundle(
             { creditCardKey: card.cardKey, cardName: card.name },
             interest,
             tracked,
-            balanceTransfer.principalExclusion,
+            balanceTransfer,
             cashbackByStatement.get(viewedClosed.id) ?? null
           )
         );
@@ -483,14 +503,11 @@ export async function loadCardStatementsBundle(
       }
 
       const newSpend = cycleSpendTotal(spendIndex, cycleStart, cycleEnd);
-      const balanceTransferSpend = roundMoney(
-        Math.min(
-          Math.max(0, newSpend),
-          Object.entries(balanceTransfer.financeChargeByDay).reduce(
-            (sum, [day, amount]) => (day >= cycleStart && day <= cycleEnd ? sum + amount : sum),
-            0
-          )
-        )
+      const balanceTransferSpend = balanceTransferSpendIn(
+        balanceTransfer,
+        cycleStart,
+        cycleEnd,
+        newSpend
       );
 
       const daysLeft = Math.max(
@@ -608,12 +625,12 @@ export async function loadOutstandingStatements(
     perStatement.map((p) => p.row.id)
   );
 
-  const btFreeByCardId = new Map<string, number>();
+  const btByCardId = new Map<string, BalanceTransferInterestExclusion>();
   await Promise.all(
     [...new Set(perStatement.map((p) => p.card.id))].map(async (cardId) => {
-      btFreeByCardId.set(
+      btByCardId.set(
         cardId,
-        await interestFreeBalanceTransferPrincipal(supabase, userId, cardId, today)
+        await loadBalanceTransferInterestExclusion(supabase, userId, cardId, today)
       );
     })
   );
@@ -636,7 +653,7 @@ export async function loadOutstandingStatements(
         { creditCardKey: card.cardKey, cardName: card.name },
         interest,
         tracked,
-        btFreeByCardId.get(card.id) ?? 0,
+        btByCardId.get(card.id)!,
         cashbackByStatement.get(row.id) ?? null
       );
     })
@@ -790,7 +807,7 @@ export async function updateStatementFields(
     mapped
   );
 
-  const btInterestFree = await interestFreeBalanceTransferPrincipal(
+  const balanceTransfer = await loadBalanceTransferInterestExclusion(
     supabase,
     userId,
     card.id
@@ -801,7 +818,7 @@ export async function updateStatementFields(
     { creditCardKey: card.cardKey, cardName: card.name },
     interest,
     mapped.trackedAmount ?? tracked,
-    btInterestFree,
+    balanceTransfer,
     cashback ?? null
   );
 }

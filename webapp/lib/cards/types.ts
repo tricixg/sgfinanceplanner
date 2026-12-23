@@ -33,6 +33,8 @@ export type CardStatementComputed = CardStatementRow & {
   outstandingBalance: number;
   /** Interest-free balance transfer within the outstanding balance. */
   balanceTransferPortion: number;
+  /** Balance transfer (principal and fee) logged as card spend within `trackedAmount`. */
+  balanceTransferSpend?: number;
   isOverdue: boolean;
   isClosed: boolean;
 };

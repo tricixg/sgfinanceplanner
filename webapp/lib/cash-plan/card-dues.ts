@@ -1,5 +1,5 @@
 import { paymentDueDate } from "@/lib/cards/statement-cycle";
-import type { OpenCycleEstimate } from "@/lib/cards/types";
+import type { CardStatementComputed, OpenCycleEstimate } from "@/lib/cards/types";
 import { roundMoney } from "@/lib/cards/interest-accrual";
 import { latestCardDues } from "@/lib/dashboard/still-to-pay";
 import { addMonthsYm } from "@/lib/finance/calendar";
@@ -27,19 +27,32 @@ export function startingYm(today: string, salaryDay: number): string {
 const dueLabel = (ymd: string) =>
   new Date(`${ymd}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+type StatementForDues = Parameters<typeof latestCardDues>[0][number] &
+  Pick<CardStatementComputed, "trackedAmount" | "amountPaid" | "balanceTransferSpend">;
+
 /**
  * Unpaid statements, one per card: the statement due as keyed in on Credit Cards, after cashback,
- * less payments recorded and any balance transfer carrying over.
+ * less payments recorded. A card carrying a balance transfer uses the new spend tracked in that
+ * statement instead (less payments), since its statement due is mostly the transfer.
  */
-export function issuedDues(statements: Parameters<typeof latestCardDues>[0]): CardDue[] {
-  return latestCardDues(statements)
-    .filter(({ amount }) => amount > 0.01)
-    .map(({ statement: s, amount }) => ({
-      cardKey: `statement:${s.creditCardKey}:${s.statementCloseDate}`,
-      label: `${s.cardName} · due ${dueLabel(s.paymentDueDate)}`,
-      amount,
-      due: s.paymentDueDate,
-    }));
+export function issuedDues(statements: readonly StatementForDues[]): CardDue[] {
+  const byId = new Map(statements.map((s) => [s.id, s]));
+  return latestCardDues([...statements]).flatMap(({ statement, amount: due }) => {
+    const s = byId.get(statement.id)!;
+    const amount =
+      s.balanceTransferPortion > 0
+        ? roundMoney(s.trackedAmount - (s.balanceTransferSpend ?? 0) - s.amountPaid)
+        : due;
+    if (amount <= 0.01) return [];
+    return [
+      {
+        cardKey: `statement:${s.creditCardKey}:${s.statementCloseDate}`,
+        label: `${s.cardName} · due ${dueLabel(s.paymentDueDate)}`,
+        amount,
+        due: s.paymentDueDate,
+      },
+    ];
+  });
 }
 
 /**
