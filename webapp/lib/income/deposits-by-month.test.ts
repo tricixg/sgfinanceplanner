@@ -86,3 +86,30 @@ describe("addAdditiveRowsToMonths", () => {
     expect(result["2026-05"]).toBe(580);
   });
 });
+
+// FIN-04: a deposit early on the 1st (Singapore time) is stored as the day
+// before in UTC; it must count in the Singapore month it was received.
+describe("addAdditiveRowsToMonths uses Singapore months", () => {
+  it.each([
+    ["00:00 SGT", "2026-07-31T16:00:00Z"],
+    ["07:00 SGT", "2026-07-31T23:00:00Z"],
+    ["07:59 SGT", "2026-07-31T23:59:00Z"],
+    ["08:00 SGT", "2026-08-01T00:00:00Z"],
+  ])("a 5,000 deposit at %s on 1 Aug counts in August", (_label, occurred_at) => {
+    const result = { "2026-07": 0, "2026-08": 0 };
+    addAdditiveRowsToMonths(result, [{ occurred_at, amount: 5000 }]);
+    expect(result).toEqual({ "2026-07": 0, "2026-08": 5000 });
+  });
+
+  it("keeps a deposit at 23:59 SGT on 31 Jul in July", () => {
+    const result = { "2026-07": 0, "2026-08": 0 };
+    addAdditiveRowsToMonths(result, [{ occurred_at: "2026-07-31T15:59:00Z", amount: 5000 }]);
+    expect(result).toEqual({ "2026-07": 5000, "2026-08": 0 });
+  });
+
+  it("buckets card cashback credited on a calendar date by that date", () => {
+    const result = { "2026-07": 0, "2026-08": 0 };
+    addAdditiveRowsToMonths(result, [{ occurred_at: "2026-08-01", amount: 12 }]);
+    expect(result["2026-08"]).toBe(12);
+  });
+});

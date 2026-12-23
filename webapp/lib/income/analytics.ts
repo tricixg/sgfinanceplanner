@@ -1,4 +1,5 @@
 import { monthRangeForWindow } from "@/lib/spending/analytics";
+import { sgtYmOfStored } from "@/lib/time/sgt";
 
 export type IncomeAmountRow = {
   id: string;
@@ -55,10 +56,9 @@ export type LeanDepositRow = {
 const UNCATEGORIZED_ID = "__uncategorized__";
 const UNASSIGNED_ACCOUNT_ID = "__unassigned__";
 
+/** Singapore month of a deposit (FIN-04): UTC months put early-morning deposits on the 1st in the month before. */
 function ymFromOccurredAt(occurredAt: string): string | null {
-  const s = String(occurredAt ?? "");
-  if (s.length < 7) return null;
-  return s.slice(0, 7);
+  return sgtYmOfStored(String(occurredAt ?? ""));
 }
 
 function mapToRows(
