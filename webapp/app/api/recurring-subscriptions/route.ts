@@ -1,3 +1,4 @@
+import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import {
@@ -7,6 +8,7 @@ import {
 import type { RecurringSubscription } from "@/lib/types";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
+import { saveErrorStatus } from "@/lib/sync/save-error";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 export const GET = withRequestId(async function GET() {
@@ -32,7 +34,7 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
   if ("response" in auth) return auth.response;
   const { user } = auth;
 
-  let body: { items?: RecurringSubscription[] };
+  let body: { items?: RecurringSubscription[]; deletedIds?: string[] };
   try {
     body = await req.json();
   } catch {
@@ -44,7 +46,12 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
   }
 
   const supabase = await createAuthedSupabaseClient();
-  const items = await saveRecurringSubscriptions(supabase, user.id, body.items);
-  console.info("[api/recurring-subscriptions] PUT", { userId: user.id, count: items.length });
-  return NextResponse.json({ items });
+  try {
+    const items = await saveRecurringSubscriptions(supabase, user.id, body.items, body.deletedIds);
+    console.info("[api/recurring-subscriptions] PUT", { userId: user.id, count: items.length });
+    return NextResponse.json({ items });
+  } catch (e) {
+    const fallback = "Failed to save subscriptions";
+    return apiError("api/recurring-subscriptions", e, { status: saveErrorStatus(e), fallback });
+  }
 });

@@ -9,6 +9,8 @@ import { useIncomeCategories } from "@/hooks/useIncomeCategories";
 import { DecimalInput, DecimalTextInput } from "@/components/DecimalInput";
 import { fmt2 } from "@/lib/finance/helpers";
 import { sgtTodayYmd } from "@/lib/time/sgt";
+import { removedIds } from "@/lib/sync/explicit-delete";
+import { ErrorState } from "@/components/ui/States";
 
 const CLAIM_VIA_LABEL: Record<BenefitClaimVia, string> = {
   manual: "Manual",
@@ -77,6 +79,8 @@ export function TabBenefits({ enabled }: Props) {
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<BenefitInput[]>([]);
+  /** The list as it was when editing started: only rows removed from it are deleted. */
+  const [atEditStart, setAtEditStart] = useState<BenefitInput[]>([]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -94,7 +98,9 @@ export function TabBenefits({ enabled }: Props) {
   }, [incomeCategories]);
 
   const startEdit = () => {
-    setDraft(benefitsApi.benefits.map(toDraft));
+    const start = benefitsApi.benefits.map(toDraft);
+    setDraft(start);
+    setAtEditStart(start);
     setEditing(true);
     console.info("[TabBenefits] edit on");
   };
@@ -108,7 +114,7 @@ export function TabBenefits({ enabled }: Props) {
     setSaving(true);
     setMsg("");
     try {
-      await benefitsApi.save(withListOrder(draft));
+      await benefitsApi.save(withListOrder(draft), removedIds(atEditStart, draft, (b) => b.id));
       setEditing(false);
       console.info("[TabBenefits] saved");
     } catch (e) {
@@ -697,7 +703,12 @@ export function TabBenefits({ enabled }: Props) {
             </button>
           </div>
         ) : (
-          <button type="button" className="btn ghost sm" onClick={startEdit}>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={startEdit}
+            disabled={!benefitsApi.configured}
+          >
             Edit
           </button>
         )}
@@ -705,7 +716,9 @@ export function TabBenefits({ enabled }: Props) {
       {msg ? <p className="pin-error">{msg}</p> : null}
 
       <div className="card">
-        {!benefitsApi.configured ? (
+        {benefitsApi.loadError && !editing ? (
+          <ErrorState message={benefitsApi.loadError} onRetry={() => void benefitsApi.reload()} />
+        ) : !benefitsApi.configured && !editing ? (
           <p className="note">Sign in to track benefits.</p>
         ) : editing ? (
           <>

@@ -8,6 +8,7 @@ import {
 import type { RecurringInvestment } from "@/lib/types";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
+import { saveErrorStatus } from "@/lib/sync/save-error";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 export const GET = withRequestId(async function GET() {
@@ -33,7 +34,7 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
   if ("response" in auth) return auth.response;
   const { user } = auth;
 
-  let body: { items?: RecurringInvestment[] };
+  let body: { items?: RecurringInvestment[]; deletedIds?: string[] };
   try {
     body = await req.json();
   } catch {
@@ -68,7 +69,12 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Invalid fund" }, { status: 400 });
   }
 
-  const items = await saveRecurringInvestments(supabase, user.id, body.items);
-  console.info("[api/recurring-investments] PUT", { userId: user.id, count: items.length });
-  return NextResponse.json({ items });
+  try {
+    const items = await saveRecurringInvestments(supabase, user.id, body.items, body.deletedIds);
+    console.info("[api/recurring-investments] PUT", { userId: user.id, count: items.length });
+    return NextResponse.json({ items });
+  } catch (e) {
+    const fallback = "Failed to save recurring invest items";
+    return apiError("api/recurring-investments", e, { status: saveErrorStatus(e), fallback });
+  }
 });

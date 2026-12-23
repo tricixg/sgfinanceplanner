@@ -1,10 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { assertNoHistory, saveList } from "@/lib/sync/save-list";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import { mapBenefit, mapBenefitClaim } from "@/lib/benefits/mappers";
 import { computeBenefitUsage } from "@/lib/benefits/usage";
 import type { Benefit, BenefitClaim, BenefitInput, BenefitUsage } from "@/lib/benefits/types";
-
-const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 export async function loadBenefits(
   supabase: SupabaseClient,
@@ -90,29 +89,15 @@ export async function loadBenefitUsage(
 export async function saveBenefits(
   supabase: SupabaseClient,
   userId: string,
-  incoming: BenefitInput[]
+  incoming: BenefitInput[],
+  deletedIds: unknown = []
 ): Promise<void> {
-  const { data: existing, error: existingErr } = await supabase
-    .from("benefits")
-    .select("id")
-    .eq("user_id", userId);
-  if (existingErr) throw new Error(existingErr.message);
-
-  const keepIds = new Set(
-    incoming.map((b) => b.id).filter((id): id is string => Boolean(id && UUID_RE.test(id)))
-  );
-
-  for (const row of existing ?? []) {
-    if (!keepIds.has(row.id)) {
-      const { error } = await supabase.from("benefits").delete().eq("id", row.id);
-      if (error) throw new Error(error.message);
-    }
-  }
-
-  for (let i = 0; i < incoming.length; i++) {
-    const b = incoming[i];
-    const id = b.id && UUID_RE.test(b.id) ? b.id : null;
-    const payload = {
+  await saveList(supabase, {
+    table: "benefits",
+    userId,
+    items: incoming,
+    deletedIds,
+    toRow: (b, i) => ({
       name: (b.name ?? "").trim() || "Benefit",
       limit_amount: b.limitAmount != null ? Number(b.limitAmount) : null,
       cycle_months:
@@ -123,21 +108,17 @@ export async function saveBenefits(
       sort_order: b.sortOrder ?? i,
       hidden: Boolean(b.hidden),
       updated_at: new Date().toISOString(),
-    };
-
-    if (id && keepIds.has(id)) {
-      const { error } = await supabase
-        .from("benefits")
-        .update(payload)
-        .eq("id", id)
-        .eq("user_id", userId);
-      if (error) throw new Error(error.message);
-      continue;
-    }
-
-    const { error } = await supabase.from("benefits").insert({ ...payload, user_id: userId });
-    if (error) throw new Error(error.message);
-  }
+    }),
+    // Claims are ON DELETE CASCADE.
+    beforeDelete: (ids) =>
+      assertNoHistory(supabase, {
+        table: "benefit_claims",
+        column: "benefit_id",
+        ids,
+        message:
+          "A benefit with logged usage can't be deleted — archive it instead so its history is kept.",
+      }),
+  });
 
   console.info("[benefits] saved", { userId, count: incoming.length });
 }

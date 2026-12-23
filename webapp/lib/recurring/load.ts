@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
 import { LOAN_LEDGER_MIGRATION } from "@/lib/expenses/auto-payment";
+import { saveList } from "@/lib/sync/save-list";
 import type { BnplPlan, RecurringInvestment, RecurringSubscription } from "@/lib/types";
 
 function mapSubscription(row: Record<string, unknown>): RecurringSubscription {
@@ -36,24 +37,15 @@ export async function loadRecurringSubscriptions(
 export async function saveRecurringSubscriptions(
   supabase: SupabaseClient,
   userId: string,
-  incoming: RecurringSubscription[]
+  incoming: RecurringSubscription[],
+  deletedIds: unknown = []
 ): Promise<RecurringSubscription[]> {
-  const { data: existing } = await supabase
-    .from("recurring_subscriptions")
-    .select("id")
-    .eq("user_id", userId);
-  const existingIds = new Set((existing ?? []).map((r) => String(r.id)));
-  const incomingIds = new Set(incoming.filter((s) => s.id).map((s) => s.id!));
-
-  const toDelete = [...existingIds].filter((id) => !incomingIds.has(id));
-  if (toDelete.length) {
-    await supabase.from("recurring_subscriptions").delete().in("id", toDelete);
-  }
-
-  for (let i = 0; i < incoming.length; i++) {
-    const s = incoming[i];
-    const row = {
-      user_id: userId,
+  await saveList(supabase, {
+    table: "recurring_subscriptions",
+    userId,
+    items: incoming,
+    deletedIds,
+    toRow: (s, i) => ({
       name: s.name ?? "",
       amount: s.amount ?? 0,
       notes: s.notes ?? "",
@@ -63,17 +55,8 @@ export async function saveRecurringSubscriptions(
       budget_line_id: s.budgetLineId ?? null,
       sort_order: i,
       updated_at: new Date().toISOString(),
-    };
-    if (s.id && existingIds.has(s.id)) {
-      await supabase
-        .from("recurring_subscriptions")
-        .update(row)
-        .eq("id", s.id)
-        .eq("user_id", userId);
-    } else {
-      await supabase.from("recurring_subscriptions").insert(row);
-    }
-  }
+    }),
+  });
   console.info("[recurring] saved subscriptions", { userId, count: incoming.length });
   return loadRecurringSubscriptions(supabase, userId);
 }
@@ -112,24 +95,15 @@ export async function loadRecurringInvestments(
 export async function saveRecurringInvestments(
   supabase: SupabaseClient,
   userId: string,
-  incoming: RecurringInvestment[]
+  incoming: RecurringInvestment[],
+  deletedIds: unknown = []
 ): Promise<RecurringInvestment[]> {
-  const { data: existing } = await supabase
-    .from("recurring_investments")
-    .select("id")
-    .eq("user_id", userId);
-  const existingIds = new Set((existing ?? []).map((r) => String(r.id)));
-  const incomingIds = new Set(incoming.filter((s) => s.id).map((s) => s.id!));
-
-  const toDelete = [...existingIds].filter((id) => !incomingIds.has(id));
-  if (toDelete.length) {
-    await supabase.from("recurring_investments").delete().in("id", toDelete);
-  }
-
-  for (let i = 0; i < incoming.length; i++) {
-    const s = incoming[i];
-    const row = {
-      user_id: userId,
+  await saveList(supabase, {
+    table: "recurring_investments",
+    userId,
+    items: incoming,
+    deletedIds,
+    toRow: (s, i) => ({
       name: s.name ?? "",
       amount: s.amount ?? 0,
       notes: s.notes ?? "",
@@ -140,17 +114,8 @@ export async function saveRecurringInvestments(
       fund_id: s.fundId,
       sort_order: i,
       updated_at: new Date().toISOString(),
-    };
-    if (s.id && existingIds.has(s.id)) {
-      await supabase
-        .from("recurring_investments")
-        .update(row)
-        .eq("id", s.id)
-        .eq("user_id", userId);
-    } else {
-      await supabase.from("recurring_investments").insert(row);
-    }
-  }
+    }),
+  });
   console.info("[recurring] saved investments", { userId, count: incoming.length });
   return loadRecurringInvestments(supabase, userId);
 }
@@ -189,24 +154,15 @@ export async function loadBnplPlans(
 export async function saveBnplPlans(
   supabase: SupabaseClient,
   userId: string,
-  incoming: BnplPlan[]
+  incoming: BnplPlan[],
+  deletedIds: unknown = []
 ): Promise<BnplPlan[]> {
-  const { data: existing } = await supabase
-    .from("bnpl_plans")
-    .select("id")
-    .eq("user_id", userId);
-  const existingIds = new Set((existing ?? []).map((r) => String(r.id)));
-  const incomingIds = new Set(incoming.filter((s) => s.id).map((s) => s.id!));
-
-  const toDelete = [...existingIds].filter((id) => !incomingIds.has(id));
-  if (toDelete.length) {
-    await supabase.from("bnpl_plans").delete().in("id", toDelete);
-  }
-
-  for (let i = 0; i < incoming.length; i++) {
-    const s = incoming[i];
-    const row = {
-      user_id: userId,
+  await saveList(supabase, {
+    table: "bnpl_plans",
+    userId,
+    items: incoming,
+    deletedIds,
+    toRow: (s, i) => ({
       name: s.name ?? "",
       total_amount: s.totalAmount ?? 0,
       tenure_months: Math.max(1, s.tenureMonths ?? 1),
@@ -216,13 +172,8 @@ export async function saveBnplPlans(
       default_financial_account_id: s.defaultFinancialAccountId ?? null,
       sort_order: i,
       updated_at: new Date().toISOString(),
-    };
-    if (s.id && existingIds.has(s.id)) {
-      await supabase.from("bnpl_plans").update(row).eq("id", s.id).eq("user_id", userId);
-    } else {
-      await supabase.from("bnpl_plans").insert(row);
-    }
-  }
+    }),
+  });
   console.info("[recurring] saved bnpl plans", { userId, count: incoming.length });
   return loadBnplPlans(supabase, userId);
 }

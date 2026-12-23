@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { checkListSave } from "@/lib/sync/save-list";
 import { DEFAULT_INCOME_CATEGORIES } from "@/lib/income/defaults";
 import { mapIncomeCategory } from "@/lib/income/mappers";
 import type { IncomeCategory, IncomeCategoryInput } from "@/lib/income/types";
@@ -87,11 +88,17 @@ export async function seedIncomeCategories(
 export async function saveIncomeCategories(
   supabase: SupabaseClient,
   userId: string,
-  incoming: IncomeCategoryInput[]
+  incoming: IncomeCategoryInput[],
+  deletedIds: unknown = []
 ): Promise<IncomeCategory[]> {
+  const toDelete = await checkListSave(supabase, {
+    table: "income_categories",
+    userId,
+    items: incoming,
+    deletedIds,
+  });
   const existing = await loadIncomeCategories(supabase, userId);
   const existingBySlug = new Map(existing.map((c) => [c.slug, c]));
-  const keepIds = new Set<string>();
 
   for (let i = 0; i < incoming.length; i++) {
     const item = incoming[i];
@@ -123,22 +130,26 @@ export async function saveIncomeCategories(
     };
 
     if (prev?.id && UUID_RE.test(prev.id)) {
-      keepIds.add(prev.id);
-      await supabase.from("income_categories").update(payload).eq("id", prev.id);
-    } else {
-      const { data: ins, error } = await supabase
+      const { error } = await supabase
         .from("income_categories")
-        .insert(payload)
-        .select("id")
-        .single();
+        .update(payload)
+        .eq("id", prev.id)
+        .eq("user_id", userId);
       if (error) throw new Error(error.message);
-      if (ins?.id) keepIds.add(String(ins.id));
+    } else {
+      const { error } = await supabase.from("income_categories").insert(payload);
+      if (error) throw new Error(error.message);
     }
   }
 
   for (const row of existing) {
-    if (!keepIds.has(row.id) && !isSystemIncomeSlug(row.slug)) {
-      await supabase.from("income_categories").delete().eq("id", row.id);
+    if (toDelete.includes(row.id) && !isSystemIncomeSlug(row.slug)) {
+      const { error } = await supabase
+        .from("income_categories")
+        .delete()
+        .eq("id", row.id)
+        .eq("user_id", userId);
+      if (error) throw new Error(error.message);
       console.info("[income] deleted custom category", { id: row.id, slug: row.slug });
     }
   }

@@ -13,6 +13,7 @@ import {
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import type { DashboardState } from "@/lib/types";
+import { saveErrorStatus } from "@/lib/sync/save-error";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 export const GET = withRequestId(async function GET() {
@@ -55,6 +56,9 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest) {
     profile?: Partial<ReturnType<typeof profileFromState>>;
     insurancePolicies?: DashboardState["insurancePolicies"];
     ilpPolicies?: DashboardState["ilpPolicies"];
+    /** The only policies ever deleted; absence from the lists never deletes. */
+    deletedInsuranceIds?: string[];
+    deletedIlpIds?: string[];
   };
   try {
     body = await req.json();
@@ -68,10 +72,15 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest) {
       await saveFinanceProfile(supabase, auth.user.id, body.profile);
     }
     if (body.insurancePolicies) {
-      await saveInsurancePolicies(supabase, auth.user.id, body.insurancePolicies);
+      await saveInsurancePolicies(
+        supabase,
+        auth.user.id,
+        body.insurancePolicies,
+        body.deletedInsuranceIds
+      );
     }
     if (body.ilpPolicies) {
-      await saveIlpPolicies(supabase, auth.user.id, body.ilpPolicies);
+      await saveIlpPolicies(supabase, auth.user.id, body.ilpPolicies, body.deletedIlpIds);
     }
 
     const [profile, insurancePolicies, ilpPolicies] = await Promise.all([
@@ -88,6 +97,6 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest) {
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed to save profile";
-    return apiError("api/profile", msg, { fallback: "Failed to save profile" });
+    return apiError("api/profile", msg, { status: saveErrorStatus(e), fallback: "Failed to save profile" });
   }
 });

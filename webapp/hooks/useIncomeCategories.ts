@@ -51,7 +51,7 @@ export function useIncomeCategories(enabled: boolean) {
   }, [load]);
 
   const save = useCallback(
-    async (incoming: IncomeCategoryInput[]) => {
+    async (incoming: IncomeCategoryInput[], deletedIds: string[] = []) => {
       const { res, data } = await fetchJson<{
         categories?: IncomeCategory[];
         error?: string;
@@ -59,7 +59,7 @@ export function useIncomeCategories(enabled: boolean) {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ categories: incoming }),
+        body: JSON.stringify({ categories: incoming, deletedIds }),
       });
       if (!res.ok) {
         throw new Error(data.error ?? "Failed to save income categories");

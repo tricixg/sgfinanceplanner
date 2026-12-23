@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useIncomeCategories } from "@/hooks/useIncomeCategories";
 import { isSystemIncomeSlug } from "@/lib/income/types";
 import type { IncomeCategoryInput } from "@/lib/income/types";
+import { removedIds } from "@/lib/sync/explicit-delete";
 import { ErrorState } from "@/components/ui/States";
 
 type Props = {
@@ -22,6 +23,8 @@ export function IncomeSourcesCard({ authEnabled }: Props) {
     useIncomeCategories(authEnabled);
   const [catDraft, setCatDraft] = useState<IncomeCategoryInput[]>([]);
   const [editingCats, setEditingCats] = useState(false);
+  /** The list as it was when editing started: only rows removed from it are deleted. */
+  const [catsAtEditStart, setCatsAtEditStart] = useState<IncomeCategoryInput[]>([]);
   const [catSaving, setCatSaving] = useState(false);
   const [catMsg, setCatMsg] = useState("");
 
@@ -42,7 +45,7 @@ export function IncomeSourcesCard({ authEnabled }: Props) {
     setCatSaving(true);
     setCatMsg("");
     try {
-      await save(catDraft);
+      await save(catDraft, removedIds(catsAtEditStart, catDraft, (c) => c.id));
       setEditingCats(false);
       setCatMsg("Income categories saved.");
     } catch (e) {
@@ -82,7 +85,10 @@ export function IncomeSourcesCard({ authEnabled }: Props) {
           <button
             type="button"
             className="btn ghost sm"
-            onClick={() => setEditingCats(true)}
+            onClick={() => {
+              setCatsAtEditStart(catDraft);
+              setEditingCats(true);
+            }}
           >
             Edit
           </button>

@@ -23,6 +23,8 @@ import { DecimalInput } from "@/components/DecimalInput";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import { useAppData } from "@/hooks/useAppData";
+import { removedIds } from "@/lib/sync/explicit-delete";
+import { ErrorState } from "@/components/ui/States";
 import { useFunds } from "@/hooks/useFunds";
 import { TaxRecurringTable } from "@/components/tax/TaxRecurringTable";
 
@@ -46,10 +48,16 @@ export function TabRecurring({ enabled, onReload }: Props) {
   const [subscriptions, setSubscriptions] = useState<RecurringSubscription[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  /** False until a load succeeds: the lists are not the user's real data, so editing is off. */
+  const [listsLoaded, setListsLoaded] = useState(false);
   const [payRowKey, setPayRowKey] = useState<string | null>(null);
   const [undoingExpenseId, setUndoingExpenseId] = useState<string | null>(null);
   const [editingSubs, setEditingSubs] = useState(false);
   const [subDraft, setSubDraft] = useState<RecurringSubscription[]>([]);
+  /** Lists as they were when editing started: only rows removed from them are deleted. */
+  const [subsAtEditStart, setSubsAtEditStart] = useState<RecurringSubscription[]>([]);
+  const [investAtEditStart, setInvestAtEditStart] = useState<RecurringInvestment[]>([]);
+  const [bnplAtEditStart, setBnplAtEditStart] = useState<BnplPlan[]>([]);
   const [savingSubs, setSavingSubs] = useState(false);
   const [investments, setInvestments] = useState<RecurringInvestment[]>([]);
   const [editingInvest, setEditingInvest] = useState(false);
@@ -96,10 +104,12 @@ export function TabRecurring({ enabled, onReload }: Props) {
       setSubscriptions(data.subscriptions ?? []);
       setInvestments(data.investments ?? []);
       setBnplPlans(data.bnplPlans ?? []);
+      setListsLoaded(true);
       console.info("[TabRecurring] loaded", { ym: viewYm, rows: data.rows?.length ?? 0 });
     } catch (e) {
       console.error("[TabRecurring] load failed", e);
       setError(e instanceof Error ? e.message : "Failed to load");
+      setListsLoaded(false);
       setRows([]);
     } finally {
       setLoading(false);
@@ -164,6 +174,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
 
   const startEditSubs = () => {
     setSubDraft(subscriptions.length ? subscriptions.map((s) => ({ ...s })) : []);
+    setSubsAtEditStart(subscriptions);
     setEditingSubs(true);
   };
 
@@ -176,7 +187,10 @@ export function TabRecurring({ enabled, onReload }: Props) {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: subDraft }),
+          body: JSON.stringify({
+            items: subDraft,
+            deletedIds: removedIds(subsAtEditStart, subDraft, (s) => s.id),
+          }),
         }
       );
       if (!res.ok) throw new Error(data.error ?? "Failed to save subscriptions");
@@ -196,6 +210,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
   const startEditInvest = () => {
     setInvestDraft(investments.length ? investments.map((s) => ({ ...s })) : []);
     setInvestError("");
+    setInvestAtEditStart(investments);
     setEditingInvest(true);
   };
 
@@ -213,7 +228,10 @@ export function TabRecurring({ enabled, onReload }: Props) {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: investDraft }),
+          body: JSON.stringify({
+            items: investDraft,
+            deletedIds: removedIds(investAtEditStart, investDraft, (s) => s.id),
+          }),
         }
       );
       if (!res.ok) throw new Error(data.error ?? "Failed to save recurring invest items");
@@ -232,6 +250,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
 
   const startEditBnpl = () => {
     setBnplDraft(bnplPlans.length ? bnplPlans.map((s) => ({ ...s })) : []);
+    setBnplAtEditStart(bnplPlans);
     setEditingBnpl(true);
   };
 
@@ -244,7 +263,10 @@ export function TabRecurring({ enabled, onReload }: Props) {
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: bnplDraft }),
+          body: JSON.stringify({
+            items: bnplDraft,
+            deletedIds: removedIds(bnplAtEditStart, bnplDraft, (s) => s.id),
+          }),
         }
       );
       if (!res.ok) throw new Error(data.error ?? "Failed to save BNPL plans");
@@ -554,7 +576,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
       {loading && rows.length === 0 ? (
         <p className="loading">Loading recurring items…</p>
       ) : error ? (
-        <p className="note">{error}</p>
+        <ErrorState message={error} onRetry={() => void load()} />
       ) : (
         <div className="card table-scroll">
           <table className="recurring-table">
@@ -588,7 +610,12 @@ export function TabRecurring({ enabled, onReload }: Props) {
             {savingSubs ? "Saving…" : "Done"}
           </button>
         ) : (
-          <button type="button" className="btn ghost sm" onClick={startEditSubs}>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={startEditSubs}
+            disabled={!listsLoaded}
+          >
             Edit
           </button>
         )}
@@ -879,7 +906,12 @@ export function TabRecurring({ enabled, onReload }: Props) {
             {savingInvest ? "Saving…" : "Done"}
           </button>
         ) : (
-          <button type="button" className="btn ghost sm" onClick={startEditInvest}>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={startEditInvest}
+            disabled={!listsLoaded}
+          >
             Edit
           </button>
         )}
@@ -1228,7 +1260,12 @@ export function TabRecurring({ enabled, onReload }: Props) {
             {savingBnpl ? "Saving…" : "Done"}
           </button>
         ) : (
-          <button type="button" className="btn ghost sm" onClick={startEditBnpl}>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={startEditBnpl}
+            disabled={!listsLoaded}
+          >
             Edit
           </button>
         )}

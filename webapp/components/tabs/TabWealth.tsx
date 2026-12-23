@@ -26,6 +26,7 @@ import { fmt, fmt2, formatSnapshotDate } from "@/lib/finance/helpers";
 import { ChartBox } from "@/components/ChartBox";
 import { DecimalInput } from "@/components/DecimalInput";
 import { AppDataContext } from "@/contexts/app-data-contexts";
+import { removedIds } from "@/lib/sync/explicit-delete";
 import { useDomainLoadError } from "@/hooks/useDomainLoadError";
 import { RecurringScheduleFields } from "@/components/recurring/RecurringScheduleFields";
 import { useLiveQuotes } from "@/hooks/useLiveQuotes";
@@ -42,7 +43,7 @@ const UUID_RE = /^[0-9a-f-]{36}$/i;
 type FundsApi = {
   funds: Fund[];
   totals: FundsTotals | null;
-  saveFunds: (next: Fund[]) => Promise<void>;
+  saveFunds: (next: Fund[], deletedIds?: string[]) => Promise<void>;
   recordFundTransaction: (
     fundId: string,
     payload: {
@@ -101,11 +102,15 @@ export function TabWealth({
   const appData = useContext(AppDataContext);
   const holdingsLoadError = useDomainLoadError("holdings").error;
   const fundsLoadError = useDomainLoadError("funds").error;
+  const profileLoadError = useDomainLoadError("profile").error;
   const [editingIlp, setEditingIlp] = useState(false);
   const [editingHoldings, setEditingHoldings] = useState(false);
   const [savingIlp, setSavingIlp] = useState(false);
   const [savingHoldings, setSavingHoldings] = useState(false);
   const [ilpDraft, setIlpDraft] = useState(S.ilpPolicies);
+  /** Lists as they were when editing started: only rows removed from them are deleted. */
+  const [ilpAtEditStart, setIlpAtEditStart] = useState(S.ilpPolicies);
+  const [fundsAtEditStart, setFundsAtEditStart] = useState<Fund[]>([]);
   const [holdingsDraft, setHoldingsDraft] = useState(S.holdings);
   const [marginDraft, setMarginDraft] = useState(S.margin);
   const [editingFunds, setEditingFunds] = useState(false);
@@ -143,6 +148,7 @@ export function TabWealth({
 
   const startFundsEdit = () => {
     setFundsDraft(fundsApi?.funds ?? []);
+    setFundsAtEditStart(fundsApi?.funds ?? []);
     setEditingFunds(true);
     console.info("[TabWealth] funds edit on");
   };
@@ -152,7 +158,10 @@ export function TabWealth({
     setSavingFunds(true);
     setFundsMsg("");
     try {
-      await fundsApi.saveFunds(fundsDraft);
+      await fundsApi.saveFunds(
+        fundsDraft,
+        removedIds(fundsAtEditStart, fundsDraft, (f) => f.id)
+      );
       setEditingFunds(false);
       console.info("[TabWealth] funds saved");
     } catch (e) {
@@ -246,6 +255,7 @@ export function TabWealth({
 
   const startIlpEdit = () => {
     setIlpDraft(structuredClone(S.ilpPolicies));
+    setIlpAtEditStart(S.ilpPolicies);
     setEditingIlp(true);
     console.info("[TabWealth] ILP edit on");
   };
@@ -254,7 +264,10 @@ export function TabWealth({
     setSavingIlp(true);
     try {
       if (appData?.configured) {
-        await appData.saveProfilePolicies({ ilpPolicies: ilpDraft });
+        await appData.saveProfilePolicies({
+          ilpPolicies: ilpDraft,
+          deletedIlpIds: removedIds(ilpAtEditStart, ilpDraft, (p) => p.id),
+        });
       } else {
         setState((prev) => ({ ...prev, ilpPolicies: ilpDraft }));
       }
@@ -493,7 +506,7 @@ export function TabWealth({
           <button
             type="button"
             className="btn ghost sm"
-            disabled={Boolean(fundsLoadError)}
+            disabled={Boolean(fundsLoadError) || !fundsApi}
             onClick={startFundsEdit}
           >
             Edit
@@ -709,7 +722,12 @@ export function TabWealth({
             {savingIlp ? "Saving…" : "Save"}
           </button>
         ) : (
-          <button type="button" className="btn ghost sm" onClick={startIlpEdit}>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={startIlpEdit}
+            disabled={Boolean(profileLoadError)}
+          >
             Edit
           </button>
         )}

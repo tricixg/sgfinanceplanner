@@ -157,6 +157,8 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | GET, PATCH, PUT | `/api/tax/estimate` | `app/api/tax/estimate/route.ts` | `?year=` income categories with deposits that year and income not in the app; PATCH `{ categoryId, taxable }`; PUT `{ year, extras: [{ label, gross, employeeCpf }] }` replaces that year's income not in the app |
 | DELETE | `/api/tax/[id]` | `app/api/tax/[id]/route.ts` | Delete a YA and its plan (payment expenses stay) |
 
+**List saves (`PUT` funds, benefits, loans, other-loans, holdings, income-categories, recurring-subscriptions, recurring-investments, bnpl-plans; `PATCH /api/profile` policies):** items with an id are updated and items without one are inserted. A row is deleted **only** when its id is in `deletedIds` (`deletedInsuranceIds` / `deletedIlpIds` on `/api/profile`); leaving a row out of the list never deletes it. An id that no longer exists returns 409. Funds with transactions and benefits with logged usage can't be deleted (409): hide or archive them. Shared code: `lib/sync/save-list.ts`.
+
 **POST /api/expenses** body (high level):
 
 - Budget line expense: `budgetLineId` or category, `amount`, `spentAt`, optional `spentTime`, `note`, `financialAccountId`

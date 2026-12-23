@@ -5,6 +5,7 @@ import { loadOtherLoans, saveOtherLoans } from "@/lib/other-loans/load";
 import type { OtherLoan } from "@/lib/other-loans/types";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
+import { saveErrorStatus } from "@/lib/sync/save-error";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 export const GET = withRequestId(async function GET() {
@@ -30,7 +31,7 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
   }
   const auth = await requireSessionUser();
   if ("response" in auth) return auth.response;
-  let body: { otherLoans?: OtherLoan[] };
+  let body: { otherLoans?: OtherLoan[]; deletedIds?: string[] };
   try {
     body = await req.json();
   } catch {
@@ -41,12 +42,16 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
     const otherLoans = await saveOtherLoans(
       supabase,
       auth.user.id,
-      body.otherLoans ?? []
+      body.otherLoans ?? [],
+      body.deletedIds
     );
     return NextResponse.json({ configured: true, otherLoans });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed to save other loans";
     console.error("[api/other-loans] PUT failed", msg);
-    return apiError("api/other-loans", msg, { fallback: "Failed to save other loans" });
+    return apiError("api/other-loans", msg, {
+      status: saveErrorStatus(e),
+      fallback: "Failed to save other loans",
+    });
   }
 });

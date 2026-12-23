@@ -5,6 +5,7 @@ import { loadIncomeCategories, saveIncomeCategories } from "@/lib/income/load";
 import type { IncomeCategoryInput } from "@/lib/income/types";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
+import { saveErrorStatus } from "@/lib/sync/save-error";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 export const GET = withRequestId(async function GET() {
@@ -37,7 +38,7 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
   if ("response" in auth) return auth.response;
   const { user } = auth;
 
-  let body: { categories?: IncomeCategoryInput[] };
+  let body: { categories?: IncomeCategoryInput[]; deletedIds?: string[] };
   try {
     body = await req.json();
   } catch {
@@ -51,12 +52,15 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
 
   try {
     const supabase = await createAuthedSupabaseClient();
-    const categories = await saveIncomeCategories(supabase, user.id, incoming);
+    const categories = await saveIncomeCategories(supabase, user.id, incoming, body.deletedIds);
     console.info("[api/income-categories] PUT ok", { userId: user.id, count: categories.length });
     return NextResponse.json({ categories });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed to save income categories";
     console.error("[api/income-categories] PUT failed", msg);
-    return apiError("api/income-categories", msg, { fallback: "Failed to save income categories" });
+    return apiError("api/income-categories", msg, {
+      status: saveErrorStatus(e),
+      fallback: "Failed to save income categories",
+    });
   }
 });

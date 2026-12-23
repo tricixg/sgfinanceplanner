@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
 import { applyTransaction, deleteSavingsTransaction } from "@/lib/savings/ledger";
+import { checkListSave } from "@/lib/sync/save-list";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import type { Loan } from "@/lib/types";
 import {
@@ -442,20 +443,30 @@ export async function loadInstalmentLoans(
   return loans.filter((l) => l.monthly > 0);
 }
 
+/**
+ * Save personal and balance-transfer loans. A loan (and its linked charge, card spend and
+ * deposit) is deleted only when its id is in `deletedIds`; absence from `incoming` never deletes.
+ */
 export async function saveOtherLoans(
   supabase: SupabaseClient,
   userId: string,
-  incoming: OtherLoan[]
+  incoming: OtherLoan[],
+  deletedIds: unknown = []
 ): Promise<OtherLoan[]> {
+  const toDelete = await checkListSave(supabase, {
+    table: "other_loans",
+    userId,
+    items: incoming,
+    deletedIds,
+  });
   const keyToUuid = await cardUuidByKey(supabase, userId);
   const cardToFinancialAccount = await financialAccountByCardUuid(supabase, userId);
 
-  const { data: existing } = await supabase
+  const { data: existing, error: existingErr } = await supabase
     .from("other_loans")
     .select("id, finance_charge_expense_id, bt_principal_expense_id, bt_deposit_transaction_id")
     .eq("user_id", userId);
-
-  const keepIds = new Set<string>();
+  if (existingErr) throw new Error(existingErr.message);
 
   for (let i = 0; i < incoming.length; i++) {
     const o = incoming[i];
@@ -496,8 +507,12 @@ export async function saveOtherLoans(
         : undefined;
 
     if (match?.id) {
-      keepIds.add(match.id);
-      await supabase.from("other_loans").update(payload).eq("id", match.id);
+      const { error: updErr } = await supabase
+        .from("other_loans")
+        .update(payload)
+        .eq("id", match.id)
+        .eq("user_id", userId);
+      if (updErr) throw new Error(updErr.message);
       if (o.loanType === "balance_transfer") {
         const expenseId = await syncBtFinanceChargeExpense(
           supabase,
@@ -554,12 +569,12 @@ export async function saveOtherLoans(
           .eq("user_id", userId);
       }
     } else {
-      const { data: ins } = await supabase
+      const { data: ins, error: insErr } = await supabase
         .from("other_loans")
         .insert(payload)
         .select("id")
         .single();
-      if (ins?.id) keepIds.add(String(ins.id));
+      if (insErr) throw new Error(insErr.message);
       if (ins?.id && o.loanType === "balance_transfer") {
         const loanId = String(ins.id);
         const expenseId = await syncBtFinanceChargeExpense(
@@ -603,7 +618,7 @@ export async function saveOtherLoans(
   }
 
   for (const row of existing ?? []) {
-    if (!keepIds.has(row.id)) {
+    if (toDelete.includes(String(row.id))) {
       if (row.finance_charge_expense_id) {
         await supabase
           .from("expenses")
@@ -612,7 +627,12 @@ export async function saveOtherLoans(
           .eq("user_id", userId);
       }
       await deleteBtPrincipalLinks(supabase, userId, row);
-      await supabase.from("other_loans").delete().eq("id", row.id);
+      const { error: delErr } = await supabase
+        .from("other_loans")
+        .delete()
+        .eq("id", row.id)
+        .eq("user_id", userId);
+      if (delErr) throw new Error(delErr.message);
     }
   }
 
