@@ -81,13 +81,22 @@ export async function recomputeInterestForStatement(
   );
 
   if (interest !== stmt.interestAccrued) {
-    await supabase
+    // Check the write, so a refused save never looks recorded (DATA-04).
+    const { error } = await supabase
       .from("card_statements")
       .update({
         interest_accrued: interest,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", stmt.id);
+      .eq("id", stmt.id)
+      .eq("user_id", userId);
+    if (error) {
+      console.error("[card-statements] interest update failed", {
+        statementId: stmt.id,
+        error: error.message,
+      });
+      throw new Error(error.message);
+    }
     console.info("[card-statements] interest updated", {
       statementId: stmt.id,
       interest,
