@@ -17,7 +17,7 @@ export type CashLine = {
   out: boolean;
   /** Unticked lines stay on the list but are left out of the sums. */
   on: boolean;
-  /** Set on lines filled in from Credit Cards, which a refresh replaces. */
+  /** Set on lines that come from Credit Cards: amount and name follow the card, only `on` is ours. */
   cardKey?: string;
 };
 
@@ -143,7 +143,7 @@ export type CardDue = {
 };
 
 /**
- * Replace the card-filled lines with the current card amounts, placed by due date: before
+ * The plan with its card lines brought up to date with the current card amounts, placed by due date: before
  * payday → this month's bills; after it → "late" for a statement already issued, or next
  * month's bills for one that is still an estimate and due before the following payday.
  * Lines typed by hand are never touched; a line that was unticked stays unticked.
@@ -166,7 +166,7 @@ export function withCardBills(
   const now = strip("now", plan.now);
   const next = strip("next", plan.next);
   const toLine = (key: SheetKey, c: CardDue): CashLine => ({
-    id: newId(),
+    id: c.cardKey,
     label: c.label,
     amount: money(c.amount),
     out: true,
@@ -187,7 +187,8 @@ export function withCardBills(
 /**
  * Payday has come: next month's list becomes this month's. Cash is what was left before the
  * after-payday bills plus the new pay, and those bills move into this month's bills, so the
- * amount left is the same as it was forecast. The new next month repeats the pay and the
+ * amount left is the same as it was forecast. Card bills already taken off the cash stay as
+ * unticked lines, so one whose payment isn't recorded yet is not counted twice. The new next month repeats the pay and the
  * outgoing commitments; its bills start empty.
  */
 export function startNextMonth(plan: CashPlan): CashPlan {
@@ -204,7 +205,11 @@ export function startNextMonth(plan: CashPlan): CashPlan {
           : []),
         ...plan.next.lines,
       ],
-      bills: [...plan.now.late.filter((l) => l.on), ...plan.next.bills],
+      bills: [
+        ...plan.now.bills.filter((l) => l.cardKey).map((l) => ({ ...l, on: false })),
+        ...plan.now.late.filter((l) => l.on || l.cardKey),
+        ...plan.next.bills,
+      ],
       late: [],
     },
     next: {

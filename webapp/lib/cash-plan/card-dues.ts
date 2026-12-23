@@ -7,20 +7,31 @@ import { effectiveCalendarDay } from "@/lib/finance/helpers";
 import type { CreditCard } from "@/lib/types";
 import type { CardDue } from "./plan";
 
-/** The next two paydays after `today` (YYYY-MM-DD). */
-export function nextPaydays(today: string, salaryDay: number): [string, string] {
-  const on = (ym: string) =>
-    `${ym}-${String(effectiveCalendarDay(salaryDay, ym)).padStart(2, "0")}`;
-  const ym = today.slice(0, 7);
-  const first = on(ym) > today ? ym : addMonthsYm(ym, 1);
-  return [on(first), on(addMonthsYm(first, 1))];
+const paydayIn = (ym: string, salaryDay: number) =>
+  `${ym}-${String(effectiveCalendarDay(salaryDay, ym)).padStart(2, "0")}`;
+
+/** The payday that ends month `ym`'s list, and the one after it. */
+export function listPaydays(ym: string, salaryDay: number): [string, string] {
+  return [paydayIn(ym, salaryDay), paydayIn(addMonthsYm(ym, 1), salaryDay)];
 }
 
-/** Unpaid statements, one per card. */
+/** Month of the next payday after `today` (YYYY-MM-DD): where a new list starts. */
+export function nextPaydayYm(today: string, salaryDay: number): string {
+  const ym = today.slice(0, 7);
+  return paydayIn(ym, salaryDay) > today ? ym : addMonthsYm(ym, 1);
+}
+
+const dueLabel = (ymd: string) =>
+  new Date(`${ymd}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/**
+ * Unpaid statements, one per card: the statement due as keyed in on Credit Cards, after cashback,
+ * less payments recorded and any balance transfer carrying over.
+ */
 export function issuedDues(statements: Parameters<typeof latestCardDues>[0]): CardDue[] {
   return latestCardDues(statements).map(({ statement: s, amount }) => ({
-    cardKey: `statement:${s.creditCardKey}`,
-    label: s.cardName,
+    cardKey: `statement:${s.creditCardKey}:${s.statementCloseDate}`,
+    label: `${s.cardName} · due ${dueLabel(s.paymentDueDate)}`,
     amount,
     due: s.paymentDueDate,
   }));
@@ -40,8 +51,8 @@ export function estimatedDues(
     if (!card || amount <= 0.01) return [];
     return [
       {
-        cardKey: `cycle:${c.creditCardKey}`,
-        label: `${c.cardName} (so far)`,
+        cardKey: `cycle:${c.creditCardKey}:${c.statementCloseDate}`,
+        label: `${c.cardName} · spent so far`,
         amount,
         due: paymentDueDate(c.statementCloseDate, card.paymentDueDay),
       },

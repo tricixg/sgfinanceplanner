@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CashLines, CashTotal, signed } from "@/components/cashflow/CashPlanSheet";
+import { LoadErrorCallout } from "@/components/app/LoadErrorCallout";
 import { DecimalInput } from "@/components/DecimalInput";
 import { InlineConfirm } from "@/components/InlineConfirm";
 import { CardHeader } from "@/components/ui/CardHeader";
@@ -9,18 +10,19 @@ import { useAccounts } from "@/hooks/useAccounts";
 import type { useCardStatements } from "@/hooks/useCardStatements";
 import { useCashPlan } from "@/hooks/useCashPlan";
 import { useOutstandingCardStatements } from "@/hooks/useOutstandingCardStatements";
-import { estimatedDues, issuedDues, nextPaydays } from "@/lib/cash-plan/card-dues";
+import { estimatedDues, issuedDues, listPaydays, nextPaydayYm } from "@/lib/cash-plan/card-dues";
 import {
   planTotals,
   startNextMonth,
   withCardBills,
   type CashLine,
+  type CashPlan,
   type LineGroup,
   type SheetKey,
 } from "@/lib/cash-plan/plan";
 import { stableTakeHome } from "@/lib/finance";
 import { addMonthsYm } from "@/lib/finance/calendar";
-import { currentYm, fmt2 } from "@/lib/finance/helpers";
+import { fmt2 } from "@/lib/finance/helpers";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import type { DashboardState } from "@/lib/types";
 
@@ -42,48 +44,50 @@ type Props = {
 
 /** Cash in hand now → left after bills → carried into next month's pay → left after its bills. */
 export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
-  const { plan, update, status } = useCashPlan(authEnabled, currentYm(), stableTakeHome(S));
+  const {
+    plan: saved,
+    update: save,
+    status,
+  } = useCashPlan(
+    authEnabled,
+    nextPaydayYm(sgtTodayYmd(), S.salaryCreditDay),
+    stableTakeHome(S)
+  );
   const { accounts } = useAccounts();
   const outstanding = useOutstandingCardStatements();
   const [confirming, setConfirming] = useState(false);
 
+  // Card bills follow Credit Cards. Until both card loads succeed, the last saved lines show.
+  const cardsError = outstanding.loadError ?? cardStatements.loadError;
+  const cardsReady =
+    authEnabled && !cardsError && !outstanding.loading && !cardStatements.loading;
+  const withCards = (p: CashPlan): CashPlan =>
+    cardsReady
+      ? withCardBills(
+          p,
+          {
+            issued: issuedDues(outstanding.statements),
+            estimated: estimatedDues(cardStatements.bundle.openCycles, S.creditCards),
+          },
+          ...listPaydays(p.ym, S.salaryCreditDay)
+        )
+      : p;
+  const plan = withCards(saved);
+  const update = (fn: (p: CashPlan) => CashPlan) => save((p) => fn(withCards(p)));
+
   const totals = planTotals(plan);
   const thisMonth = monthName(plan.ym);
   const nextMonth = monthName(addMonthsYm(plan.ym, 1));
-  const [payday, followingPayday] = nextPaydays(sgtTodayYmd(), S.salaryCreditDay);
+  const [payday] = listPaydays(plan.ym, S.salaryCreditDay);
 
   const setStart = (key: SheetKey, start: number) =>
     update((p) => ({ ...p, [key]: { ...p[key], start } }));
   const setLines = (key: SheetKey, group: LineGroup) => (lines: CashLine[]) =>
     update((p) => ({ ...p, [key]: { ...p[key], [group]: lines } }));
 
-  const cardsReady =
-    authEnabled &&
-    !outstanding.loading &&
-    !outstanding.loadError &&
-    !cardStatements.loading &&
-    !cardStatements.loadError;
-  const fillCards = () =>
-    update((p) =>
-      withCardBills(
-        p,
-        {
-          issued: issuedDues(outstanding.statements),
-          estimated: estimatedDues(cardStatements.bundle.openCycles, S.creditCards),
-        },
-        payday,
-        followingPayday
-      )
-    );
-
   return (
     <div className="cash-plan">
       <div className="cash-plan-bar">
-        {authEnabled ? (
-          <button type="button" className="btn ghost sm" disabled={!cardsReady} onClick={fillCards}>
-            Fill in card bills
-          </button>
-        ) : null}
         <button type="button" className="btn ghost sm" onClick={() => setConfirming(true)}>
           Start {nextMonth}
         </button>
@@ -91,6 +95,18 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
           {STATUS_TEXT[status]}
         </span>
       </div>
+      {cardsError ? (
+        <LoadErrorCallout
+          title="Card bills may be out of date."
+          message={cardsError}
+          onRetry={() => {
+            void outstanding.reload();
+            void cardStatements.reload();
+          }}
+        >
+          {cardsError}
+        </LoadErrorCallout>
+      ) : null}
       {confirming ? (
         <InlineConfirm
           danger={false}
@@ -169,7 +185,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
         </div>
 
         <div className="card">
-          <CardHeader title={nextMonth} subtitle={`Next payday ${dayMonth(payday)}`} />
+          <CardHeader title={nextMonth} subtitle={`Payday ${dayMonth(payday)}`} />
           <div className="cash-plan-start">
             <label htmlFor="cash-plan-next">Pay</label>
             <DecimalInput

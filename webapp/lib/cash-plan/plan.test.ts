@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimatedDues, nextPaydays } from "./card-dues";
+import { estimatedDues, issuedDues, listPaydays, nextPaydayYm } from "./card-dues";
 import {
   defaultCashPlan,
   normalizeCashPlan,
@@ -87,7 +87,7 @@ describe("startNextMonth", () => {
 
 describe("card bills", () => {
   it("places bills by payday and replaces only its own lines", () => {
-    const [payday, following] = nextPaydays("2026-12-23", 25);
+    const [payday, following] = listPaydays("2026-12", 25);
     expect([payday, following]).toEqual(["2026-12-25", "2027-01-25"]);
     const cards = {
       issued: [
@@ -108,8 +108,35 @@ describe("card bills", () => {
   });
 
   it("moves to next month's payday from payday itself, and clamps short months", () => {
-    expect(nextPaydays("2026-12-25", 25)[0]).toBe("2027-01-25");
-    expect(nextPaydays("2027-01-31", 31)).toEqual(["2027-02-28", "2027-03-31"]);
+    expect(nextPaydayYm("2026-12-24", 25)).toBe("2026-12");
+    expect(nextPaydayYm("2026-12-25", 25)).toBe("2027-01");
+    expect(listPaydays("2027-02", 31)).toEqual(["2027-02-28", "2027-03-31"]);
+  });
+
+  it("uses what is still owed on the keyed-in statement, less a balance transfer", () => {
+    const statement = {
+      id: "s", creditCardKey: "k", cardName: "K", statementCloseDate: "2026-11-28",
+      paymentDueDate: "2026-12-20", outstandingBalance: 300.5, balanceTransferPortion: 100,
+    };
+    expect(issuedDues([statement])).toEqual([
+      { cardKey: "statement:k:2026-11-28", label: "K · due 20 Dec", amount: 200.5, due: "2026-12-20" },
+    ]);
+  });
+
+  it("does not count unrecorded card payments twice after starting the next month", () => {
+    const cards = {
+      issued: [
+        { cardKey: "a", label: "A", amount: 10, due: "2026-12-24" },
+        { cardKey: "b", label: "B", amount: 20, due: "2026-12-28" },
+      ],
+      estimated: [{ cardKey: "c", label: "C", amount: 30, due: "2027-01-24" }],
+    };
+    const before = withCardBills(sample(), cards, ...listPaydays("2026-12", 25));
+    const after = withCardBills(startNextMonth(before), cards, ...listPaydays("2027-01", 25));
+    expect(planTotals(after).now.left).toBe(planTotals(before).next.left);
+    // Once A's payment is recorded it leaves the list without moving the total.
+    const paid = withCardBills(after, { ...cards, issued: cards.issued.slice(1) }, ...listPaydays("2027-01", 25));
+    expect(planTotals(paid).now.left).toBe(planTotals(before).next.left);
   });
 
   it("estimates from new spend only, leaving out the balance carried forward", () => {
@@ -119,7 +146,7 @@ describe("card bills", () => {
       estimatedTotal: 540, daysLeftInCycle: 5,
     };
     expect(estimatedDues([cycle], [{ id: "k", paymentDueDay: 24 }])).toEqual([
-      { cardKey: "cycle:k", label: "K (so far)", amount: 40, due: "2027-01-24" },
+      { cardKey: "cycle:k:2026-12-28", label: "K · spent so far", amount: 40, due: "2027-01-24" },
     ]);
   });
 });

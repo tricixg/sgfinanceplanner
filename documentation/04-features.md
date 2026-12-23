@@ -64,7 +64,7 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 - **This month** — cash now, plus or minus expected claims and money set aside, less bills due before payday, less bills due after payday. **Next month** — pay, plus or minus what the first list ends on, less commitments, less estimated bills.
 - Bills due after payday use up what is left this month first; the shortfall (or surplus) carries into next month automatically.
 - Lines are typed as `+50 dinner claim` or `phone 80.50`; several lines can be pasted at once. Unticked lines are left out of the sums.
-- **Fill in card bills** replaces only the lines it created earlier: unpaid statements go before or after payday by due date, and open cycles due before the following payday become next month's estimates.
+- Card bills are live, not typed: each unpaid statement uses the statement due keyed in on Credit Cards (after cashback, less payments and any balance transfer) and goes before or after payday by due date. Open cycles due before the following payday show as next month's "spent so far". They can be unticked, not edited.
 - **Start <month>** rolls the lists forward after payday, keeping the pay and outgoing commitments for the month after.
 
 | Layer | Location |
