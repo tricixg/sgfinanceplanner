@@ -8,6 +8,7 @@ import {
   previewStatementOutstanding,
   reverseStatementCreditByLedgerRecord,
   syncStatementAfterPaymentTransactionDelete,
+  undoCardPaymentBySavingsTransaction,
 } from "@/lib/credit-cards/card-statements/pay";
 import { applyTransaction, deleteSavingsTransaction, getSavingsTransactionById } from "@/lib/savings/ledger";
 import { mapExpense } from "@/lib/savings/db-mappers";
@@ -91,9 +92,16 @@ export async function deleteTransactionWithLedger(
       .maybeSingle();
 
     await deleteBenefitClaimByLedgerRecord(supabase, userId, "savings", id);
-    await deleteSavingsTransaction(supabase, userId, id);
+    // A card payment's cash row: undo the whole payment (statement and balance
+    // transfers too, in one transaction), which also deletes this row.
+    const wasCardPayment = await undoCardPaymentBySavingsTransaction(supabase, userId, id);
+    if (!wasCardPayment) {
+      await deleteSavingsTransaction(supabase, userId, id);
+    }
     await syncSettlementAfterDepositDelete(supabase, userId, existing);
-    await syncStatementAfterPaymentTransactionDelete(supabase, userId, id, existing.amount);
+    if (!wasCardPayment) {
+      await syncStatementAfterPaymentTransactionDelete(supabase, userId, id, existing.amount);
+    }
 
     if (
       srcRow?.source_record_type === "other_loan" &&
