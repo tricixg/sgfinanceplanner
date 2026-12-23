@@ -12,6 +12,7 @@ import type {
 } from "@/lib/transactions/types";
 import { UNCATEGORIZED_CATEGORY_FILTER } from "@/lib/transactions/types";
 import { mapBudgetTransaction } from "@/lib/budget/mappers";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 export type ListBudgetOpts = {
   limit?: number;
@@ -72,30 +73,32 @@ export async function sumBudgetTransactionAmounts(
   userId: string,
   opts: Omit<ListBudgetOpts, "limit" | "offset"> = {}
 ): Promise<number> {
-  let query = supabase
-    .from("budget_transactions")
-    .select("amount, transaction_type")
-    .eq("user_id", userId)
-    .is("expense_id", null);
+  // Paged: a bare select stops at 1,000 rows and the total comes out short (DATA-06).
+  const rows = await fetchAllRows<{ amount: unknown; transaction_type: unknown }>((from, to) => {
+    let query = supabase
+      .from("budget_transactions")
+      .select("amount, transaction_type")
+      .eq("user_id", userId)
+      .is("expense_id", null);
 
-  if (opts.financialAccountId) {
-    query = query.eq("financial_account_id", opts.financialAccountId);
-  }
-  if (opts.transactionType) {
-    query = query.eq("transaction_type", opts.transactionType);
-  }
-  if (opts.category === UNCATEGORIZED_CATEGORY_FILTER) {
-    query = query.eq("category", "");
-  } else if (opts.category) {
-    query = query.eq("category", opts.category);
-  }
-  if (opts.dateFrom) query = query.gte("spent_at", opts.dateFrom);
-  if (opts.dateTo) query = query.lte("spent_at", opts.dateTo);
+    if (opts.financialAccountId) {
+      query = query.eq("financial_account_id", opts.financialAccountId);
+    }
+    if (opts.transactionType) {
+      query = query.eq("transaction_type", opts.transactionType);
+    }
+    if (opts.category === UNCATEGORIZED_CATEGORY_FILTER) {
+      query = query.eq("category", "");
+    } else if (opts.category) {
+      query = query.eq("category", opts.category);
+    }
+    if (opts.dateFrom) query = query.gte("spent_at", opts.dateFrom);
+    if (opts.dateTo) query = query.lte("spent_at", opts.dateTo);
 
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
+    return query.order("spent_at").order("id").range(from, to);
+  });
 
-  return (data ?? []).reduce((sum, row) => {
+  return rows.reduce((sum, row) => {
     const amount = Number(row.amount ?? 0);
     return sum + (row.transaction_type === "income" ? amount : -amount);
   }, 0);

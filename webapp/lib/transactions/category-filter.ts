@@ -5,6 +5,7 @@ import {
   EXCLUDED_FROM_BUDGET_LABEL,
   UNCATEGORIZED_CATEGORY_FILTER,
 } from "@/lib/transactions/types";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 export type ResolvedSavingsCategoryFilter = {
   /** True when this category can never match a savings row — skip fetching that source. */
@@ -36,27 +37,39 @@ export async function loadDistinctTransactionCategories(
   supabase: SupabaseClient,
   userId: string
 ): Promise<string[]> {
-  const [expenseRes, budgetRes, incomeCategories, excludedCheck] = await Promise.all([
-    supabase.from("expenses").select("category").eq("user_id", userId).neq("category", ""),
-    supabase
-      .from("budget_transactions")
-      .select("category")
-      .eq("user_id", userId)
-      .is("expense_id", null)
-      .neq("category", ""),
+  // Paged: past 1,000 rows a bare select would leave categories out (DATA-06).
+  const [expenseRows, budgetRows, incomeCategories, excludedCheck] = await Promise.all([
+    fetchAllRows<{ category: unknown }>((from, to) =>
+      supabase
+        .from("expenses")
+        .select("category")
+        .eq("user_id", userId)
+        .neq("category", "")
+        .order("spent_at")
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAllRows<{ category: unknown }>((from, to) =>
+      supabase
+        .from("budget_transactions")
+        .select("category")
+        .eq("user_id", userId)
+        .is("expense_id", null)
+        .neq("category", "")
+        .order("spent_at")
+        .order("id")
+        .range(from, to)
+    ),
     loadIncomeCategories(supabase, userId),
     listAllTransactions(supabase, { userId, excludeFromBudget: true, limit: 1, offset: 0 }),
   ]);
 
-  if (expenseRes.error) throw new Error(expenseRes.error.message);
-  if (budgetRes.error) throw new Error(budgetRes.error.message);
-
   const categories = new Set<string>();
-  for (const row of expenseRes.data ?? []) {
+  for (const row of expenseRows) {
     const value = String(row.category ?? "").trim();
     if (value) categories.add(value);
   }
-  for (const row of budgetRes.data ?? []) {
+  for (const row of budgetRows) {
     const value = String(row.category ?? "").trim();
     if (value) categories.add(value);
   }
