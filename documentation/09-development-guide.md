@@ -93,7 +93,7 @@ If you'd rather not use the CLI this time: run `069_…` to `074_…` in the SQL
 3. **Before merging code that needs it:** back up, rehearse on a copy (`supabase/scripts/rehearse-migrations.sh`), then `db push --dry-run`, then `db push` (as above).
 4. Merge/deploy. Code that calls a function whose migration hasn't run fails with "The database is missing an update. Run migration 0NN_…" rather than an obscure error.
 
-Rollback: migrations here are additive (new functions, nullable columns, new table), so rolling the code back needs no SQL. There are no down scripts. From 096 on a test enforces this (OPS-02); the full routine, including how to rehearse on a copy, is in [13-database-changes-and-rollback.md](./13-database-changes-and-rollback.md).
+Rollback: migrations here are additive (new functions, nullable columns, new table), so rolling the code back needs no SQL. There are no down scripts. From 097 on a test enforces this (OPS-02); the full routine, including how to rehearse on a copy, is in [13-database-changes-and-rollback.md](./13-database-changes-and-rollback.md).
 
 After a brand-new project's migrations: enable the **Email** provider and set redirect URLs under Authentication → URL configuration.
 
