@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { DecimalInput } from "@/components/DecimalInput";
 import { IncludeCheckbox } from "@/components/IncludeCheckbox";
@@ -52,18 +51,16 @@ export function CashLines({ title, lines, onChange, twoWay, defaultOut, placehol
               onChange={() => patch(l.id, { on: !l.on })}
               ariaLabel={`Count ${name}`}
             />
-            {l.cardKey ? (
-              <span className="cash-plan-label">{l.label}</span>
-            ) : (
-              <input
-                type="text"
-                className="cash-plan-label"
-                value={l.label}
-                placeholder="Name"
-                aria-label={`Name of ${name}`}
-                onChange={(e) => patch(l.id, { label: e.target.value })}
-              />
-            )}
+            <input
+              type="text"
+              className="cash-plan-label"
+              value={l.label}
+              placeholder="Name"
+              aria-label={`Name of ${name}`}
+              onChange={(e) =>
+                patch(l.id, { label: e.target.value, ...(l.cardKey ? { ownLabel: true } : {}) })
+              }
+            />
             {twoWay ? (
               <button
                 type="button"
@@ -78,32 +75,34 @@ export function CashLines({ title, lines, onChange, twoWay, defaultOut, placehol
                 −
               </span>
             )}
-            {l.cardKey ? (
-              <>
-                <span className="cash-plan-fixed">{fmt2(l.amount)}</span>
-                <Link href="/cards" className="icon-btn" aria-label={`Open ${name} in Credit Cards`}>
-                  <Icon name="card" />
-                </Link>
-              </>
-            ) : (
-              <>
-                <DecimalInput
-                  value={l.amount}
-                  min={0}
-                  step={0.01}
-                  aria-label={`Amount of ${name}`}
-                  onChange={(amount) => patch(l.id, { amount })}
-                />
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={`Remove ${name}`}
-                  onClick={() => onChange(lines.filter((x) => x.id !== l.id))}
-                >
-                  <Icon name="close" />
-                </button>
-              </>
-            )}
+            <DecimalInput
+              value={l.amount}
+              min={0}
+              step={0.01}
+              aria-label={`Amount of ${name}`}
+              onChange={(amount) =>
+                // Leaving the field reports its value again; only a real change is an edit.
+                amount !== l.amount &&
+                patch(l.id, { amount, ...(l.cardKey ? { ownAmount: true } : {}) })
+              }
+            />
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Remove ${name}`}
+              onClick={() => onChange(lines.filter((x) => x.id !== l.id))}
+            >
+              <Icon name="close" />
+            </button>
+            {l.ownAmount && l.cardAmount != null && l.cardAmount !== l.amount ? (
+              <button
+                type="button"
+                className="cash-plan-reset"
+                onClick={() => patch(l.id, { amount: l.cardAmount, ownAmount: false })}
+              >
+                Use card amount {fmt2(l.cardAmount)}
+              </button>
+            ) : null}
           </div>
         );
       })}

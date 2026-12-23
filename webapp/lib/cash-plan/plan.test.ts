@@ -26,6 +26,7 @@ function sample(): CashPlan {
       lines: parse(["2000 home", "600", "1000 BT"], true),
       bills: parse(["telco 800", "1200.5 uob", "400 insurance", "tax 60.45"], true),
     },
+    hidden: [],
   };
 }
 
@@ -135,6 +136,21 @@ describe("card bills", () => {
     const card = [{ id: "k", paymentDueDay: 24 }];
     expect(estimatedDues([{ ...cycle, balanceTransferSpend: 60 }], card)[0]!.amount).toBe(40);
     expect(estimatedDues([{ ...cycle, balanceTransferSpend: 100 }], card)).toEqual([]);
+  });
+
+  it("keeps a typed-over name or amount, and leaves out a removed card", () => {
+    const days = listPaydays("2026-12", 15);
+    const card = (cardKey: string, amount: number) => ({ cardKey, label: cardKey, amount, due: "2027-01-05" });
+    const p = withCardBills(sample(), { issued: [card("a", 10), card("b", 20), card("c", 30)], estimated: [] }, ...days);
+    const [a, b] = p.now.bills.slice(-3);
+    Object.assign(a!, { amount: 12, ownAmount: true });
+    Object.assign(b!, { label: "mine", ownLabel: true });
+    const saved = normalizeCashPlan(JSON.parse(JSON.stringify({ ...p, hidden: ["c"] })))!;
+    const after = withCardBills(saved, { issued: [card("a", 11), card("b", 21), card("c", 31)], estimated: [] }, ...days);
+    expect(after.now.bills.slice(2).map((l) => [l.label, l.amount, l.cardAmount])).toEqual([
+      ["a", 12, 11],
+      ["mine", 21, 21],
+    ]);
   });
 
   it("does not count unrecorded card payments twice after starting the next month", () => {
