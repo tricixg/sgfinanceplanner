@@ -138,6 +138,7 @@ const ROUTE_DOMAINS: Readonly<Record<string, readonly DataDomain[]>> = {
   "/poker/stats": [],
   "/benefits": [],
   "/oncall": [],
+  "/content": [],
   // Budget lines for the category tax payments are logged under; date of birth for the estimate.
   "/tax": ["profile", "budget"],
   // The monthly net-worth snapshot is written from here and must only be written from fully

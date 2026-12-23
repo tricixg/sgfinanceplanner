@@ -15,6 +15,7 @@ export type DomainEventName =
   | "profile:changed"
   | "benefits:changed"
   | "oncall:changed"
+  | "content:changed"
   | "tax:changed"
   | "cpf:changed";
 

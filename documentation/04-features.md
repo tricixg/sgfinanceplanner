@@ -242,6 +242,27 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 
 ---
 
+### Content tracker (`/content`)
+
+**Purpose:** Brand and creator jobs from brief to payout (replaces a Notion database). Each job has one stage (KIV, waiting for item, to do, filmed, edited, posted, done, cancelled), platforms, dates, a fee in its own currency or product barter, notes and a video checklist. Overdue is worked out from the next date its stage hasn't passed. Each job can name its brand; without one, the job name stands for it.
+
+The page has three views. **Overview**: total earned for a year or all time split into brand jobs and commission, what is still to come, earnings by month or year, what to do next, and earnings by brand. **Brand jobs**: a board (to do, filmed or edited, waiting to be paid, latest finished), a searchable and sortable list of all jobs, a timeline by posting date, and the payouts.
+
+**What counts as earned:** payouts at the amount received (split over their jobs by fee for the brand totals), S$ jobs marked as already paid at their fee, and paid commission weeks. A paid job without a payout is dated by its payment date, else its own date.
+
+A **payout** is SGD received and can cover several jobs. It either adds an income deposit to a cash account or links a deposit already in the app, which moves no money. Deleting a payout makes its jobs unpaid again and removes the deposit only if the payout created it. "Already paid" on a job marks it received with no payout. Fees in different currencies are never added together, and cancelled or barter jobs never count as earnings.
+
+**Shopee commission** (third view): one row per weekly affiliate bill, Monday to Sunday, with a chart by week or month. Log the week when Shopee bills it; when it is paid, record the payment to add a deposit. One deposit can cover several weeks. The API can also link a deposit already in the app, but the page has no control for it. Commission is kept apart from job pay: when Shopee pays both on one bill, the job part is recorded as a job payout and only the rest is logged here.
+
+| Layer | Location |
+|-------|----------|
+| UI | [TabContent.tsx](../webapp/components/tabs/TabContent.tsx), [components/content/](../webapp/components/content/) |
+| APIs | `/api/content`, `/api/content/jobs`, `/api/content/payouts`, `/api/content/commissions` |
+| lib | [webapp/lib/content/](../webapp/lib/content/) — `calc.ts` (deadlines, board, list), `earnings.ts` (what was received), `load.ts` (DB + deposits) |
+| Tables | `content_jobs`, `content_videos`, `content_payouts`, `content_commissions`, `savings_transactions` |
+
+---
+
 ### Income Tax (`/tax`)
 
 **Purpose:** One record per Year of Assessment, laid out like the IRAS notice: income lines, deductions (expenses, donations, reliefs), chargeable income, the resident tax computation (YA 2017–2023 and YA 2024+ rates; shown as an estimate next to the notice's figure), rebate and tax payable with its due date. The payment plan is GIRO instalments (built by splitting the tax evenly with the last instalment taking the rounding difference, e.g. 11 × 60.45 + 57.42, then editable) or one payment. The plan table shows amount, paid, balance and status per month.
