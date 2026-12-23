@@ -29,6 +29,7 @@ type Props = {
 export function TabDebt({ state: S, setState }: Props) {
   const appData = useContext(AppDataContext);
   const loansLoadError = useDomainLoadError("loans").error;
+  const otherLoansLoadError = useDomainLoadError("otherLoans").error;
   const [editing, setEditing] = useState(false);
   const [editingOtherLoans, setEditingOtherLoans] = useState(false);
   const [otherLoansSaveRequest, setOtherLoansSaveRequest] = useState(0);
@@ -383,6 +384,7 @@ export function TabDebt({ state: S, setState }: Props) {
           <button
             type="button"
             className="btn ghost sm"
+            disabled={Boolean(otherLoansLoadError)}
             onClick={() => {
               setOtherLoansSaveRequest(0);
               setEditingOtherLoans(true);

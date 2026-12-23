@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DashboardState } from "@/lib/types";
 import {
   NO_BT_DEPOSIT,
@@ -12,6 +12,7 @@ import { creditCardLabel, ensureCreditCardIds } from "@/lib/finance/card-linking
 import { fmt2 } from "@/lib/finance/helpers";
 import { fetchJson } from "@/lib/fetch-json";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
+import { useDomainLoadError } from "@/hooks/useDomainLoadError";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { DecimalInput, DecimalTextInput } from "@/components/DecimalInput";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
@@ -548,6 +549,13 @@ export function OtherLoansPanel({
   const [payLoan, setPayLoan] = useState<OtherLoan | null>(null);
   const [addLoanModal, setAddLoanModal] = useState<OtherLoan | null>(null);
   const [saving, setSaving] = useState(false);
+  const loadError = useDomainLoadError("otherLoans").error;
+  // Loans removed in this edit: the only ones the save may delete. The draft lives in shared
+  // state, so it can't be compared with the loaded list. Cleared when an edit starts.
+  const removedLoanIdsRef = useRef<string[]>([]);
+  useEffect(() => {
+    if (editing) removedLoanIdsRef.current = [];
+  }, [editing]);
 
   const indexedLoans = useMemo(
     () => loans.map((loan, index) => ({ loan, index })),
@@ -581,6 +589,8 @@ export function OtherLoansPanel({
   };
 
   const removeLoan = (i: number) => {
+    const id = loans[i]?.id;
+    if (id) removedLoanIdsRef.current.push(id);
     setState((prev) => ({
       ...prev,
       otherLoans: (prev.otherLoans ?? []).filter((_, j) => j !== i),
@@ -588,6 +598,10 @@ export function OtherLoansPanel({
   };
 
   const saveOtherLoans = async () => {
+    if (loadError) {
+      onError("Your loans didn't load, so they can't be saved. Reload and try again.");
+      return;
+    }
     const missingDeposit = loans.find(isUnsavedBtMissingDeposit);
     if (missingDeposit) {
       onError(`Choose where the funds for "${missingDeposit.name}" are deposited`);
@@ -601,7 +615,7 @@ export function OtherLoansPanel({
           method: "PUT",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ otherLoans: loans }),
+          body: JSON.stringify({ otherLoans: loans, deletedIds: removedLoanIdsRef.current }),
         }
       );
       if (!res.ok) throw new Error(data.error ?? "Failed to save");

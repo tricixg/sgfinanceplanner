@@ -73,7 +73,7 @@ export function useFundsProvider(enabled: boolean) {
     };
   }, [enabled, load]);
 
-  const saveFunds = useCallback(async (next: Fund[]) => {
+  const saveFunds = useCallback(async (next: Fund[], deletedIds: string[] = []) => {
     const { res, data } = await fetchJson<{
       configured?: boolean;
       funds?: Fund[];
@@ -83,7 +83,7 @@ export function useFundsProvider(enabled: boolean) {
       method: "PUT",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ funds: next }),
+      body: JSON.stringify({ funds: next, deletedIds }),
     });
     if (!res.ok) {
       throw new Error(data.error ?? "Failed to save funds");

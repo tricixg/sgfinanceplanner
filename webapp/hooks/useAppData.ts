@@ -916,8 +916,10 @@ export function useAppDataProvider(
     async (patch: {
       insurancePolicies?: DashboardState["insurancePolicies"];
       ilpPolicies?: DashboardState["ilpPolicies"];
+      deletedInsuranceIds?: string[];
+      deletedIlpIds?: string[];
     }) => {
-      assertDomainLoaded("profile"); // replaces whole policy lists
+      assertDomainLoaded("profile"); // saves whole policy lists
       const { res, data } = await fetchJson<ProfileBundle & { error?: string }>(
         "/api/profile",
         {

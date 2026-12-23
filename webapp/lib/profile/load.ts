@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { saveList } from "@/lib/sync/save-list";
 import type {
   BtoPlannerPrefs,
   DashboardState,
@@ -262,24 +263,15 @@ export async function loadInsurancePolicies(
 export async function saveInsurancePolicies(
   supabase: SupabaseClient,
   userId: string,
-  incoming: InsurancePolicy[]
+  incoming: InsurancePolicy[],
+  deletedIds: unknown = []
 ): Promise<InsurancePolicy[]> {
-  const { data: existing } = await supabase
-    .from("insurance_policies")
-    .select("id")
-    .eq("user_id", userId);
-  const existingIds = new Set((existing ?? []).map((r) => String(r.id)));
-  const incomingIds = new Set(incoming.filter((p) => p.id).map((p) => p.id!));
-
-  const toDelete = [...existingIds].filter((id) => !incomingIds.has(id));
-  if (toDelete.length) {
-    await supabase.from("insurance_policies").delete().in("id", toDelete);
-  }
-
-  for (let i = 0; i < incoming.length; i++) {
-    const p = incoming[i];
-    const row = {
-      user_id: userId,
+  await saveList(supabase, {
+    table: "insurance_policies",
+    userId,
+    items: incoming,
+    deletedIds,
+    toRow: (p, i) => ({
       name: p.name ?? "",
       insurer: p.insurer ?? "",
       monthly_premium: p.monthlyPremium ?? 0,
@@ -287,13 +279,8 @@ export async function saveInsurancePolicies(
       deduction_day: p.deductionDay ?? null,
       default_financial_account_id: p.defaultFinancialAccountId ?? null,
       sort_order: i,
-    };
-    if (p.id && existingIds.has(p.id)) {
-      await supabase.from("insurance_policies").update(row).eq("id", p.id).eq("user_id", userId);
-    } else {
-      await supabase.from("insurance_policies").insert(row);
-    }
-  }
+    }),
+  });
   return loadInsurancePolicies(supabase, userId);
 }
 
@@ -338,24 +325,15 @@ export async function loadIlpPolicies(
 export async function saveIlpPolicies(
   supabase: SupabaseClient,
   userId: string,
-  incoming: IlpPolicy[]
+  incoming: IlpPolicy[],
+  deletedIds: unknown = []
 ): Promise<IlpPolicy[]> {
-  const { data: existing } = await supabase
-    .from("ilp_policies")
-    .select("id")
-    .eq("user_id", userId);
-  const existingIds = new Set((existing ?? []).map((r) => String(r.id)));
-  const incomingIds = new Set(incoming.filter((p) => p.id).map((p) => p.id!));
-
-  const toDelete = [...existingIds].filter((id) => !incomingIds.has(id));
-  if (toDelete.length) {
-    await supabase.from("ilp_policies").delete().in("id", toDelete);
-  }
-
-  for (let i = 0; i < incoming.length; i++) {
-    const p = incoming[i];
-    const row = {
-      user_id: userId,
+  await saveList(supabase, {
+    table: "ilp_policies",
+    userId,
+    items: incoming,
+    deletedIds,
+    toRow: (p, i) => ({
       insurer: p.insurer ?? "",
       plan_name: p.planName ?? "",
       policy_no: p.policyNo ?? "",
@@ -375,12 +353,7 @@ export async function saveIlpPolicies(
       deduction_day: p.deductionDay ?? null,
       default_financial_account_id: p.defaultFinancialAccountId ?? null,
       sort_order: i,
-    };
-    if (p.id && existingIds.has(p.id)) {
-      await supabase.from("ilp_policies").update(row).eq("id", p.id).eq("user_id", userId);
-    } else {
-      await supabase.from("ilp_policies").insert(row);
-    }
-  }
+    }),
+  });
   return loadIlpPolicies(supabase, userId);
 }

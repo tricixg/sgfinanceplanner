@@ -50,6 +50,9 @@ export type AppDataContextValue = {
   saveProfilePolicies: (patch: {
     insurancePolicies?: DashboardState["insurancePolicies"];
     ilpPolicies?: DashboardState["ilpPolicies"];
+    /** Policies removed in this edit; nothing else is ever deleted. */
+    deletedInsuranceIds?: string[];
+    deletedIlpIds?: string[];
   }) => Promise<void>;
   saveLoans: (next: DashboardState["loans"]) => Promise<void>;
   savePrefs: (patch: NonNullable<DashboardState["prefs"]>) => Promise<void>;
@@ -158,7 +161,8 @@ export type FundsContextValue = {
   loadError: string | null;
   reload: () => Promise<void>;
   ensureLoaded: () => void;
-  saveFunds: (next: Fund[]) => Promise<void>;
+  /** `deletedIds`: funds removed in this edit; nothing else is ever deleted. */
+  saveFunds: (next: Fund[], deletedIds?: string[]) => Promise<void>;
   recordFundTransaction: (
     fundId: string,
     payload: {
@@ -214,9 +218,12 @@ export type BenefitsContextValue = {
   benefits: BenefitUsage[];
   loading: boolean;
   configured: boolean;
+  /** Set when the last load failed; editing is off until a load succeeds. */
+  loadError: string | null;
   reload: () => Promise<void>;
   ensureLoaded: () => void;
-  save: (incoming: BenefitInput[]) => Promise<void>;
+  /** `deletedIds`: benefits removed in this edit; nothing else is ever deleted. */
+  save: (incoming: BenefitInput[], deletedIds?: string[]) => Promise<void>;
   logClaim: (
     benefitId: string,
     input: { amount: number; claimedAt?: string; note?: string }

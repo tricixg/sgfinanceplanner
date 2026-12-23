@@ -10,6 +10,8 @@ import {
 } from "@/lib/finance";
 import { fmt, fmt2 } from "@/lib/finance/helpers";
 import { sgtTodayYmd } from "@/lib/time/sgt";
+import { removedIds } from "@/lib/sync/explicit-delete";
+import { useDomainLoadError } from "@/hooks/useDomainLoadError";
 import { PartnerCard } from "@/components/PartnerCard";
 import { ApplePayCard } from "@/components/integrations/ApplePayCard";
 import { TelegramLinkCard } from "@/components/integrations/TelegramLinkCard";
@@ -53,6 +55,9 @@ export function TabMe({
   const [savingPassword, setSavingPassword] = useState(false);
   const [savingInsurance, setSavingInsurance] = useState(false);
   const [insuranceDraft, setInsuranceDraft] = useState(S.insurancePolicies);
+  /** The list as it was when editing started: only rows removed from it are deleted. */
+  const [insuranceAtEditStart, setInsuranceAtEditStart] = useState(S.insurancePolicies);
+  const profileLoadError = useDomainLoadError("profile").error;
   const [signingOut, setSigningOut] = useState(false);
   const [editingSalary, setEditingSalary] = useState(false);
   const [savingSalary, setSavingSalary] = useState(false);
@@ -143,6 +148,7 @@ export function TabMe({
 
   const startInsuranceEdit = () => {
     setInsuranceDraft(structuredClone(S.insurancePolicies));
+    setInsuranceAtEditStart(S.insurancePolicies);
     setEditingInsurance(true);
     console.info("[TabMe] insurance edit on");
   };
@@ -151,7 +157,10 @@ export function TabMe({
     setSavingInsurance(true);
     try {
       if (appData?.configured) {
-        await appData.saveProfilePolicies({ insurancePolicies: insuranceDraft });
+        await appData.saveProfilePolicies({
+          insurancePolicies: insuranceDraft,
+          deletedInsuranceIds: removedIds(insuranceAtEditStart, insuranceDraft, (p) => p.id),
+        });
       } else {
         setState((prev) => ({ ...prev, insurancePolicies: insuranceDraft }));
       }
@@ -351,7 +360,12 @@ export function TabMe({
             {savingInsurance ? "Saving…" : "Save"}
           </button>
         ) : (
-          <button type="button" className="btn ghost sm" onClick={startInsuranceEdit}>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={startInsuranceEdit}
+            disabled={Boolean(profileLoadError)}
+          >
             Edit
           </button>
         )}
