@@ -8390,9 +8390,8 @@ button.fire-tile:active {
 .tax-estimate-table tr.tax-muted td {
   color: var(--muted);
 }
-.tax-saver-anchor {
+.tax-saver-wrap {
   margin-top: 16px;
-  scroll-margin-top: 72px;
 }
 .tax-saver-options {
   display: grid;

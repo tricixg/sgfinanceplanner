@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchJson } from "@/lib/fetch-json";
 import { DecimalInput } from "@/components/DecimalInput";
 import { ErrorState } from "@/components/ui/States";
@@ -29,8 +29,6 @@ type Props = {
   /** CPF SA and MediSave balances, for the tax-saver's top-up limit. */
   sa?: number;
   ma?: number;
-  /** Scroll to the tax-saver once the income has loaded. */
-  openSaver?: boolean;
   /** Most recent YA, to carry over donations and other reliefs. */
   latest: TaxAssessment | null;
   /** True when this YA is already saved (save is then disabled). */
@@ -54,7 +52,6 @@ export function TaxEstimatePanel({
   dateOfBirth,
   sa = 0,
   ma = 0,
-  openSaver = false,
   latest,
   exists,
   saving,
@@ -178,13 +175,6 @@ export function TaxEstimatePanel({
 
   const anyTaxable = categories.some((c) => c.taxable);
   const showSaver = !loading && !loadError && anyTaxable && est.income > 0;
-  const saverRef = useRef<HTMLDivElement>(null);
-  const scrolledToSaver = useRef(false);
-  useEffect(() => {
-    if (!openSaver || !showSaver || scrolledToSaver.current) return;
-    scrolledToSaver.current = true;
-    saverRef.current?.scrollIntoView?.({ block: "start" });
-  }, [openSaver, showSaver]);
   const missingMonths = categories
     .filter((c) => c.taxable && c.months.length > 0 && c.months.length < 12)
     .map((c) => c.months.length);
@@ -506,7 +496,7 @@ export function TaxEstimatePanel({
         </div>
       </div>
       {showSaver ? (
-        <div ref={saverRef} className="tax-saver-anchor">
+        <div className="tax-saver-wrap">
           <TaxSaver
             input={estimateInput}
             sa={sa}
