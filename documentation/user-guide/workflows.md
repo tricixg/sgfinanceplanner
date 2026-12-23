@@ -148,7 +148,7 @@ Personal **Cash Accounts** and **Expenses** remain individual unless you both lo
 
 ## Back up your data
 
-Your data is backed up by the database host (Supabase), not from inside the app. There is no backup or restore button on **ME**. The app owner manages backups in the Supabase dashboard: **Database → Backups**.
+There is no backup or restore button on **ME**. The app owner keeps a nightly encrypted copy of all app data in private storage outside the database host. If data is lost, it can be brought back from the previous night's copy; anything entered since then would need entering again.
 
 ---
 

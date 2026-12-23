@@ -1,0 +1,43 @@
+# Tests the backup and restore scripts end to end with made-up data and a
+# throwaway key. Uses no secrets and never touches the live database. Runs
+# when the scripts or the migrations change, so a migration that would break
+# backup or restore is caught before it merges.
+name: Backup scripts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "webapp/supabase/backup/**"
+      - "webapp/supabase/migrations/**"
+      - ".github/workflows/db-backup*.yml"
+      - ".github/workflows/db-restore-drill.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+
+      - name: Install age and shellcheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age shellcheck >/dev/null
+
+      - name: Lint the scripts
+        run: shellcheck --severity=warning webapp/supabase/backup/*.sh
+
+      - name: Back up, restore and compare
+        run: webapp/supabase/backup/test-roundtrip.sh
+        env:
+          SUPABASE_TELEMETRY_DISABLED: "1"
+          DO_NOT_TRACK: "1"

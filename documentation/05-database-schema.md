@@ -345,13 +345,15 @@ Rules for new migration files (enforced by `webapp/supabase/tests/migrations.tes
 
 ## Backups
 
-The app has no in-app backup or restore; recovery relies on Supabase's platform backups. In the Supabase dashboard open **Database → Backups**:
+The project is on Supabase's Free plan, which keeps **no downloadable backups**. Backups come from a daily encrypted export instead (audit finding BKP-01):
 
-- **Scheduled backups** (daily) are available on the Pro plan and above, kept for 7 days on Pro. The Free plan has no downloadable backups.
-- **Point in Time Recovery (PITR)** is a paid add-on (Pro or higher) that lets you restore to any second; enable it under **Database → Backups → Point in Time**.
-- To restore, use **Restore** on a backup (or a PITR timestamp) on that same page. This replaces the live database, so test it first on a scratch project.
+- `.github/workflows/db-backup.yml` runs at 03:00 Singapore time. It dumps roles, schema and data with the Supabase CLI, adds a manifest of row counts and checksums, encrypts the bundle with an age **public** key and uploads it to a private S3-compatible bucket. Nothing is committed, attached or logged.
+- `.github/workflows/db-restore-drill.yml` (optional, monthly) restores the newest backup into a throwaway local Supabase and checks every table.
+- `webapp/supabase/backup/restore.sh` restores into a **new, empty** project and proves the result matches the manifest.
 
-Check the current plan and retention in the dashboard (details change; see Supabase's backup docs).
+Setup, the restore procedure and the drill are in [`webapp/supabase/backup/README.md`](../webapp/supabase/backup/README.md).
+
+Supabase's own scheduled backups and Point in Time Recovery need the Pro plan; they would add to this, not replace it.
 
 ---
 
