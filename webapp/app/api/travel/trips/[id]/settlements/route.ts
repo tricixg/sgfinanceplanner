@@ -123,6 +123,7 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
   if (syncLedger) {
     try {
       const deposit = await applyReceivedSettlementDeposit(supabase, auth.user.id, {
+        settlementId: item.id,
         financialAccountId,
         tripName: trip.name,
         companionId,
@@ -183,6 +184,7 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
     // Paying them back is when your share counts toward the monthly Travel budget.
     try {
       const repayment = await recordCompanionRepaymentExpense(supabase, auth.user.id, {
+        settlementId: item.id,
         tripName: trip.name,
         companionName: companion.name,
         amount,
