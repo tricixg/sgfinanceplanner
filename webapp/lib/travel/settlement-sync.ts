@@ -3,6 +3,12 @@ import { sgtTodayYmd } from "@/lib/time/sgt";
 import { TRAVEL_CATEGORY } from "@/lib/travel/notes";
 import { roundMoney } from "@/lib/travel/split";
 import type { TravelSettlementDirection } from "@/lib/travel/types";
+import {
+  findSettlementIdForRecord,
+  settlementIdsWithRecords,
+  unlinkSettlementRecord,
+  type SettlementRecordRef,
+} from "@/lib/travel/settlement-records";
 
 const AMOUNT_EPS = 0.005;
 
@@ -12,6 +18,11 @@ const AMOUNT_EPS = 0.005;
  * "I paid them"). When that money is deleted from transaction history, the
  * settlement has to shrink by the same amount, or the trip keeps saying the
  * companion paid and later payments are matched against money that is gone.
+ *
+ * The settlement is found through the id link recorded when the money was
+ * created (migration 102), so renaming the trip or companion doesn't matter.
+ * Older money with no link is still matched by the trip and companion names in
+ * its note, but never to a settlement that has links of its own.
  */
 
 export type SettlementNoteRef = {
@@ -129,7 +140,32 @@ async function findSettlementsByNote(
   }
   const { data, error } = await q.order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r) => mapRow(r));
+  const rows = (data ?? []).map((r) => mapRow(r));
+  // A linked settlement's own money is linked too, so this money isn't its.
+  const linked = await settlementIdsWithRecords(
+    supabase,
+    userId,
+    rows.map((r) => r.id)
+  );
+  return rows.filter((r) => !linked.has(r.id));
+}
+
+/** The settlement this deposit / expense was created for, through its id link. */
+async function findLinkedSettlement(
+  supabase: SupabaseClient,
+  userId: string,
+  ref: SettlementRecordRef
+): Promise<SettlementRow | null> {
+  const settlementId = await findSettlementIdForRecord(supabase, userId, ref);
+  if (!settlementId) return null;
+  const { data, error } = await supabase
+    .from("travel_companion_settlements")
+    .select("id, amount, savings_transaction_id")
+    .eq("user_id", userId)
+    .eq("id", settlementId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapRow(data) : null;
 }
 
 /** Call after a savings deposit is deleted (pass the row as it was). */
@@ -141,6 +177,14 @@ export async function syncSettlementAfterDepositDelete(
   if (txn.kind !== "deposit") return;
   try {
     const amount = Math.abs(txn.amount);
+    const ref: SettlementRecordRef = { kind: "savings", id: txn.id };
+    const linked = await findLinkedSettlement(supabase, userId, ref);
+    if (linked) {
+      await reduceSettlement(supabase, userId, linked, amount, txn.id);
+      await unlinkSettlementRecord(supabase, userId, ref);
+      return;
+    }
+
     const { data: direct, error } = await supabase
       .from("travel_companion_settlements")
       .select("id, amount, savings_transaction_id")
@@ -153,8 +197,8 @@ export async function syncSettlementAfterDepositDelete(
       return;
     }
 
-    const ref = parseSettlementNote(txn.note);
-    if (!ref || ref.direction !== "received" || !txn.accountId) return;
+    const noteRef = parseSettlementNote(txn.note);
+    if (!noteRef || noteRef.direction !== "received" || !txn.accountId) return;
 
     const { data: accounts, error: accErr } = await supabase
       .from("financial_accounts")
@@ -168,7 +212,7 @@ export async function syncSettlementAfterDepositDelete(
     const rows = await findSettlementsByNote(
       supabase,
       userId,
-      ref,
+      noteRef,
       sgtYmdOfIso(txn.occurredAt),
       accountIds
     );
@@ -196,14 +240,22 @@ export async function syncSettlementAfterExpenseDelete(
     financialAccountId: string | null;
   }
 ): Promise<void> {
-  if (expense.category !== TRAVEL_CATEGORY) return;
-  const ref = parseSettlementNote(expense.note ?? "");
-  if (!ref || ref.direction !== "paid") return;
   try {
+    const ref: SettlementRecordRef = { kind: "expense", id: expense.id };
+    const linked = await findLinkedSettlement(supabase, userId, ref);
+    if (linked) {
+      await reduceSettlement(supabase, userId, linked, expense.amount, null);
+      await unlinkSettlementRecord(supabase, userId, ref);
+      return;
+    }
+
+    if (expense.category !== TRAVEL_CATEGORY) return;
+    const noteRef = parseSettlementNote(expense.note ?? "");
+    if (!noteRef || noteRef.direction !== "paid") return;
     const rows = await findSettlementsByNote(
       supabase,
       userId,
-      ref,
+      noteRef,
       expense.spentAt.slice(0, 10),
       expense.financialAccountId ? [expense.financialAccountId] : []
     );

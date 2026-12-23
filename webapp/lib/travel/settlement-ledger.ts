@@ -9,6 +9,7 @@ import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
 import { roundMoney } from "@/lib/travel/split";
 import type { TravelExpenseRow } from "@/lib/travel/types";
 import { undoWrite } from "@/lib/supabase/check-write";
+import { linkSettlementRecords } from "@/lib/travel/settlement-records";
 
 const AMOUNT_EPS = 0.005;
 
@@ -96,6 +97,8 @@ export async function applyReceivedSettlementDeposit(
   supabase: SupabaseClient,
   userId: string,
   input: {
+    /** The settlement these deposits belong to; each deposit is linked to it by id. */
+    settlementId: string;
     financialAccountId: string;
     tripName: string;
     companionId: string;
@@ -164,6 +167,13 @@ export async function applyReceivedSettlementDeposit(
       });
       ids.push(txn.id);
     }
+
+    await linkSettlementRecords(
+      supabase,
+      userId,
+      input.settlementId,
+      ids.map((id) => ({ kind: "savings" as const, id }))
+    );
   } catch (err) {
     // Undo the deposits already made so the settlement can be retried cleanly.
     for (const id of ids) {
@@ -206,6 +216,8 @@ export async function recordCompanionRepaymentExpense(
   supabase: SupabaseClient,
   userId: string,
   input: {
+    /** The settlement this payment belongs to; the expense is linked to it by id. */
+    settlementId: string;
     tripName: string;
     companionName: string;
     amount: number;
@@ -234,6 +246,19 @@ export async function recordCompanionRepaymentExpense(
   if (error || !data) throw new Error(error?.message ?? "Failed to record expense");
 
   const expense = mapExpense(data);
+  try {
+    await linkSettlementRecords(supabase, userId, input.settlementId, [
+      { kind: "expense", id: expense.id },
+    ]);
+  } catch (err) {
+    // Nothing has touched the ledger yet, so removing the row undoes it.
+    await undoWrite(
+      "travel-settlement-ledger",
+      supabase.from("expenses").delete().eq("id", expense.id).eq("user_id", userId),
+      { expenseId: expense.id }
+    );
+    throw err;
+  }
   const ledger = await syncExpenseLedgerAfterCreate(supabase, userId, expense, { occurredAt });
   if (!ledger.ok) {
     await undoWrite(
