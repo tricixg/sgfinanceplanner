@@ -37,6 +37,7 @@ import {
   statementIncludesPriorDraft,
 } from "@/components/credit-cards/CardStatementList";
 import { CardCashbackSummary } from "@/components/credit-cards/CardCashbackSummary";
+import { CardRewardCaps } from "@/components/credit-cards/CardRewardCaps";
 import { CardRewardsAdvisor } from "@/components/credit-cards/CardRewardsAdvisor";
 import { LoadErrorCallout } from "@/components/app/LoadErrorCallout";
 type StatementPatchBody = {
@@ -433,6 +434,8 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
           onExcludeCarriedChange={setExcludeCarriedFromOpenCycle}
         />
       )}
+
+      {statementsEnabled && <CardRewardCaps />}
 
       <div className="section-head">
         <h2>Card configuration</h2>

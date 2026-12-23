@@ -151,6 +151,22 @@ Each statement has a **Cashback** field on Cards → Statements (`PATCH .../stat
 - **Counts as income** in the built-in **Cashback** income category, in the month it was credited, without moving a cash account: added in `loadIncomeByYmForFlag` (cashflow additive income) and `GET /api/income/analytics` (shown against the card).
 - **Totals:** `GET /api/credit-cards/cashback` → per card (this year, last 12 months, all time, statements logged, $0 months) and per month for the last 12 months; shown in the "Cashback earned" section of the Cards page.
 
+## Reward caps (migration 091)
+
+The **Reward caps** section on the Cards page shows spend against each card's bonus cap in its current cycle. Caps are the `caps` field in [sg-card-catalog.ts](../webapp/lib/cards/sg-card-catalog.ts), so a card must match a catalog entry. The calculation is in [reward-caps.ts](../webapp/lib/cards/reward-caps.ts).
+
+| Card | Cycle | Caps |
+|------|-------|------|
+| UOB Preferred Visa | Calendar month | $600 contactless, $600 online |
+| DBS Woman's World | Calendar month | $1,000 online |
+| Singtel-UOB | Statement month (the card's statement day) | $300 contactless + online ($30 at 10%), once total card spend reaches $800 |
+
+- **Payment type** is `expenses.payment_channel`: Contactless, Online or Other (physical card, or spend that earns no bonus). It is set when adding an expense paid by card, in Manage transaction, or from the tracker's list of expenses without one. An Apple Pay tap with none set counts as Contactless.
+- On the statement day itself, the cycle that closes that day is still shown, because spend that day belongs to it.
+- All spend on the card counts toward the minimum, including spend with no payment type. Balance transfers don't.
+- Amounts are what was charged: refunds and reimbursements don't reduce them. Imported card rows (no expense) count toward the minimum only.
+- To track another card, add `caps` to its catalog entry.
+
 ## Card advisor (rewards)
 
 [webapp/lib/finance/card-rewards.ts](../webapp/lib/finance/card-rewards.ts) + [webapp/lib/cards/sg-card-catalog.ts](../webapp/lib/cards/sg-card-catalog.ts) — recommends card for spend category; does not write to DB.

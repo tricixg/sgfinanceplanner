@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CategoryBudgetCard } from "@/components/expenses/CategoryBudgetCard";
 import { ZeroBudgetCategoryList } from "@/components/expenses/ZeroBudgetCategoryList";
 import { fetchJson } from "@/lib/fetch-json";
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { BudgetExpenseSummary } from "@/lib/expenses/budget-summary";
 import { addMonthsYm } from "@/lib/finance/calendar";
 import { currentYm, fmt2, formatMonthLabel } from "@/lib/finance/helpers";
@@ -63,6 +64,7 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
     spentTime?: string;
     note: string;
     financialAccountId?: string;
+    paymentChannel?: PaymentChannel;
   }) => {
     const { res, data } = await fetchJson<{ error?: string; item?: { id?: string } }>(
       "/api/expenses",
@@ -79,6 +81,7 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
           ...(payload.financialAccountId
             ? { financialAccountId: payload.financialAccountId }
             : {}),
+          ...(payload.paymentChannel ? { paymentChannel: payload.paymentChannel } : {}),
           // Same key when the same entry is re-submitted (double-click or retry
           // after an error), so the server records the expense once.
           clientRequestId: submitKey.keyFor(payload),

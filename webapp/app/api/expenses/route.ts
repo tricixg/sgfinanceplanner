@@ -19,6 +19,7 @@ import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { planExpenseLedger, type ExpenseLedgerPlan } from "@/lib/expenses/ledger-sync";
 import { createExpenseWithLedger } from "@/lib/expenses/expense-write";
+import { isPaymentChannel } from "@/lib/expenses/payment-channel";
 import { parseClientRequestId } from "@/lib/api/idempotency";
 import type { Expense } from "@/lib/savings/types";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
@@ -131,6 +132,8 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     /** Income tax instalment this payment settles (Tax tracker / Recurring). */
     taxInstalmentId?: string;
     financialAccountId?: string;
+    /** How a card expense was paid, for reward caps. */
+    paymentChannel?: string;
     spentAt?: string;
     spentTime?: string;
     note?: string;
@@ -146,6 +149,10 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
   const amount = typeof body.amount === "number" ? body.amount : NaN;
   if (!Number.isFinite(amount) || amount <= 0) {
     return NextResponse.json({ error: "Valid amount required" }, { status: 400 });
+  }
+
+  if (body.paymentChannel != null && !isPaymentChannel(body.paymentChannel)) {
+    return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
   }
 
   const clientRequestId = parseClientRequestId(body.clientRequestId);
@@ -361,6 +368,7 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     spent_time: spentTime,
     note: body.note ?? "",
     financial_account_id: body.financialAccountId ?? null,
+    ...(body.paymentChannel ? { payment_channel: body.paymentChannel } : {}),
     ...(taxInstalmentId ? { tax_instalment_id: taxInstalmentId } : {}),
   };
   let ledger: ExpenseLedgerPlan | null = null;
