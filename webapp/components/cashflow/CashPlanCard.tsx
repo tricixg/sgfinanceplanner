@@ -181,20 +181,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             defaultOut
             placeholder="250 card bill"
           />
-          <CashTotal label="Left after bills" value={totals.now.afterBills} />
-          <CashLines
-            title="Bills due after payday"
-            lines={plan.now.late}
-            onChange={setLines("now", "late")}
-            {...bt}
-            defaultOut
-            placeholder="80 phone bill"
-          />
-          <CashTotal
-            strong
-            label={totals.now.left < 0 ? `To pay from ${nextMonth}` : "Left over"}
-            value={totals.now.left}
-          />
+          <CashTotal strong label="Left after bills" value={totals.now.left} />
         </div>
 
         <div className="card">
@@ -223,7 +210,7 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
           />
           <CashTotal label="After commitments" value={totals.next.available} />
           <CashLines
-            title="Estimated bills"
+            title="Bills due after payday"
             lines={plan.next.bills}
             onChange={setLines("next", "bills")}
             {...bt}

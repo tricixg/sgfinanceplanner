@@ -20,31 +20,30 @@ function sample(): CashPlan {
       start: 5000,
       lines: parse(["-2000", "+20.5 int", "150 claim"], false),
       bills: parse(["dbs 1500.25", "gxs 30"], true),
-      late: parse(["telco 800", "1200.5 uob"], true),
     },
     next: {
       start: 5200,
       lines: parse(["2000 home", "600", "1000 BT"], true),
-      bills: parse(["400 insurance", "tax 60.45"], true),
-      late: [],
+      bills: parse(["telco 800", "1200.5 uob", "400 insurance", "tax 60.45"], true),
     },
     withBt: [],
   };
 }
 
 describe("cash plan totals", () => {
-  it("carries the after-payday shortfall into next month", () => {
+  it("carries what is left into next month", () => {
     const t = planTotals(sample());
-    expect(t.now).toEqual({ available: 3170.5, afterBills: 1640.25, left: -360.25 });
-    expect(t.next).toEqual({ available: 1239.75, afterBills: 779.3, left: 779.3 });
+    expect(t.now).toEqual({ available: 3170.5, left: 1640.25 });
+    expect(t.next).toEqual({ available: 3240.25, left: 779.3 });
   });
 
-  it("carries a surplus too, and skips unticked lines", () => {
+  it("carries a shortfall too, and skips unticked lines", () => {
     const p = sample();
-    p.now.late[1]!.on = false;
+    p.now.start = 3000;
+    p.next.bills[1]!.on = false;
     const t = planTotals(p);
-    expect(t.now.left).toBe(840.25);
-    expect(t.next.left).toBe(1979.8);
+    expect(t.now.left).toBe(-359.75);
+    expect(t.next.left).toBe(-20.2);
   });
 });
 
@@ -68,7 +67,7 @@ describe("parseLine", () => {
 });
 
 describe("startNextMonth", () => {
-  it("keeps the forecast, moves late bills in and repeats commitments", () => {
+  it("keeps the forecast, moves the bills in and repeats commitments", () => {
     const p = sample();
     const rolled = startNextMonth(p);
     expect(rolled.ym).toBe("2027-01");
@@ -101,11 +100,12 @@ describe("card bills", () => {
       ],
     };
     const once = withCardBills(sample(), cards, payday, following);
-    once.now.late.find((l) => l.cardKey === "b")!.on = false;
+    once.next.bills.find((l) => l.cardKey === "b")!.on = false;
     const p = withCardBills(once, cards, payday, following);
     expect(p.now.bills.map((l) => l.label)).toEqual(["dbs", "gxs", "A"]);
-    expect(p.now.late.map((l) => [l.label, l.on])).toEqual([["telco", true], ["uob", true], ["B", false]]);
-    expect(p.next.bills.map((l) => l.label)).toEqual(["insurance", "tax", "C"]);
+    expect(p.next.bills.map((l) => [l.label, l.on])).toEqual([
+      ["telco", true], ["uob", true], ["insurance", true], ["tax", true], ["B", false], ["C", true],
+    ]);
   });
 
   it("moves to next month's payday from payday itself, and clamps short months", () => {

@@ -61,10 +61,10 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 
 **Purpose:** Two running lists, followed by the single-month money in vs out overview.
 
-- **This month** — cash now, plus or minus expected claims and money set aside, less bills due before payday, less bills due after payday. **Next month** — pay, plus or minus what the first list ends on, less commitments, less estimated bills.
-- Bills due after payday use up what is left this month first; the shortfall (or surplus) carries into next month automatically.
+- **This month** — cash now, plus or minus expected claims and money set aside, less bills due before payday. **Next month** — pay, plus or minus what the first list ends on, less commitments, less bills due after payday.
+- What is left this month (or the shortfall) carries into next month automatically.
 - Lines are typed as `+50 dinner claim` or `phone 80.50`; several lines can be pasted at once. Unticked lines are left out of the sums.
-- Card bills are live, not typed: each unpaid statement uses the statement due keyed in on Credit Cards (after cashback, less payments and any balance transfer) and goes before or after payday by due date. Open cycles due before the following payday show as next month's "spent so far". They can be unticked, not edited. A card with a linked 0% balance transfer has an "Exclude balance transfer" tick (on by default, remembered per card).
+- Card bills are live, not typed: each unpaid statement uses the statement due keyed in on Credit Cards (after cashback, less payments and any balance transfer) and goes in this month (due before payday) or next month (after) by due date. Open cycles due before the following payday show as next month's "spent so far". They can be unticked, not edited. A card with a linked 0% balance transfer has an "Exclude balance transfer" tick (on by default, remembered per card).
 - **Start <month>** rolls the lists forward after payday, keeping the pay and outgoing commitments for the month after.
 
 | Layer | Location |

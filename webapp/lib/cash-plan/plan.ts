@@ -6,8 +6,7 @@ import { roundMoney } from "@/lib/cards/interest-accrual";
  * month's bills are paid, and what is left of the next pay. Stored in
  * `dashboard_state.data.prefs.cashPlan`.
  *
- * Bills due after payday ("late") are paid from what is left this month first; whatever that
- * does not cover (or any surplus) is carried into next month.
+ * What is left this month carries into next month, which also holds the bills due after payday.
  */
 export type CashLine = {
   id: string;
@@ -24,14 +23,13 @@ export type CashLine = {
   bt?: number;
 };
 
-export type LineGroup = "lines" | "bills" | "late";
+export type LineGroup = "lines" | "bills";
 
 export type CashSheet = {
   /** This month: cash in hand. Next month: expected pay. */
   start: number;
   lines: CashLine[];
   bills: CashLine[];
-  late: CashLine[];
 };
 
 export type CashPlan = {
@@ -45,7 +43,7 @@ export type CashPlan = {
 
 export type SheetKey = "now" | "next";
 
-const GROUPS: readonly LineGroup[] = ["lines", "bills", "late"];
+const GROUPS: readonly LineGroup[] = ["lines", "bills"];
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -55,7 +53,7 @@ const money = (v: unknown): number => {
 };
 
 function emptySheet(start = 0): CashSheet {
-  return { start, lines: [], bills: [], late: [] };
+  return { start, lines: [], bills: [] };
 }
 
 export function defaultCashPlan(ym: string, takeHome: number): CashPlan {
@@ -108,16 +106,13 @@ export function sumLines(lines: readonly CashLine[]): number {
 export type SheetTotals = {
   /** Start + lines (+ carried). */
   available: number;
-  /** After the bills due before payday. */
-  afterBills: number;
-  /** After every bill. */
+  /** After the bills. */
   left: number;
 };
 
 export function sheetTotals(sheet: CashSheet, carried = 0): SheetTotals {
   const available = roundMoney(sheet.start + carried + sumLines(sheet.lines));
-  const afterBills = roundMoney(available + sumLines(sheet.bills));
-  return { available, afterBills, left: roundMoney(afterBills + sumLines(sheet.late)) };
+  return { available, left: roundMoney(available + sumLines(sheet.bills)) };
 }
 
 export function planTotals(plan: CashPlan): Record<SheetKey, SheetTotals> {
@@ -161,8 +156,8 @@ export type CardDue = {
 
 /**
  * The plan with its card lines brought up to date with the current card amounts, placed by due date: before
- * payday → this month's bills; after it → "late" for a statement already issued, or next
- * month's bills for one that is still an estimate and due before the following payday.
+ * payday → this month's bills; after it → next month's (an estimate only if it is due before
+ * the following payday).
  * Lines typed by hand are never touched; a line that was unticked stays unticked.
  */
 export function withCardBills(
@@ -194,7 +189,7 @@ export function withCardBills(
   });
   for (const c of cards.issued) {
     if (c.due < payday) now.bills.push(toLine("now", c));
-    else now.late.push(toLine("now", c));
+    else next.bills.push(toLine("next", c));
   }
   for (const c of cards.estimated) {
     if (c.due < payday) now.bills.push(toLine("now", c));
@@ -204,15 +199,13 @@ export function withCardBills(
 }
 
 /**
- * Payday has come: next month's list becomes this month's. Cash is what was left before the
- * after-payday bills plus the new pay, and those bills move into this month's bills, so the
- * amount left is the same as it was forecast. Card bills already taken off the cash stay as
+ * Payday has come: next month's list becomes this month's. Cash is what was left plus the new
+ * pay, so the amount left is the same as it was forecast. Card bills already taken off the cash stay as
  * unticked lines, so one whose payment isn't recorded yet is not counted twice. The new next
  * month repeats the pay and the outgoing commitments; its bills start empty.
  */
 export function startNextMonth(plan: CashPlan): CashPlan {
-  const { afterBills } = sheetTotals(plan.now);
-  const start = roundMoney(afterBills + plan.next.start);
+  const start = roundMoney(sheetTotals(plan.now).left + plan.next.start);
   const shortfall = Math.max(0, roundMoney(-start));
   return {
     ...plan,
@@ -227,10 +220,8 @@ export function startNextMonth(plan: CashPlan): CashPlan {
       ],
       bills: [
         ...plan.now.bills.filter((l) => l.cardKey).map((l) => ({ ...l, on: false })),
-        ...plan.now.late.filter((l) => l.on || l.cardKey),
         ...plan.next.bills,
       ],
-      late: [],
     },
     next: {
       ...emptySheet(plan.next.start),
