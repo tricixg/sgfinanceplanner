@@ -5,6 +5,8 @@ import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { CategoryBudgetSummary } from "@/lib/expenses/budget-summary";
 import { fmt2 } from "@/lib/finance/helpers";
 import { PayFromAccountSelect } from "@/components/expenses/PayFromAccountSelect";
+import { PaymentChannelSelect } from "@/components/expenses/PaymentChannelSelect";
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import { expenseEntrySourceLabel } from "@/lib/expenses/entry-source";
 import type { FinancialAccount } from "@/lib/transactions/types";
 import { DecimalTextInput } from "@/components/DecimalInput";
@@ -21,6 +23,7 @@ type Props = {
     spentTime?: string;
     note: string;
     financialAccountId?: string;
+    paymentChannel?: PaymentChannel;
   }) => Promise<void>;
   onDeleteExpense: (id: string) => Promise<void>;
 };
@@ -47,6 +50,9 @@ export function ZeroBudgetCategoryItem({
   const [note, setNote] = useState("");
   const [spentAtInput, setSpentAtInput] = useState(sgtNowInputDateTime());
   const [financialAccountId, setFinancialAccountId] = useState("");
+  const [paymentChannel, setPaymentChannel] = useState<PaymentChannel | null>(null);
+  const paysByCard =
+    financialAccounts?.find((a) => a.id === financialAccountId)?.accountType === "credit_card";
   const [saving, setSaving] = useState(false);
 
   const rows = [
@@ -83,7 +89,9 @@ export function ZeroBudgetCategoryItem({
         spentTime,
         note,
         financialAccountId: financialAccountId || undefined,
+        paymentChannel: (paysByCard && paymentChannel) || undefined,
       });
+      setPaymentChannel(null);
       setAmount("");
       setNote("");
     } finally {
@@ -123,6 +131,12 @@ export function ZeroBudgetCategoryItem({
             onChange={setFinancialAccountId}
             accounts={financialAccounts}
           />
+          {paysByCard ? (
+            <label className="zero-budget-item-channel">
+              Payment type
+              <PaymentChannelSelect value={paymentChannel} onChange={setPaymentChannel} />
+            </label>
+          ) : null}
           <button type="submit" className="btn ghost sm" disabled={saving}>
             {saving ? "…" : "Add"}
           </button>

@@ -4,6 +4,8 @@
  * Sources: bank product pages, MoneySense / SingSaver summaries (2025–2026).
  */
 
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
+
 export type SpendCategory =
   | "general"
   | "dining"
@@ -26,6 +28,26 @@ export type CardRewardRule = {
   cashbackPct?: number;
 };
 
+/** Spend that shares one bonus cap. */
+export type RewardCapBucket = {
+  id: string;
+  label: string;
+  channels: PaymentChannel[];
+  /** Spend (SGD) per cycle that earns the bonus rate. */
+  spendCap: number;
+  /** Cashback cards only: shows the cap in dollars earned too. */
+  cashbackPct?: number;
+};
+
+/** Numeric caps for the tracker on the Credit Cards page. */
+export type CardCapProgram = {
+  /** When the bank resets the cap: the 1st, or the day after the card's statement day. */
+  cycle: "calendar" | "statement";
+  /** Total card spend per cycle needed to earn the bonus rate at all. */
+  minSpend?: number;
+  buckets: RewardCapBucket[];
+};
+
 export type CardCatalogEntry = {
   id: string;
   bank: string;
@@ -33,6 +55,7 @@ export type CardCatalogEntry = {
   rewardType: CardRewardType;
   headline: string;
   rules: CardRewardRule[];
+  caps?: CardCapProgram;
   notes?: string;
 };
 
@@ -128,6 +151,10 @@ const CATALOG: CardCatalogEntry[] = [
       r("foreign", "1.2 mpd offline overseas", { milesPerDollar: 1.2 }),
       r("general", "0.4 mpd offline local", { milesPerDollar: 0.4 }),
     ],
+    caps: {
+      cycle: "calendar",
+      buckets: [{ id: "online", label: "Online", channels: ["online"], spendCap: 1000 }],
+    },
     notes:
       "DBS Points transfer 1:2 to KrisFlyer / Asia Miles etc. Excess online spend above cap earns 0.4 mpd.",
   },
@@ -161,6 +188,13 @@ const CATALOG: CardCatalogEntry[] = [
       }),
       r("general", "0.4 mpd other (incl. physical card taps)", { milesPerDollar: 0.4 }),
     ],
+    caps: {
+      cycle: "calendar",
+      buckets: [
+        { id: "contactless", label: "Contactless", channels: ["contactless"], spendCap: 600 },
+        { id: "online", label: "Online", channels: ["online"], spendCap: 600 },
+      ],
+    },
     notes:
       "Formerly UOB Preferred Platinum Visa (renamed Mar 2026). Separate $600 caps per category from Oct 2025. UNI$ → KrisFlyer.",
   },
@@ -186,6 +220,20 @@ const CATALOG: CardCatalogEntry[] = [
         cap: "$20/mo",
       }),
     ],
+    caps: {
+      cycle: "statement",
+      minSpend: 800,
+      buckets: [
+        {
+          id: "contactless-online",
+          label: "Contactless + online",
+          channels: ["contactless", "online"],
+          // $30 cashback at 10%.
+          spendCap: 300,
+          cashbackPct: 10,
+        },
+      ],
+    },
     notes:
       "Visa Signature card. 12% on Singtel/GOMO bills on recurring charge (cap $30/mo). Below $800 min spend, all spend earns 0.3%. Total cap $80/mo.",
   },

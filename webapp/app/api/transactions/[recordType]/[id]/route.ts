@@ -7,6 +7,7 @@ import { updateBudgetTransaction } from "@/lib/budget/transactions";
 import {
   getSavingsTransactionById,
 } from "@/lib/savings/ledger";
+import { isPaymentChannel } from "@/lib/expenses/payment-channel";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import { budgetLinePatchForCategoryEdit } from "@/lib/expenses/budget-line-link";
 import { deleteTransactionWithLedger } from "@/lib/transactions/actions";
@@ -58,9 +59,13 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
   const supabase = await createAuthedSupabaseClient();
 
   if (recordType === "expense") {
+    if (body.paymentChannel != null && !isPaymentChannel(body.paymentChannel)) {
+      return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
+    }
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (typeof body.category === "string") patch.category = body.category;
     if (typeof body.note === "string") patch.note = body.note;
+    if (body.paymentChannel !== undefined) patch.payment_channel = body.paymentChannel;
     const spentAt = toYmdOrNull(body.spentAt);
     if (spentAt) patch.spent_at = spentAt;
     const spentTime = toTimeOrNull(body.spentTime);

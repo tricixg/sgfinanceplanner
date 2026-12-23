@@ -107,6 +107,7 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "Invalid actualAmount",
   "Invalid benefit",
   "Invalid budget category",
+  "Invalid payment type",
   "Invalid clientRequestId",
   "Invalid cash account",
   "Invalid cashback amount",

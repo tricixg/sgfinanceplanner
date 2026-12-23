@@ -259,6 +259,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - **Open cycle** — spending in the current period (from expenses paid with that card)
 - **Statements** — last closed cycle: statement amount you enter from the bank, **tracked** vs **untracked** spend, minimum due, pay / undo pay
 - **Card list** — rewards info and Singapore catalog advisor (“which card for this purchase?”)
+- **Reward caps** — how much bonus spend is left this cycle, and days left. Pick a **Payment type** when you add an expense paid by card; Apple Pay taps count as contactless
 
 **Typical use:**
 

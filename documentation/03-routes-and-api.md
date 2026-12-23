@@ -130,6 +130,7 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | POST | `/api/credit-cards/statements/[id]/pay` | `app/api/credit-cards/statements/[id]/pay/route.ts` | `recordCardStatementPayment` |
 | DELETE | `/api/credit-cards/statements/[id]/pay` | same | `undoCardStatementPayment` |
 | GET | `/api/credit-cards/calendar` | `app/api/credit-cards/calendar/route.ts` | Calendar amounts for This Month |
+| GET | `/api/credit-cards/reward-caps` | `app/api/credit-cards/reward-caps/route.ts` | `loadCardCaps` |
 
 ### Investments
 

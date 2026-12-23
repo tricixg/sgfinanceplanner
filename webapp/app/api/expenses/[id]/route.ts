@@ -2,6 +2,7 @@ import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { budgetLinePatchForCategoryEdit } from "@/lib/expenses/budget-line-link";
+import { isPaymentChannel } from "@/lib/expenses/payment-channel";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import { deleteExpenseWithLedger, isExpenseDeleteBlocked } from "@/lib/expenses/expense-write";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
@@ -20,11 +21,21 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
   const { user } = auth;
   const { id } = await params;
 
-  let body: { amount?: number; category?: string; spentAt?: string; note?: string };
+  let body: {
+    amount?: number;
+    category?: string;
+    spentAt?: string;
+    note?: string;
+    paymentChannel?: string | null;
+  };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  if (body.paymentChannel != null && !isPaymentChannel(body.paymentChannel)) {
+    return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
   }
 
   const patch: Record<string, unknown> = {
@@ -34,6 +45,7 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
   if (typeof body.category === "string") patch.category = body.category;
   if (typeof body.spentAt === "string") patch.spent_at = body.spentAt.slice(0, 10);
   if (typeof body.note === "string") patch.note = body.note;
+  if (body.paymentChannel !== undefined) patch.payment_channel = body.paymentChannel;
 
   const supabase = await createAuthedSupabaseClient();
   if (typeof body.category === "string") {

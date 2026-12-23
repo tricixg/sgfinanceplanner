@@ -10,6 +10,7 @@ import { useOutstandingCardStatements } from "@/hooks/useOutstandingCardStatemen
 import { isSystemIncomeSlug } from "@/lib/income/types";
 import { fmtSigned2, fmt2 } from "@/lib/finance/helpers";
 import { fetchJson } from "@/lib/fetch-json";
+import { PaymentChannelSelect } from "@/components/expenses/PaymentChannelSelect";
 import { DecimalTextInput } from "@/components/DecimalInput";
 import { fmtCardDate } from "@/components/credit-cards/card-ui";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
@@ -69,6 +70,7 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
   const [financialAccountId, setFinancialAccountId] = useState(
     tx.financialAccountId ?? ""
   );
+  const [paymentChannel, setPaymentChannel] = useState(tx.paymentChannel ?? null);
   const [reimburseCategoryId, setReimburseCategoryId] = useState("");
   const [benefitId, setBenefitId] = useState("");
   const [benefitClaimDate, setBenefitClaimDate] = useState(toDateInput(tx));
@@ -81,6 +83,9 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
   const route = `/api/transactions/${tx.recordType}/${tx.id}`;
   const canEditAmount = tx.recordType === "budget";
   const canEditCategory = tx.recordType !== "savings";
+  const canEditChannel =
+    tx.recordType === "expense" &&
+    accounts.find((a) => a.id === tx.financialAccountId)?.accountType === "credit_card";
   const canEditTime = true;
   const canReimburse = true;
 
@@ -139,6 +144,9 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
         note,
       };
       if (canEditCategory) body.category = category;
+      if (canEditChannel && paymentChannel !== (tx.paymentChannel ?? null)) {
+        body.paymentChannel = paymentChannel;
+      }
       if (canEditAmount) body.amount = Number(amount || 0);
 
       if (tx.recordType === "savings") {
@@ -257,6 +265,12 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
               />
+            </label>
+          ) : null}
+          {canEditChannel ? (
+            <label>
+              Payment type (for reward caps)
+              <PaymentChannelSelect value={paymentChannel} onChange={setPaymentChannel} />
             </label>
           ) : null}
           <label>

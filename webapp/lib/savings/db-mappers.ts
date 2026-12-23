@@ -1,3 +1,4 @@
+import { isPaymentChannel } from "@/lib/expenses/payment-channel";
 import {
   DEFAULT_EXPENSE_ENTRY_SOURCE,
   parseExpenseEntrySource,
@@ -114,6 +115,7 @@ export function mapExpense(row: Record<string, unknown>): Expense {
     financialAccountId: row.financial_account_id
       ? String(row.financial_account_id)
       : null,
+    paymentChannel: isPaymentChannel(row.payment_channel) ? row.payment_channel : null,
     spentAt: String(row.spent_at),
     spentTime: row.spent_time != null ? String(row.spent_time).slice(0, 8) : null,
     note: String(row.note ?? ""),

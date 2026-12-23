@@ -6,6 +6,7 @@ import {
 } from "@/lib/savings/format-transaction-when";
 import { isoInstantToSgtSortAt, sgtSpentAtToIso } from "@/lib/time/sgt";
 import { expenseEntrySourceLabel } from "@/lib/expenses/entry-source";
+import { effectivePaymentChannel } from "@/lib/expenses/payment-channel";
 import type { Expense } from "@/lib/savings/types";
 import type { BudgetTransactionType, UnifiedTransaction } from "@/lib/transactions/types";
 import { UNCATEGORIZED_CATEGORY_FILTER } from "@/lib/transactions/types";
@@ -75,6 +76,7 @@ export function expenseToUnified(expense: ExpenseForTransaction): UnifiedTransac
     savingsKind: null,
     reimbursedAmount: 0,
     financialAccountId: expense.financialAccountId,
+    paymentChannel: effectivePaymentChannel(expense),
     savingsAccountId: null,
     poolId: null,
     goalId: null,

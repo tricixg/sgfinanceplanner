@@ -1,3 +1,4 @@
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { SavingsTransactionKind } from "@/lib/savings/types";
 
 export const UNCATEGORIZED_CATEGORY_FILTER = "__uncategorized__";
@@ -65,6 +66,8 @@ export type UnifiedTransaction = {
   /** Sum of linked reimbursement deposits/income for this record (expense/budget only). */
   reimbursedAmount: number;
   financialAccountId?: string | null;
+  /** Expense records: how it was paid (Apple Pay taps default to contactless). */
+  paymentChannel?: PaymentChannel | null;
   savingsAccountId?: string | null;
   poolId?: string | null;
   goalId?: string | null;

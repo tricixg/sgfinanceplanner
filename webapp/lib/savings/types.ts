@@ -1,3 +1,4 @@
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { ExpenseEntrySource } from "@/lib/expenses/entry-source";
 
 /** Personal cash jar (user_savings_accounts) — managed on Cash Accounts tab. */
@@ -142,6 +143,8 @@ export type Expense = {
   taxInstalmentId?: string | null;
   fundId: string | null;
   financialAccountId: string | null;
+  /** How a card expense was paid, as set by the user (see effectivePaymentChannel). */
+  paymentChannel?: PaymentChannel | null;
   spentAt: string;
   spentTime?: string | null;
   note: string;
