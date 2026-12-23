@@ -117,14 +117,22 @@ describe("card bills", () => {
     expect(listPaydays("2027-01", 31)).toEqual(["2027-02-28", "2027-03-31"]);
   });
 
-  it("uses what is still owed on the keyed-in statement, less a balance transfer", () => {
+  it("uses the statement due, or the tracked new spend when the card has a balance transfer", () => {
     const statement = {
       id: "s", creditCardKey: "k", cardName: "K", statementCloseDate: "2026-11-28",
-      paymentDueDate: "2026-12-20", outstandingBalance: 300.5, balanceTransferPortion: 100,
+      paymentDueDate: "2026-12-20", outstandingBalance: 5300.5, balanceTransferPortion: 0,
+      trackedAmount: 280, amountPaid: 0,
     };
     expect(issuedDues([statement])).toEqual([
-      { cardKey: "statement:k:2026-11-28", label: "K · due 20 Dec", amount: 200.5, due: "2026-12-20" },
+      { cardKey: "statement:k:2026-11-28", label: "K · due 20 Dec", amount: 5300.5, due: "2026-12-20" },
     ]);
+    const bt = { ...statement, balanceTransferPortion: 4900 };
+    expect(issuedDues([bt])[0]!.amount).toBe(280);
+    // The transfer itself logged as spend is not new spend; payments come off.
+    expect(
+      issuedDues([{ ...bt, trackedAmount: 5280, balanceTransferSpend: 5000, amountPaid: 80 }])[0]!.amount
+    ).toBe(200);
+    expect(issuedDues([{ ...bt, trackedAmount: 0 }])).toEqual([]);
   });
 
   it("leaves out a balance transfer, and a card with nothing else on it", () => {

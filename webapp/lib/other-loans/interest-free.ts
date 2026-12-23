@@ -111,22 +111,6 @@ export async function loadBalanceTransferInterestExclusion(
   return { principalExclusion, financeChargeByDay };
 }
 
-/** Sum BT outstanding on a card that is still within the 0% / promo period. */
-export async function interestFreeBalanceTransferPrincipal(
-  supabase: SupabaseClient,
-  userId: string,
-  creditCardUuid: string,
-  asOfDate: string = sgtTodayYmd()
-): Promise<number> {
-  const { principalExclusion } = await loadBalanceTransferInterestExclusion(
-    supabase,
-    userId,
-    creditCardUuid,
-    asOfDate
-  );
-  return principalExclusion;
-}
-
 export function subtractBtFinanceChargesFromDailySpend(
   dailySpend: DailySpendMap,
   financeChargeByDay: DailySpendMap
