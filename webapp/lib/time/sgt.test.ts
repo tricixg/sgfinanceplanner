@@ -7,6 +7,10 @@ import {
   sgtSpentAtToIso,
   sgtTodayYmd,
   sgtYmdDaysAgo,
+  sgtDayStartIso,
+  sgtNextDayStartIso,
+  sgtYmdOfStored,
+  sgtYmOfStored,
 } from "@/lib/time/sgt";
 
 describe("SGT time helpers", () => {
@@ -44,3 +48,39 @@ describe("SGT time helpers", () => {
   });
 });
 
+
+// FIN-04: income months and tax years are Singapore months, not UTC months.
+describe("Singapore month of a stored value", () => {
+  it.each([
+    // 00:00, 07:59 and 08:00 SGT on 1 Aug 2026, stored in UTC.
+    ["2026-07-31T16:00:00Z", "2026-08-01"],
+    ["2026-07-31T23:59:00.000Z", "2026-08-01"],
+    ["2026-08-01T00:00:00+00:00", "2026-08-01"],
+    // One second before midnight SGT stays on 31 Jul.
+    ["2026-07-31T15:59:59Z", "2026-07-31"],
+    // Already in SGT.
+    ["2026-08-01T07:00:00+08:00", "2026-08-01"],
+    // A timestamp with no zone is read as UTC, like timestamptz.
+    ["2026-07-31T23:00:00", "2026-08-01"],
+    // 07:00 SGT on New Year's Day is still the new year.
+    ["2026-12-31T23:00:00Z", "2027-01-01"],
+    // A bare calendar date is kept as is.
+    ["2026-08-01", "2026-08-01"],
+  ])("%s is %s in Singapore", (stored, ymd) => {
+    expect(sgtYmdOfStored(stored)).toBe(ymd);
+    expect(sgtYmOfStored(stored)).toBe(ymd.slice(0, 7));
+  });
+
+  it("returns null for values that aren't dates", () => {
+    expect(sgtYmdOfStored("")).toBeNull();
+    expect(sgtYmdOfStored("not a date")).toBeNull();
+    expect(sgtYmOfStored("2026")).toBeNull();
+  });
+
+  it("builds Singapore day bounds for timestamptz filters", () => {
+    expect(sgtDayStartIso("2027-01-01")).toBe("2027-01-01T00:00:00+08:00");
+    expect(sgtNextDayStartIso("2026-12-31")).toBe("2027-01-01T00:00:00+08:00");
+    expect(new Date(sgtDayStartIso("2026-08-01")).toISOString()).toBe("2026-07-31T16:00:00.000Z");
+    expect(() => sgtDayStartIso("2026-8-1")).toThrow();
+  });
+});

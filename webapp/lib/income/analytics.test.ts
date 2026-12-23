@@ -135,3 +135,27 @@ describe("buildIncomeAnalytics", () => {
     ]);
   });
 });
+
+// FIN-04: income analytics months are Singapore months.
+describe("buildIncomeAnalytics months", () => {
+  it("puts a deposit at 07:00 SGT on 1 Aug in August, not July", () => {
+    const analytics = buildIncomeAnalytics({
+      throughYm: "2026-08",
+      months: 2,
+      deposits: [
+        {
+          amount: 5000,
+          occurredAt: "2026-07-31T23:00:00Z",
+          incomeCategoryId: "cat-salary",
+          accountId: "acct-dbs",
+        },
+      ],
+      categories,
+      accounts,
+    });
+    expect(analytics.monthly.map((m) => [m.ym, m.total])).toEqual([
+      ["2026-07", 0],
+      ["2026-08", 5000],
+    ]);
+  });
+});
