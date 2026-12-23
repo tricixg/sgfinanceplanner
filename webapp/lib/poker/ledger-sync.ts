@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
 import { findIncomeCategoryBySlug } from "@/lib/income/load";
-import { applyTransaction } from "@/lib/savings/ledger";
+import { applyTransaction, deleteSavingsTransaction } from "@/lib/savings/ledger";
 import { pokerPlayedAtToLedgerIso } from "@/lib/poker/played-at";
 import { pokerProfitSgd } from "@/lib/fx/convert";
 import { sessionGameLabel } from "@/lib/poker/types";
@@ -86,6 +86,13 @@ export async function createPokerLedger(
   return tx.id;
 }
 
+/**
+ * Undoes a session's ledger entry: restores the cash balance and removes the
+ * ledger row in one database transaction (ledger_delete_savings_transaction).
+ * Earlier this wrote a "Reversal" deposit and then deleted the original row,
+ * which left the reversal row behind, so the account's ledger rows no longer
+ * added up to its balance (DATA-03).
+ */
 export async function reversePokerLedger(
   supabase: SupabaseClient,
   userId: string,
@@ -93,43 +100,15 @@ export async function reversePokerLedger(
 ): Promise<void> {
   if (!session.savingsTransactionId) return;
 
-  const { data: row, error } = await supabase
-    .from("savings_transactions")
-    .select("id, account_id, amount, kind")
-    .eq("id", session.savingsTransactionId)
-    .eq("user_id", userId)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  if (!row) return;
-
-  const accountId = row.account_id ? String(row.account_id) : null;
-  if (!accountId) return;
-
-  const originalAmount = Number(row.amount ?? 0);
-  const restoreAmount = -originalAmount;
-  if (restoreAmount === 0) return;
-
-  await applyTransaction(supabase, {
+  const deleted = await deleteSavingsTransaction(
+    supabase,
     userId,
-    accountId,
-    amount: restoreAmount,
-    kind: "deposit",
-    occurredAt: new Date().toISOString(),
-    note: `Reversal: ${pokerLedgerNote(session)}`,
-  });
+    session.savingsTransactionId
+  );
 
-  const { error: delErr } = await supabase
-    .from("savings_transactions")
-    .delete()
-    .eq("id", row.id)
-    .eq("user_id", userId);
-
-  if (delErr) throw new Error(delErr.message);
-
-  console.info("[poker-ledger] reversed", {
+  console.info(deleted ? "[poker-ledger] reversed" : "[poker-ledger] reverse skipped — row not found", {
     sessionId: session.id,
-    txId: row.id,
+    txId: session.savingsTransactionId,
   });
 }
 
