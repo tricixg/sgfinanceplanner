@@ -523,6 +523,43 @@ export async function reverseStatementCreditByLedgerRecord(
 }
 
 /**
+ * Interest as of today for each card statement credit that came from one of
+ * these reimbursement ledger rows, keyed by credit id: what
+ * card_statement_reverse_credit needs when a reimbursement is deleted inside a
+ * database function (transaction_delete_with_reimbursements, migration 100).
+ */
+export async function interestForReimbursementCredits(
+  supabase: SupabaseClient,
+  userId: string,
+  ledgerRecords: { recordType: "savings" | "budget"; recordId: string }[]
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  if (ledgerRecords.length === 0) return out;
+  const byStatement = new Map<string, string[]>();
+  for (const type of ["savings", "budget"] as const) {
+    const ids = ledgerRecords.filter((r) => r.recordType === type).map((r) => r.recordId);
+    if (ids.length === 0) continue;
+    const { data, error } = await supabase
+      .from("card_statement_credits")
+      .select("id, card_statement_id")
+      .eq("user_id", userId)
+      .eq("source_record_type", type)
+      .in("source_record_id", ids);
+    if (error) throw new Error(error.message);
+    for (const c of data ?? []) {
+      const sid = String(c.card_statement_id);
+      byStatement.set(sid, [...(byStatement.get(sid) ?? []), String(c.id)]);
+    }
+  }
+  for (const [statementId, creditIds] of byStatement) {
+    const card = await resolveCardForStatement(supabase, userId, statementId);
+    const { interest } = await loadStatementWithInterest(supabase, userId, card, statementId);
+    for (const id of creditIds) out[id] = interest;
+  }
+  return out;
+}
+
+/**
  * Undo a statement payment: cash back, the balance-transfer loans back by exactly
  * what the payment took off them, the statement back. `paymentSavingsTransactionId`
  * (the statement's link the user saw) pins which payment; without it, the latest.
