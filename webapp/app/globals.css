@@ -1544,13 +1544,6 @@ tr.computed-row td {
   font-size: 11px;
   color: var(--muted);
 }
-.this-month-cashflow-detail-row td {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.this-month-cashflow-detail-row td:nth-child(3) {
-  padding-left: 22px;
-}
 .this-month-cashflow-row-excluded td {
   opacity: 0.45;
 }

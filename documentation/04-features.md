@@ -59,7 +59,7 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 
 ### This Month Cashflow (`/this-month-cashflow`)
 
-**Purpose:** Two running lists, followed by the single-month money in vs out overview.
+**Purpose:** Two running lists: what is left of this month's cash after bills, and of next month's pay.
 
 - **This month** — cash now, plus or minus expected claims and money set aside, less bills due before payday. **Next month** — pay, plus or minus what the first list ends on, less commitments, less bills due after payday.
 - What is left this month (or the shortfall) carries into next month automatically.
@@ -70,8 +70,8 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 | Layer | Location |
 |-------|----------|
 | UI | [TabThisMonthCashflow.tsx](../webapp/components/tabs/TabThisMonthCashflow.tsx), [CashPlanCard.tsx](../webapp/components/cashflow/CashPlanCard.tsx) |
-| APIs | `/api/state` (PATCH, `prefs.cashPlan`), `/api/accounts`, `/api/credit-cards/statements`, `/api/recurring-subscriptions`, profile/budget via `useAppData` |
-| lib | [webapp/lib/cash-plan/plan.ts](../webapp/lib/cash-plan/plan.ts), [card-dues.ts](../webapp/lib/cash-plan/card-dues.ts), [webapp/lib/finance/cashflow.ts](../webapp/lib/finance/cashflow.ts) |
+| APIs | `/api/state` (PATCH, `prefs.cashPlan`), `/api/accounts`, `/api/credit-cards/statements`, profile via `useAppData` |
+| lib | [webapp/lib/cash-plan/plan.ts](../webapp/lib/cash-plan/plan.ts), [card-dues.ts](../webapp/lib/cash-plan/card-dues.ts) |
 
 ---
 
