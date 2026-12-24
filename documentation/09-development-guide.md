@@ -30,7 +30,9 @@ Full user-facing steps: [webapp/README.md](../webapp/README.md).
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Anon key for client + RLS |
 | `NEXT_PUBLIC_SITE_URL` | Production | Magic link redirect base |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional (required for the month-end job) | Admin routes, dev bypass, `/api/cron/month-end` |
-| `CRON_SECRET` | Required for the month-end job | Random secret; Vercel Cron sends it as `Authorization: Bearer …`. Unset = the job refuses to run |
+| `CRON_SECRET` | Required for the month-end job | Random secret; Vercel Cron sends it as `Authorization: Bearer …`. Unset = the job refuses to run. Also guards `POST /api/ops/alert-test` |
+| `ALERT_TELEGRAM_CHAT_ID` | Optional (turns alerts on) | Telegram chat that receives server-error alerts through the app's bot (needs `TELEGRAM_BOT_TOKEN`). See [Error tracking](#error-tracking) |
+| `MONTH_END_HEARTBEAT_URL` | Optional | https ping URL from a cron-monitoring service; the month-end job pings it each run and `<url>/fail` on failure. See [Month-end job](#month-end-job) |
 | `NEXT_PUBLIC_APP_TITLE` etc. | Optional | Branding ([config.ts](../webapp/lib/config.ts)) |
 | `AUTH_BYPASS_DEV` | Local only | Skip login |
 | `DEV_USER_ID` / `DEV_USER_EMAIL` | With bypass | Impersonate user |
@@ -86,12 +88,12 @@ If you'd rather not use the CLI this time: run `069_…` to `074_…` in the SQL
 
 ### Routine for each new migration
 
-1. Add `NNN_snake_case.sql` with the next free number (recheck `main` before merging; renumber on a clash). Make it re-runnable and additive, and document it in 05.
+1. Add `NNN_snake_case.sql` with the next free number (recheck `main` before merging; renumber on a clash). Make it re-runnable and additive, with a `-- Rollback:` comment, and document it in 05. Removals wait for a later, marked contract step: see [13-database-changes-and-rollback.md](./13-database-changes-and-rollback.md).
 2. CI checks naming/ordering/no gaps and re-runs every file from 069 on (`supabase/tests/migrations.test.ts`); the `database` job runs the SQL tests on real Postgres.
-3. **Before merging code that needs it:** `db push --dry-run`, then `db push` (as above).
+3. **Before merging code that needs it:** back up, rehearse on a copy (`supabase/scripts/rehearse-migrations.sh`), then `db push --dry-run`, then `db push` (as above).
 4. Merge/deploy. Code that calls a function whose migration hasn't run fails with "The database is missing an update. Run migration 0NN_…" rather than an obscure error.
 
-Rollback: migrations here are additive (new functions, nullable columns, new table), so rolling the code back needs no SQL. There are no down scripts.
+Rollback: migrations here are additive (new functions, nullable columns, new table), so rolling the code back needs no SQL. There are no down scripts. From 100 on a test enforces this (OPS-02); the full routine, including how to rehearse on a copy, is in [13-database-changes-and-rollback.md](./13-database-changes-and-rollback.md).
 
 After a brand-new project's migrations: enable the **Email** provider and set redirect URLs under Authentication → URL configuration.
 
@@ -214,7 +216,7 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:54329/postgres npx vite
 - Set all env vars on Vercel (no dev bypass)
 - Ensure production `/auth/callback` is allowlisted in Supabase
 - Run pending migrations (`supabase db push`, see [Database migrations](#database-migrations)) before deploying code that depends on them
-- Uptime monitoring: `GET /api/health` (no session; 200 healthy, 503 if Supabase is unreachable)
+- Uptime monitoring: point an external uptime monitor at `GET /api/health` (no session; 200 healthy, 503 if Supabase is unreachable)
 - Error logs: see [Error tracking](#error-tracking)
 
 ---
@@ -232,7 +234,7 @@ Technical docs: [documentation/README.md](./README.md)
 
 ## Error tracking
 
-No external service (option B of OPS-002). Every server error the app masks (`apiError` in [lib/api/api-error.ts](../webapp/lib/api/api-error.ts)) and every uncaught server error ([webapp/instrumentation.ts](../webapp/instrumentation.ts), Next's `onRequestError`) is written to the Vercel function logs as **one JSON line**:
+No error-tracking service (option B of OPS-002). Every server error the app masks (`apiError` in [lib/api/api-error.ts](../webapp/lib/api/api-error.ts)) and every uncaught server error ([webapp/instrumentation.ts](../webapp/instrumentation.ts), Next's `onRequestError`) is written to the Vercel function logs as **one JSON line**:
 
 ```json
 {"level":"error","event":"server_error","time":"…","scope":"api/expenses","message":"duplicate key … ([id], [n])","code":"23505","env":"production"}
@@ -240,7 +242,10 @@ No external service (option B of OPS-002). Every server error the app masks (`ap
 
 - **What's in it:** scope, a scrubbed message, Postgres/Next error code or digest, method, path without its query string, route. **Never** request bodies, headers or cookies. Emails, ids, tokens and numbers (amounts, balances) in the message are replaced by `[email]`, `[id]`, `[token]`, `[n]` ([lib/observability/server-error.ts](../webapp/lib/observability/server-error.ts)).
 - **Finding them:** in the Vercel project's logs, search for `"event":"server_error"` (add `"scope":"api/expenses"` to narrow it down).
-- **Alerting:** set up an alert on that search if your Vercel plan offers log alerts, or add a log drain to a log service and alert there. What's available depends on the plan; check Vercel's current docs.
+- **Alerts (OPS-01):** with `TELEGRAM_BOT_TOKEN` and `ALERT_TELEGRAM_CHAT_ID` set, each such line is also sent as a Telegram message from the app's bot ([lib/observability/alerts.ts](../webapp/lib/observability/alerts.ts)). The message holds only the scrubbed fields above (where, what, code, method and path, request ref). The same error is sent at most once per 10 minutes and at most 20 alerts an hour per server instance; a failed send only writes a warning. Sending runs after the response (Next's `after()`), so it never slows a request.
+  - **Chat id:** your own chat with the bot. Once your account is linked on the Me tab, `select telegram_chat_id from telegram_links;` in the SQL editor shows it.
+  - **Check it works:** `curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/ops/alert-test` raises a harmless test error and answers `{"ok":true,"alert":"sent"}` (or `not_configured`, `throttled` within 10 minutes of the last test, `failed`). You should get the Telegram message within seconds.
+- **Uptime:** an external monitor on `GET /api/health` catches the app or Supabase being down, which no in-app alert can report.
 - User-facing messages (validation, "Insufficient balance", …) are not errors and aren't logged this way.
 - If you later want issue grouping (repeats folded into one issue, alert once per new issue, regressions flagged), that's option A: Sentry with the same scrubbing.
 
@@ -257,3 +262,8 @@ Nothing is written for a user whose data fails to load. Setup: set `SUPABASE_SER
 in Vercel. To test: `curl -H "Authorization: Bearer $CRON_SECRET" "https://<app>/api/cron/month-end?force=1"`
 runs it for the current month on any day; the real run on the last day overwrites that month's rows.
 Vercel Hobby cron fires within the scheduled hour, which still falls on the last day in Singapore.
+
+**Monitoring (OPS-01).**
+
+- If any user fails, the job answers **500** (`ok: false`, with the counts) instead of 200, so Vercel's cron log shows the run as failed, and it writes a `server_error` line (scope `cron/month-end`), which sends a Telegram alert when alerts are on.
+- **Missed runs:** set `MONTH_END_HEARTBEAT_URL` to a ping URL from a cron-monitoring service. Every authorised run pings it, including the 28th–30th when the job only skips, and a failed run pings `<url>/fail` instead. In the service, set the expected schedule to `30 15 28-31 * *` (UTC) with a grace period of about an hour (Hobby cron can fire late within the hour). If Vercel Cron stops firing, or `CRON_SECRET` is missing or wrong, no ping arrives and the service alerts you. The URL must be https; it is never logged. Healthchecks.io ping URLs accept `/fail`; check your service's docs for its failure signal.

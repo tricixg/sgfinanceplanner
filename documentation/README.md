@@ -23,6 +23,7 @@ Technical reference for the **webapp** (`webapp/`): architecture, routes, featur
 | **Expenses, ledgers, transaction history** | [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md) |
 | **Credit cards & statements** | [07-credit-cards-and-statements.md](./07-credit-cards-and-statements.md) |
 | **Auth & security** | [08-authentication-and-security.md](./08-authentication-and-security.md) |
+| **Changing the database safely / rolling back** | [13-database-changes-and-rollback.md](./13-database-changes-and-rollback.md) |
 
 ## Contents
 
@@ -38,6 +39,7 @@ Technical reference for the **webapp** (`webapp/`): architecture, routes, featur
 | [08-authentication-and-security.md](./08-authentication-and-security.md) | Magic link, middleware, RLS, env vars |
 | [09-development-guide.md](./09-development-guide.md) | Setup, scripts, conventions, adding features |
 | [09-telegram-bot-setup.md](./09-telegram-bot-setup.md) | Telegram bot: BotFather, webhook, account linking |
+| [13-database-changes-and-rollback.md](./13-database-changes-and-rollback.md) | Add-first migrations, release order, rehearsing on a copy, rollback |
 | [10-design-system.md](./10-design-system.md) | Design tokens, layout breakpoints, shared UI components |
 | [11-fire-planner.md](./11-fire-planner.md) | FIRE Planner: Singapore rules and sources, formulas, CPF/SRS model, data hierarchy, limitations |
 | [12-apple-pay-logging.md](./12-apple-pay-logging.md) | iPhone Apple Pay taps to expenses: shortcut, Edge Function, per-user keys, limits |
