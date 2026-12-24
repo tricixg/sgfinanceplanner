@@ -15,7 +15,8 @@
 # The restore follows Supabase's documented CLI restore: roles, schema, then
 # data with triggers off, all in one transaction. Afterwards it recomputes the
 # manifest on the target and compares every table's row count and checksum.
-# It prints names, counts and totals only, never row contents.
+# It prints names and counts, never row contents. Money totals are shown only on
+# your own computer: GitHub's logs for this repository are public.
 
 set -euo pipefail
 umask 077
@@ -85,7 +86,11 @@ psql_t -At -F $'\t' -f "$here/manifest.sql" | LC_ALL=C sort > "$work/manifest.ta
 if cmp -s "$work/manifest.tsv" "$work/manifest.target"; then
   tables=$(grep -c $'^rows\tpublic\\.' "$work/manifest.tsv" || true)
   echo "restore: PASS, all $tables public tables match (row counts and checksums)"
-  grep -E $'^(sum|rows\tauth)' "$work/manifest.tsv" | sed 's/^/  /'
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    echo "  money totals match (not shown, this log is public)"
+  else
+    grep -E $'^(sum|rows\tauth)' "$work/manifest.tsv" | sed 's/^/  /'
+  fi
   exit 0
 fi
 
@@ -93,5 +98,8 @@ echo "restore: FAIL, these lines differ (expected from backup | found in target)
 LC_ALL=C join -t $'\t' -a 1 -a 2 -e MISSING -o 0,1.2,2.2 \
   <(awk -F'\t' '{print $1":"$2"\t"$3}' "$work/manifest.tsv" | LC_ALL=C sort) \
   <(awk -F'\t' '{print $1":"$2"\t"$3}' "$work/manifest.target" | LC_ALL=C sort) \
-  | awk -F'\t' '$2 != $3 {print "  " $1 "  " $2 " | " $3}' >&2
+  | awk -F'\t' -v public_log="${GITHUB_ACTIONS:-}" '$2 != $3 {
+      if (public_log != "" && $1 ~ /^sum:/) print "  " $1 "  differs (amounts not shown, this log is public)"
+      else print "  " $1 "  " $2 " | " $3
+    }' >&2
 exit 1

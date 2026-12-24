@@ -5,7 +5,7 @@
 #
 # Off until BACKUP_DRILL_ENABLED is "true", because it needs the age PRIVATE
 # key as a secret (see webapp/supabase/backup/README.md for the trade-off).
-# Logs are public: the scripts print names, counts and totals only.
+# Logs are public: on GitHub the scripts print names and counts, never money totals.
 name: Database restore drill
 
 on:
