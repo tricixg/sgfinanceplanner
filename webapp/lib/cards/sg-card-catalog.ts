@@ -232,6 +232,14 @@ const CATALOG: CardCatalogEntry[] = [
           spendCap: 300,
           cashbackPct: 10,
         },
+        {
+          id: "singtel",
+          label: "Singtel bills",
+          channels: ["singtel"],
+          // $30 cashback at 12%.
+          spendCap: 250,
+          cashbackPct: 12,
+        },
       ],
     },
     notes:

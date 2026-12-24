@@ -1,14 +1,16 @@
 import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
 import type { ExpenseEntrySource } from "@/lib/expenses/entry-source";
 
-/** How a card expense was paid (expenses.payment_channel, migration 091). */
-export const PAYMENT_CHANNELS = ["contactless", "online", "other"] as const;
+/** How a card expense was paid (expenses.payment_channel, migrations 091 and 106). */
+export const PAYMENT_CHANNELS = ["contactless", "online", "singtel", "other"] as const;
 
 export type PaymentChannel = (typeof PAYMENT_CHANNELS)[number];
 
 export const PAYMENT_CHANNEL_LABELS: Record<PaymentChannel, string> = {
   contactless: "Contactless",
   online: "Online",
+  // Only the Singtel-UOB card has a cap for it.
+  singtel: "Singtel bill (Singtel-UOB)",
   other: "Other",
 };
 

@@ -163,9 +163,9 @@ The **Reward caps** section on the Cards page shows spend against each card's bo
 |------|-------|------|
 | UOB Preferred Visa | Calendar month | $600 contactless, $600 online |
 | DBS Woman's World | Calendar month | $1,000 online |
-| Singtel-UOB | Statement month (the card's statement day) | $300 contactless + online ($30 at 10%), once total card spend reaches $800 |
+| Singtel-UOB | Statement month (the card's statement day) | $300 contactless + online ($30 at 10%) and $250 Singtel/GOMO bills ($30 at 12%), once total card spend reaches $800 |
 
-- **Payment type** is `expenses.payment_channel`: Contactless, Online or Other (physical card, or spend that earns no bonus). It is set when adding an expense paid by card, in Manage transaction, or from the tracker's list of expenses without one. An Apple Pay tap with none set counts as Contactless.
+- **Payment type** is `expenses.payment_channel`: Contactless, Online, Singtel bill (Singtel and GOMO bills on the Singtel-UOB card only, migration 106) or Other (physical card, or spend that earns no bonus). It is set when adding an expense paid by card, in Manage transaction, or from the tracker's list of expenses without one. An Apple Pay tap with none set counts as Contactless.
 - **Recurring payments** count once recorded. Set a payment type on an item under Recurring → Other Recurring → Edit (`recurring_subscriptions.payment_channel`, migration 105; e.g. Spotify is Online) and Record payment fills it in. Insurance, ILP, loan, Recurring Invest and Buy Now Pay Later payments are never asked for one: they count toward the minimum spend only and aren't listed as missing a type. Changing an item's payment type doesn't change payments already recorded.
 - On the statement day itself, the cycle that closes that day is still shown, because spend that day belongs to it.
 - All spend on the card counts toward the minimum, including spend with no payment type. Balance transfers don't.

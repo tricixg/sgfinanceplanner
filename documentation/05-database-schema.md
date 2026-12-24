@@ -104,6 +104,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 096 | `096_card_statement_payments.sql` | `card_statement_payments` (one row per card payment, with its balance-transfer split and request key); `card_statement_credits.bt_allocations`; `card_statement_pay` / `card_statement_undo_payment` / `card_statement_apply_credit` / `card_statement_reverse_credit` do each card payment, undo or credit in one transaction (see [07](./07-credit-cards-and-statements.md#statement-payment)) |
 | 101 | `101_function_permissions.sql` | Functions behind access rules and triggers are callable only by the roles that need them |
 | 105 | `105_recurring_payment_channel.sql` | `recurring_subscriptions.payment_channel`: how a recurring item is charged to its card, filled in when a payment is recorded (see [07](./07-credit-cards-and-statements.md#reward-caps-migration-091)) |
+| 106 | `106_singtel_payment_channel.sql` | Allows `singtel` in `payment_channel` on `expenses` and `recurring_subscriptions` |
 
 ---
 

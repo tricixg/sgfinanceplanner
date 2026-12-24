@@ -1,4 +1,4 @@
-/** 091 and 105: payment_channel on expenses (via expense_create_with_ledger) and recurring_subscriptions. */
+/** 091, 105 and 106: payment_channel on expenses (via expense_create_with_ledger) and recurring_subscriptions. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createTestDb, createUser, type TestDb } from "./test-db";
 
@@ -19,6 +19,7 @@ it("saves a payment channel, defaults to null and rejects unknown values", async
     ]) as Promise<{ r: { expense: { payment_channel: string | null } } }[]>;
 
   expect((await create({ payment_channel: "online" }))[0].r.expense.payment_channel).toBe("online");
+  expect((await create({ payment_channel: "singtel" }))[0].r.expense.payment_channel).toBe("singtel");
   expect((await create({}))[0].r.expense.payment_channel).toBeNull();
   await expect(create({ payment_channel: "cash" })).rejects.toThrow(/payment_channel_check/);
 });
@@ -32,6 +33,7 @@ it("recurring items accept the same payment channels", async () => {
       [user, channel]
     );
   expect(await add("online")).toEqual([{ payment_channel: "online" }]);
+  expect(await add("singtel")).toEqual([{ payment_channel: "singtel" }]);
   expect(await add(null)).toEqual([{ payment_channel: null }]);
   await expect(add("cash")).rejects.toThrow(/payment_channel_check/);
 });
