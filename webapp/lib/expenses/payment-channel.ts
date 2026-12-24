@@ -1,3 +1,4 @@
+import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
 import type { ExpenseEntrySource } from "@/lib/expenses/entry-source";
 
 /** How a card expense was paid (expenses.payment_channel, migration 091). */
@@ -21,4 +22,12 @@ export function effectivePaymentChannel(expense: {
   entrySource?: ExpenseEntrySource;
 }): PaymentChannel | null {
   return expense.paymentChannel ?? (expense.entrySource === "apple_pay" ? "contactless" : null);
+}
+
+/**
+ * Whether to ask for a payment type. Insurance, ILP, loan, recurring invest and
+ * BNPL payments are never asked: they count toward a minimum spend, not a cap.
+ */
+export function asksPaymentChannel(autoCategory: AutoCategory | null): boolean {
+  return autoCategory === null || autoCategory === "subscription";
 }

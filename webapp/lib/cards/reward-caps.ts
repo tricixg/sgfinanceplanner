@@ -30,7 +30,7 @@ export type CapSpend = {
   category: string;
   /** Null = the user hasn't said how it was paid. */
   channel: PaymentChannel | null;
-  /** False for ledger rows without an expense, which have no channel to set. */
+  /** False when no channel is asked for: ledger rows without an expense, insurance, loans etc. */
   taggable: boolean;
 };
 

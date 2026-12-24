@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { capCycleBounds, computeCardCaps, type CapCard, type CapSpend } from "@/lib/cards/reward-caps";
-import { effectivePaymentChannel } from "@/lib/expenses/payment-channel";
+import { asksPaymentChannel, effectivePaymentChannel } from "@/lib/expenses/payment-channel";
 
 const card = (catalogId: string | null, statementDay = 12): CapCard => ({
   id: "c", name: "Card", catalogId, statementDay, financialAccountId: "fa",
@@ -85,4 +85,11 @@ describe("effectivePaymentChannel", () => {
     expect(effectivePaymentChannel({ entrySource: "apple_pay", paymentChannel: "other" })).toBe("other");
     expect(effectivePaymentChannel({ entrySource: "manual", paymentChannel: null })).toBeNull();
   });
+});
+
+it("asks for a payment type only on ordinary and Other Recurring spend", () => {
+  expect([null, "subscription"].map((c) => asksPaymentChannel(c as never))).toEqual([true, true]);
+  for (const c of ["insurance", "ilp", "debt", "invest", "bnpl"] as const) {
+    expect(asksPaymentChannel(c)).toBe(false);
+  }
 });
