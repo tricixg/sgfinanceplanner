@@ -41,6 +41,7 @@ if [[ -z "${BACKUP_OUTPUT_DIR:-}" ]]; then
 fi
 recipients=()
 for r in $BACKUP_AGE_RECIPIENT; do
+  [[ "$r" != age1pq1* ]] || die "BACKUP_AGE_RECIPIENT is a post-quantum key, which the runner's age can't use; make one with: age-keygen -pq=false"
   [[ "$r" == age1* ]] || die "BACKUP_AGE_RECIPIENT must be age public keys (age1…), never a private key"
   recipients+=(-r "$r")
 done

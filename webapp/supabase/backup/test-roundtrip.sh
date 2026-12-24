@@ -70,5 +70,8 @@ fi
 (cd "$tmp/stack" && "$supabase_bin" stop --no-backup >/dev/null 2>&1)
 
 echo "test: restoring into a fresh stack…"
-BACKUP_AGE_IDENTITY_FILE="$tmp/key.txt" "$here/drill.sh" "$backup_file"
+BACKUP_AGE_IDENTITY_FILE="$tmp/key.txt" GITHUB_ACTIONS=true "$here/drill.sh" "$backup_file" 2>&1 | tee "$tmp/drill.log"
+if grep -Eq '^ *sum[[:space:]:].*[0-9]' "$tmp/drill.log"; then
+  echo "test: FAIL, the drill printed money totals, which would be public in GitHub's logs" >&2; exit 1
+fi
 echo "test: PASS"

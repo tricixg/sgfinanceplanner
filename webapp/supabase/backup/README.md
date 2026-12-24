@@ -20,7 +20,8 @@ GitHub Actions, 03:00 Singapore time daily   (.github/workflows/db-backup.yml)
   gets into the bucket sees only ciphertext.
 - **Nothing public.** This repository and its Actions logs are public. The dump
   is never committed, attached to a release, uploaded as a workflow artifact or
-  cached, and the scripts print only names, counts, sizes and totals. The
+  cached, and on GitHub the scripts print only names, counts and sizes. Money
+  totals are shown only when you run a restore on your own computer. The
   database password is masked in the log.
 - **Consistent.** The manifest is taken before and after the dump. If anything
   changed in between, the dump is redone (up to 3 times).
@@ -48,11 +49,12 @@ The workflow does nothing until step 4 is done.
 
 ```sh
 brew install age                      # macOS; or see https://github.com/FiloSottile/age
-age-keygen -o sgfinance-backup-key.txt
+age-keygen -pq=false -o sgfinance-backup-key.txt
 ```
 
 The file holds the **private key** (`AGE-SECRET-KEY-…`) and prints the
-**public key** (`age1…`). Save the whole file in your password manager and keep
+**public key** (`age1…`, 62 characters). `-pq=false` matters: newer versions of
+`age` otherwise make an `age1pq1…` key, which GitHub's runner can't use. Save the whole file in your password manager and keep
 a second copy somewhere offline. **If this key is lost, every backup is
 unreadable.** Then delete the file from your Downloads or desktop.
 
@@ -84,7 +86,9 @@ database password. It looks like
 
 ### 4. Add GitHub secrets and variables
 
-Repository **Settings → Secrets and variables → Actions**.
+Repository **Settings → Secrets and variables → Actions**. Use **Repository**
+secrets and variables, not Environment ones: the workflow can't see those and
+the run shows as skipped.
 
 | Kind | Name | Value |
 |---|---|---|

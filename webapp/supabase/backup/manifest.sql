@@ -6,8 +6,9 @@
 --   rows      auth.users       row count (sign-in accounts)
 --   sum       <table>.<col>    total of a money column, for a human sanity check
 --
--- Read-only. It never prints row contents, only counts, totals and hashes, so
--- its output is safe in CI logs. Run with: psql -X -At -F $'\t' -f manifest.sql
+-- Read-only. It never prints row contents, only counts, totals and hashes. The
+-- "sum" lines are real money totals: never print them in CI, its logs are
+-- public. Run with: psql -X -At -F $'\t' -f manifest.sql
 
 \set ON_ERROR_STOP 1
 \set QUIET 1
