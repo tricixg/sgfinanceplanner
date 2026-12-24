@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { capCycleBounds, computeCardCaps, type CapCard, type CapSpend } from "@/lib/cards/reward-caps";
-import { effectivePaymentChannel } from "@/lib/expenses/payment-channel";
+import { asksPaymentChannel, effectivePaymentChannel } from "@/lib/expenses/payment-channel";
 
 const card = (catalogId: string | null, statementDay = 12): CapCard => ({
   id: "c", name: "Card", catalogId, statementDay, financialAccountId: "fa",
@@ -57,7 +57,7 @@ describe("computeCardCaps", () => {
     ]);
     expect(s).toMatchObject({ cycleStart: "2026-12-13", cycleEnd: "2027-01-12", daysLeft: 21 });
     expect(s.minSpend).toEqual({ spent: 525, required: 800, remaining: 275, met: false });
-    expect(s.buckets).toMatchObject([{ spent: 210, cap: 300, cashback: { earned: 21, max: 30 } }]);
+    expect(s.buckets).toMatchObject([{ spent: 210, cap: 300, cashback: { earned: 21, max: 30 } }, { id: "singtel", spent: 0 }]);
     expect(s.untaggedTotal).toBe(10);
     expect(s.untagged).toHaveLength(1);
   });
@@ -66,6 +66,17 @@ describe("computeCardCaps", () => {
     const s = run(card("singtel-uob-card"), [spend(800, "online")]);
     expect(s.minSpend).toMatchObject({ met: true, remaining: 0 });
     expect(s.buckets[0]).toMatchObject({ remaining: 0, cashback: { earned: 30, max: 30 } });
+  });
+
+  it("Singtel-UOB: Singtel bills have their own $30 cap at 12%", () => {
+    const s = run(card("singtel-uob-card"), [spend(60, "singtel"), spend(100, "online")]);
+    expect(s.minSpend).toMatchObject({ spent: 160 });
+    expect(s.buckets).toMatchObject([
+      { id: "contactless-online", spent: 100 },
+      { id: "singtel", spent: 60, cap: 250, remaining: 190, cashback: { earned: 7.2, max: 30 } },
+    ]);
+    const over = run(card("singtel-uob-card"), [spend(300, "singtel")]);
+    expect(over.buckets[1]).toMatchObject({ remaining: 0, cashback: { earned: 30, max: 30 } });
   });
 
   it("adds cents without float noise and counts the last day as 1 day left", () => {
@@ -85,4 +96,11 @@ describe("effectivePaymentChannel", () => {
     expect(effectivePaymentChannel({ entrySource: "apple_pay", paymentChannel: "other" })).toBe("other");
     expect(effectivePaymentChannel({ entrySource: "manual", paymentChannel: null })).toBeNull();
   });
+});
+
+it("asks for a payment type only on ordinary and Other Recurring spend", () => {
+  expect([null, "subscription"].map((c) => asksPaymentChannel(c as never))).toEqual([true, true]);
+  for (const c of ["insurance", "ilp", "debt", "invest", "bnpl"] as const) {
+    expect(asksPaymentChannel(c)).toBe(false);
+  }
 });

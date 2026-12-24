@@ -80,6 +80,18 @@ describe("autoPaymentInsertRow", () => {
     expect(row.budget_line_id).toBeNull();
     expect(row.category).toBe("Other Recurring");
     expect(row.subscription_id).toBe("sub-1");
+    expect(row).not.toHaveProperty("payment_channel");
+  });
+
+  it("saves how a card payment was charged, for reward caps", () => {
+    const row = autoPaymentInsertRow("user-1", {
+      autoCategory: "subscription",
+      subscriptionId: "sub-1",
+      amount: 15,
+      spentAt: "2025-05-15",
+      paymentChannel: "online",
+    });
+    expect(row.payment_channel).toBe("online");
   });
 
   it("tags a linked subscription payment with its real category", () => {

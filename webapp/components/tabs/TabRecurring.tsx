@@ -631,6 +631,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
             <span>Ends</span>
             <span>Due day</span>
             <span>Pay from</span>
+            <span>Payment type</span>
             <span></span>
           </div>
           {activeDraft.map(({ sub: s, idx: i }) => (
@@ -691,6 +692,12 @@ export function TabRecurring({ enabled, onReload }: Props) {
                 onAccountChange={(id) => {
                   const next = [...subDraft];
                   next[i] = { ...s, defaultFinancialAccountId: id };
+                  setSubDraft(next);
+                }}
+                paymentChannel={s.paymentChannel}
+                onPaymentChannelChange={(channel) => {
+                  const next = [...subDraft];
+                  next[i] = { ...s, paymentChannel: channel };
                   setSubDraft(next);
                 }}
               />
@@ -766,6 +773,12 @@ export function TabRecurring({ enabled, onReload }: Props) {
                       onAccountChange={(id) => {
                         const next = [...subDraft];
                         next[i] = { ...s, defaultFinancialAccountId: id };
+                        setSubDraft(next);
+                      }}
+                      paymentChannel={s.paymentChannel}
+                      onPaymentChannelChange={(channel) => {
+                        const next = [...subDraft];
+                        next[i] = { ...s, paymentChannel: channel };
                         setSubDraft(next);
                       }}
                     />

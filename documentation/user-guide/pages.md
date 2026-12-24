@@ -184,7 +184,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 
 - Rows for **debt** (instalment loans), **insurance**, **ILP**, and **subscriptions**
 - Per month: paid or not, with option to record payment (amount, date, pay from)
-- A section to **edit subscription** list (Netflix, gym, etc.)
+- A section to **edit subscription** list (Netflix, gym, etc.). For items paid by card, set a **Payment type** (e.g. Online for Spotify) so each payment you record counts toward that card's reward cap
 
 **Typical use:** At month-end, go through the list and record what you paid; undo if you recorded by mistake.
 

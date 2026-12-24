@@ -1914,8 +1914,8 @@ input.decimal-input::-webkit-inner-spin-button {
   white-space: nowrap;
 }
 .editrow.recurring-sub {
-  grid-template-columns: 1.3fr 0.7fr 1.1fr 0.6fr 0.6fr 1.1fr auto;
-  min-width: 900px;
+  grid-template-columns: 1.3fr 0.7fr 1.1fr 0.6fr 0.6fr 1.1fr 0.8fr auto;
+  min-width: 1000px;
 }
 .editrow.recurring-invest {
   grid-template-columns: 1.1fr 0.6fr 1fr 1fr 0.55fr 0.55fr 1fr auto;

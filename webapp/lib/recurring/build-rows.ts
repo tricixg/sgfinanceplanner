@@ -1,4 +1,5 @@
 import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { Expense } from "@/lib/savings/types";
 import { prefillSpentAt } from "@/lib/recurring/prefill";
 import {
@@ -24,6 +25,8 @@ export type RecurringRow = {
   suggestedSpentAt: string;
   defaultFinancialAccountId: string | null;
   defaultAccountName: string | null;
+  /** How the item is charged when paid by card; only subscriptions store one. */
+  defaultPaymentChannel: PaymentChannel | null;
   fundId: string | null;
   fundName: string | null;
   /** Set only for kind "bnpl" — months paid before this payment, and total tenure. */
@@ -46,7 +49,8 @@ function rowFromSource(
   fundId: string | null = null,
   fundNames: Map<string, string> = new Map(),
   bnplMonthsPaid: number | null = null,
-  bnplTenureMonths: number | null = null
+  bnplTenureMonths: number | null = null,
+  defaultPaymentChannel: PaymentChannel | null = null
 ): RecurringRow {
   const day = deductionDay && deductionDay >= 1 && deductionDay <= 31 ? deductionDay : null;
   const payment = findPaymentForSource(expenses, kind, sourceId, accountNames);
@@ -60,6 +64,7 @@ function rowFromSource(
     suggestedSpentAt: prefillSpentAt(ym, day),
     defaultFinancialAccountId: accountId,
     defaultAccountName: accountId ? accountNames.get(accountId) ?? null : null,
+    defaultPaymentChannel,
     fundId,
     fundName: fundId ? fundNames.get(fundId) ?? null : null,
     bnplMonthsPaid,
@@ -147,7 +152,12 @@ export function buildRecurringRows(
         s.defaultFinancialAccountId,
         ym,
         expenses,
-        accountNames
+        accountNames,
+        null,
+        undefined,
+        null,
+        null,
+        s.paymentChannel ?? null
       )
     );
   }

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cardsWithCaps, computeCardCaps, type CapSpend, type CardCapStatus } from "@/lib/cards/reward-caps";
 import { loadCreditCards } from "@/lib/credit-cards/load";
 import { toCreditCard } from "@/lib/credit-cards/mappers";
-import { effectivePaymentChannel } from "@/lib/expenses/payment-channel";
+import { asksPaymentChannel, effectivePaymentChannel } from "@/lib/expenses/payment-channel";
 import { normalizeCreditCard } from "@/lib/finance/card-rewards";
 import { isBtPrincipalExpense } from "@/lib/other-loans/types";
 import { mapExpense } from "@/lib/savings/db-mappers";
@@ -74,7 +74,7 @@ export async function loadCardCaps(
         note: e.note,
         category: e.category,
         channel: effectivePaymentChannel(e),
-        taggable: true,
+        taggable: asksPaymentChannel(e.autoCategory),
       })),
     ...ledgerRows.map((r) => ({
       id: String(r.id),
