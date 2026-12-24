@@ -1,0 +1,64 @@
+# Monthly restore drill: restores the newest backup into a throwaway local
+# Supabase stack on the runner and checks every table's row count and
+# checksum against the backup. Also fails if the newest backup is over 36
+# hours old, so a silently broken daily backup is noticed.
+#
+# Off until BACKUP_DRILL_ENABLED is "true", because it needs the age PRIVATE
+# key as a secret (see webapp/supabase/backup/README.md for the trade-off).
+# Logs are public: the scripts print names, counts and totals only.
+name: Database restore drill
+
+on:
+  schedule:
+    - cron: "0 20 1 * *" # 04:00 Singapore time on the 1st
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    if: github.repository == 'tricixg/sgfinanceplanner' && vars.BACKUP_DRILL_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+
+      - name: Install age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
+
+      - name: Write the private key to memory
+        run: |
+          umask 077
+          printf '%s\n' "$BACKUP_AGE_IDENTITY" > /dev/shm/backup-age-key.txt
+          grep -q '^AGE-SECRET-KEY-' /dev/shm/backup-age-key.txt || { echo "BACKUP_AGE_IDENTITY is not an age private key"; exit 1; }
+        env:
+          BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+
+      - name: Restore the newest backup and check it
+        run: webapp/supabase/backup/drill.sh
+        env:
+          BACKUP_AGE_IDENTITY_FILE: /dev/shm/backup-age-key.txt
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          SUPABASE_TELEMETRY_DISABLED: "1"
+          DO_NOT_TRACK: "1"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f /dev/shm/backup-age-key.txt
