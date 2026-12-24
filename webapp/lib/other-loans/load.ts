@@ -102,6 +102,38 @@ async function financialAccountByCardUuid(
   return map;
 }
 
+/**
+ * An existing BT whose fee link is missing (e.g. the link failed to save): find its
+ * fee expense by note, so the next save doesn't add a second one. A fee that belongs
+ * to another BT is never returned, since two BTs can share a name.
+ */
+async function findUnlinkedBtFee(
+  supabase: SupabaseClient,
+  userId: string,
+  note: string
+): Promise<string | null> {
+  const [fees, linked] = await Promise.all([
+    supabase
+      .from("expenses")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("category", "Balance transfer finance charge")
+      .eq("note", note)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("other_loans")
+      .select("finance_charge_expense_id")
+      .eq("user_id", userId)
+      .not("finance_charge_expense_id", "is", null),
+  ]);
+  if (fees.error) throw new Error(fees.error.message);
+  if (linked.error) throw new Error(linked.error.message);
+
+  const taken = new Set((linked.data ?? []).map((l) => String(l.finance_charge_expense_id)));
+  const free = (fees.data ?? []).find((f) => !taken.has(String(f.id)));
+  return free ? String(free.id) : null;
+}
+
 async function syncBtFinanceChargeExpense(
   supabase: SupabaseClient,
   userId: string,
@@ -112,6 +144,7 @@ async function syncBtFinanceChargeExpense(
     payFromFinancialAccountId?: string;
     btStartDate?: string;
     financeCharge: number;
+    /** The BT's linked fee expense; null when it has none. Omit for a new BT. */
     financeChargeExpenseId?: string | null;
   },
   cardToFinancialAccount: Map<string, string | null>
@@ -146,19 +179,9 @@ async function syncBtFinanceChargeExpense(
 
   const note = `BT finance charge: ${opts.loanName}`;
   let targetExpenseId = opts.financeChargeExpenseId ?? null;
-  if (!targetExpenseId) {
-    const { data: existingExpense } = await supabase
-      .from("expenses")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("category", "Balance transfer finance charge")
-      .eq("note", note)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (existingExpense?.id) {
-      targetExpenseId = String(existingExpense.id);
-    }
+  // Only for a BT that was already saved: a new one always gets its own fee.
+  if (opts.financeChargeExpenseId === null) {
+    targetExpenseId = await findUnlinkedBtFee(supabase, userId, note);
   }
 
   if (targetExpenseId) {
