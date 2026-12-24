@@ -7,6 +7,7 @@ import {
   COMPUTED_SUBSCRIPTION_LABEL,
 } from "@/lib/finance/budget";
 import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
 
 export type AutoPaymentPayload = {
@@ -22,6 +23,8 @@ export type AutoPaymentPayload = {
   spentTime?: string;
   note?: string;
   financialAccountId?: string;
+  /** How a card payment was made, for reward caps. */
+  paymentChannel?: PaymentChannel;
 };
 
 export function autoPaymentCategoryLabel(autoCategory: AutoCategory): string {
@@ -236,6 +239,7 @@ export function autoPaymentInsertRow(
     financial_account_id: payload.financialAccountId ?? null,
     entry_source: "recurring",
   };
+  if (payload.paymentChannel) row.payment_channel = payload.paymentChannel;
   if (payload.autoCategory === "debt") row.loan_id = payload.loanId;
   if (payload.autoCategory === "insurance") row.insurance_policy_id = payload.insurancePolicyId;
   if (payload.autoCategory === "ilp") row.ilp_policy_id = payload.ilpPolicyId;

@@ -7,6 +7,7 @@ import type { RecurringRow } from "@/lib/recurring/build-rows";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
 import { useSubmitKey } from "@/hooks/useSubmitKey";
 import { DecimalTextInput } from "@/components/DecimalInput";
+import { PaymentChannelSelect } from "@/components/expenses/PaymentChannelSelect";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { defaultRecurringNote } from "@/lib/recurring/prefill";
 
@@ -32,6 +33,9 @@ export function RecordRecurringPaymentForm({ row, onSuccess, onCancel }: Props) 
   const [financialAccountId, setFinancialAccountId] = useState(
     row.defaultFinancialAccountId ?? ""
   );
+  const [paymentChannel, setPaymentChannel] = useState(row.defaultPaymentChannel);
+  const paysByCard =
+    accounts.find((a) => a.id === financialAccountId)?.accountType === "credit_card";
   const [note, setNote] = useState(
     row.kind === "bnpl" && row.bnplMonthsPaid != null && row.bnplTenureMonths != null
       ? `${row.name} ${Math.min(row.bnplTenureMonths, row.bnplMonthsPaid + 1)}/${row.bnplTenureMonths}`
@@ -64,6 +68,7 @@ export function RecordRecurringPaymentForm({ row, onSuccess, onCancel }: Props) 
       if (row.kind === "invest") body.investmentId = row.sourceId;
       if (row.kind === "bnpl") body.bnplId = row.sourceId;
       if (financialAccountId) body.financialAccountId = financialAccountId;
+      if (paysByCard && paymentChannel) body.paymentChannel = paymentChannel;
       // Same key when this payment is re-submitted (double-click / retry).
       body.clientRequestId = submitKey.keyFor(body);
 
@@ -136,6 +141,9 @@ export function RecordRecurringPaymentForm({ row, onSuccess, onCancel }: Props) 
           </option>
         ))}
       </select>
+      {paysByCard ? (
+        <PaymentChannelSelect value={paymentChannel} onChange={setPaymentChannel} />
+      ) : null}
       <input
         type="text"
         placeholder={fallbackNote}

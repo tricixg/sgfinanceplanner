@@ -1,6 +1,8 @@
 "use client";
 
 import { formatDeductionDayLabel } from "@/lib/recurring/prefill";
+import { PaymentChannelSelect } from "@/components/expenses/PaymentChannelSelect";
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
 
 type Props = {
@@ -8,6 +10,9 @@ type Props = {
   defaultFinancialAccountId?: string;
   onDeductionDayChange: (day: number | undefined) => void;
   onAccountChange: (accountId: string | undefined) => void;
+  /** Pass to also ask how a card is charged (reward caps); disabled unless paid by card. */
+  onPaymentChannelChange?: (channel: PaymentChannel | undefined) => void;
+  paymentChannel?: PaymentChannel;
   /** Inline layout for editrow grids */
   inline?: boolean;
 };
@@ -17,6 +22,8 @@ export function RecurringScheduleFields({
   defaultFinancialAccountId,
   onDeductionDayChange,
   onAccountChange,
+  onPaymentChannelChange,
+  paymentChannel,
   inline = false,
 }: Props) {
   const { accounts } = useFinancialAccounts();
@@ -55,11 +62,22 @@ export function RecurringScheduleFields({
     </select>
   );
 
+  const paysByCard =
+    accounts.find((a) => a.id === defaultFinancialAccountId)?.accountType === "credit_card";
+  const channelSelect = onPaymentChannelChange ? (
+    <PaymentChannelSelect
+      value={paysByCard ? paymentChannel ?? null : null}
+      disabled={!paysByCard}
+      onChange={(channel) => onPaymentChannelChange(channel ?? undefined)}
+    />
+  ) : null;
+
   if (inline) {
     return (
       <>
         {dueSelect}
         {accountSelect}
+        {channelSelect}
       </>
     );
   }
@@ -74,6 +92,12 @@ export function RecurringScheduleFields({
         Pay from
         {accountSelect}
       </label>
+      {channelSelect ? (
+        <label>
+          Payment type
+          {channelSelect}
+        </label>
+      ) : null}
     </div>
   );
 }

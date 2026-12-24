@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
 import { LOAN_LEDGER_MIGRATION } from "@/lib/expenses/auto-payment";
+import { isPaymentChannel } from "@/lib/expenses/payment-channel";
 import { saveList } from "@/lib/sync/save-list";
 import type { BnplPlan, RecurringInvestment, RecurringSubscription } from "@/lib/types";
 
@@ -18,6 +19,7 @@ function mapSubscription(row: Record<string, unknown>): RecurringSubscription {
       : undefined,
     endMonth: row.end_month ? String(row.end_month) : undefined,
     budgetLineId: row.budget_line_id ? String(row.budget_line_id) : undefined,
+    paymentChannel: isPaymentChannel(row.payment_channel) ? row.payment_channel : undefined,
   };
 }
 
@@ -53,6 +55,7 @@ export async function saveRecurringSubscriptions(
       default_financial_account_id: s.defaultFinancialAccountId ?? null,
       end_month: s.endMonth ?? null,
       budget_line_id: s.budgetLineId ?? null,
+      payment_channel: isPaymentChannel(s.paymentChannel) ? s.paymentChannel : null,
       sort_order: i,
       updated_at: new Date().toISOString(),
     }),

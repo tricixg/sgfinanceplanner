@@ -1,3 +1,4 @@
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { BTOSchemeSelection } from "./finance/bto-schemes";
 import type { MilesPlannerPrefs } from "./miles/types";
 
@@ -137,6 +138,8 @@ export type RecurringSubscription = {
   endMonth?: string;
   /** Optional link to an existing budget category (BudgetItem.id). */
   budgetLineId?: string;
+  /** How it is charged when paid by card; prefills each payment, for reward caps. */
+  paymentChannel?: PaymentChannel;
 };
 
 /** Recurring contribution into an investment fund — like RecurringSubscription,

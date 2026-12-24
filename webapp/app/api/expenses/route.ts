@@ -199,6 +199,7 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
       spentTime,
       note: body.note,
       financialAccountId: body.financialAccountId,
+      paymentChannel: isPaymentChannel(body.paymentChannel) ? body.paymentChannel : undefined,
     };
 
     const sourceId = sourceIdFromPayload(payload);
