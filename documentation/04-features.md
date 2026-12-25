@@ -107,6 +107,8 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 | lib | [webapp/lib/savings/load-bundle.ts](../webapp/lib/savings/load-bundle.ts), [webapp/lib/savings/ledger.ts](../webapp/lib/savings/ledger.ts) |
 | Tables | `user_savings_accounts`, `savings_pools`, `savings_goals`, `savings_transactions` |
 
+**Archiving goals:** a goal that has reached its target shows an Archive button; Edit offers Archive for any goal. Archived goals keep their saved amount and history and can be restored from the "archived goals" list. They are left out of goal totals, goal pickers and the Financial Health card, and stop counting in the monthly savings plan from the month they were archived.
+
 ### 5-Month Cashflow (`/now`)
 
 **Purpose:** Forward cashflow with fixed spend, debt, insurance, surplus allocation.

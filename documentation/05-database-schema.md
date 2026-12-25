@@ -105,6 +105,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 101 | `101_function_permissions.sql` | Functions behind access rules and triggers are callable only by the roles that need them |
 | 105 | `105_recurring_payment_channel.sql` | `recurring_subscriptions.payment_channel`: how a recurring item is charged to its card, filled in when a payment is recorded (see [07](./07-credit-cards-and-statements.md#reward-caps-migration-091)) |
 | 106 | `106_singtel_payment_channel.sql` | Allows `singtel` in `payment_channel` on `expenses` and `recurring_subscriptions` |
+| 107 | `107_savings_goal_archive.sql` | `savings_goals.archived_on`: date a goal was archived (null = active); archived goals keep their history |
 
 ---
 

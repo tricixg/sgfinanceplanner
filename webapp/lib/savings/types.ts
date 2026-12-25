@@ -76,6 +76,8 @@ export type SavingsGoal = {
   linkedPoolId: string | null;
   linkedFundId: string | null;
   sortOrder: number;
+  /** Date (YYYY-MM-DD) the goal was archived; null while active. */
+  archivedOn: string | null;
 };
 
 export type SavingsSnapshot = {

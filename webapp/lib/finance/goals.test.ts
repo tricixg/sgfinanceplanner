@@ -23,6 +23,7 @@ const goal = (partial: Partial<SavingsGoal>): SavingsGoal => ({
   linkedPoolId: null,
   linkedFundId: null,
   sortOrder: 0,
+  archivedOn: null,
   ...partial,
 });
 
@@ -71,6 +72,13 @@ describe("computedSavingsMonthly", () => {
       startDate: "2027-01-01",
     });
     expect(computedSavingsMonthly([futureStart], undefined, "2026-05")).toBe(0);
+  });
+
+  it("stops counting an archived goal from its archive month, keeping earlier months", () => {
+    const archived = goal({ monthlyContribution: 400, archivedOn: "2026-05-20" });
+    expect(computedSavingsMonthly([archived], undefined, "2026-04")).toBe(400);
+    expect(computedSavingsMonthly([archived], undefined, "2026-05")).toBe(0);
+    expect(computedSavingsMonthly([archived], undefined, "2026-06")).toBe(0);
   });
 
   it("includes goals whose startDate is in the past", () => {

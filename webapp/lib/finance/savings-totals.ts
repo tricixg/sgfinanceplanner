@@ -30,7 +30,7 @@ export function sumGoalMonthlyContributions(
   scope: "individual" | "shared"
 ): number {
   return goals
-    .filter((g) => g.scope === scope)
+    .filter((g) => g.scope === scope && !g.archivedOn)
     .reduce((s, g) => s + (g.monthlyContribution > 0 ? g.monthlyContribution : 0), 0);
 }
 

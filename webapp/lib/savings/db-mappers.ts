@@ -80,6 +80,7 @@ export function mapGoal(row: Record<string, unknown>): SavingsGoal {
     linkedPoolId: row.linked_pool_id ? String(row.linked_pool_id) : null,
     linkedFundId: row.linked_fund_id ? String(row.linked_fund_id) : null,
     sortOrder: Number(row.sort_order ?? 0),
+    archivedOn: row.archived_on ? String(row.archived_on) : null,
   };
 }
 

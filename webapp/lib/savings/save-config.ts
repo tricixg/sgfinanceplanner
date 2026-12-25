@@ -93,6 +93,8 @@ function goalConfig(g: Partial<SavingsGoal>, i: number, now: string) {
     linked_pool_id: isPersistedId(g.linkedPoolId) ? g.linkedPoolId : null,
     linked_fund_id: isPersistedId(g.linkedFundId) ? g.linkedFundId : null,
     sort_order: g.sortOrder ?? i,
+    // Left alone when the client doesn't send it (a tab opened before archiving existed).
+    ...(g.archivedOn !== undefined ? { archived_on: g.archivedOn } : {}),
     updated_at: now,
   };
 }
