@@ -191,7 +191,7 @@ export function TabCashAccounts({
     : [];
   const hiddenAccountsCount = cloudDraft.filter((a) => a.hidden).length;
   const transferGoalOptions = savingsGoals
-    .filter((g) => g.scope === "individual")
+    .filter((g) => g.scope === "individual" && !g.archivedOn)
     .map((g) => ({ id: g.id, name: g.name }));
 
   const accountsBalanceKey = useMemo(
@@ -743,7 +743,7 @@ export function TabCashAccounts({
                     account={ledgerAccount}
                     txRefresh={txRefresh}
                     goalOptions={savingsGoals
-                      .filter((g) => g.scope === "individual")
+                      .filter((g) => g.scope === "individual" && !g.archivedOn)
                       .map((g) => ({ id: g.id, name: g.name }))}
                     onClose={() => setLedgerAccountId(null)}
                     onRecord={async (payload) => {

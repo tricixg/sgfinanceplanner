@@ -655,7 +655,7 @@ export function TabWealth({
           txRefresh={fundsTxRefresh}
           fundPnl={fundsApi?.totals?.fundsPnlTotal}
           goalOptions={savingsGoals
-            .filter((g) => g.scope === "individual")
+            .filter((g) => g.scope === "individual" && !g.archivedOn)
             .map((g) => ({ id: g.id, name: g.name }))}
           fromAccountOptions={(accountsApi?.accounts ?? []).map((a) => ({
             id: a.id,

@@ -10,8 +10,9 @@ import type {
   UserSavingsAccount,
 } from "@/lib/savings/types";
 import type { Fund } from "@/lib/funds/types";
-import { goalsFromSavingsGoals, goalsSummary, monthlySavingNeeded } from "@/lib/finance/goals";
+import { goalsFromSavingsGoals, activeGoals, goalReached, goalsSummary, monthlySavingNeeded } from "@/lib/finance/goals";
 import { fmt, fmt2 } from "@/lib/finance/helpers";
+import { sgtTodayYmd } from "@/lib/time/sgt";
 import { DecimalInput } from "@/components/DecimalInput";
 import { SavingsLedgerModal } from "@/components/savings/SavingsLedgerModal";
 import { GoalsProgressBar } from "@/components/savings/GoalsProgressBar";
@@ -81,8 +82,10 @@ export function TabSavings({
     console.info("[TabSavings] synced from server");
   }, [savings.pools, savings.goals, savings.totals.jointCash]);
 
-  const personalGoals = goals.filter((g) => g.scope === "individual");
-  const sharedGoals = goals.filter((g) => g.scope === "shared");
+  const allPersonalGoals = goals.filter((g) => g.scope === "individual");
+  const allSharedGoals = goals.filter((g) => g.scope === "shared");
+  const personalGoals = activeGoals(allPersonalGoals);
+  const sharedGoals = activeGoals(allSharedGoals);
   const personalSummary = goalsSummary({
     goals: goalsFromSavingsGoals(personalGoals),
   } as DashboardState);
@@ -124,6 +127,27 @@ export function TabSavings({
     }
   };
 
+  // Saving reloads the lists, which would drop unsaved changes in another open editor.
+  const archiveDisabled =
+    savingGoals || savingPools || editingPools || editingPersonalGoals || editingSharedGoals;
+
+  /** Archive or restore one goal straight away (outside Edit). */
+  const setGoalArchived = async (goal: SavingsGoal, archived: boolean) => {
+    setSavingGoals(true);
+    try {
+      await saveGoals(
+        savings.goals.map((g) =>
+          g.id === goal.id ? { ...g, archivedOn: archived ? sgtTodayYmd() : null } : g
+        )
+      );
+      snackbar.show(`${goal.name || "Goal"} ${archived ? "archived" : "restored"}`);
+    } catch (e) {
+      snackbar.show(e instanceof Error ? e.message : "Save failed", { error: true });
+    } finally {
+      setSavingGoals(false);
+    }
+  };
+
   if (loading && !configured) {
     return (
       <section className="panel on">
@@ -138,6 +162,7 @@ export function TabSavings({
         <span className="ico">Tip</span>
         <b>Personal cash</b> is on the Cash Accounts tab. Click a shared pool to record transactions.
         Goals below are progress stats — use Edit to change targets and timelines.
+        Archive a goal once it&rsquo;s done: its history is kept.
       </div>
       {savings.paired ? (
         <>
@@ -314,6 +339,9 @@ export function TabSavings({
       <GoalsSection
         editing={editingPersonalGoals}
         goals={personalGoals}
+        archivedGoals={allPersonalGoals.filter((g) => g.archivedOn)}
+        archiveDisabled={archiveDisabled}
+        onSetArchived={(g, archived) => void setGoalArchived(g, archived)}
         allGoals={goals}
         setGoals={setGoals}
         scope="individual"
@@ -354,6 +382,9 @@ export function TabSavings({
           <GoalsSection
             editing={editingSharedGoals}
             goals={sharedGoals}
+            archivedGoals={allSharedGoals.filter((g) => g.archivedOn)}
+            archiveDisabled={archiveDisabled}
+            onSetArchived={(g, archived) => void setGoalArchived(g, archived)}
             allGoals={goals}
             setGoals={setGoals}
             scope="shared"
@@ -363,9 +394,9 @@ export function TabSavings({
             myUserId={savings.myUserId}
             members={savings.members}
           />
-          {!editingSharedGoals && sharedGoals.length > 0 ? (
+          {!editingSharedGoals && allSharedGoals.length > 0 ? (
             <SharedContributionsLedger
-              sharedGoals={sharedGoals}
+              sharedGoals={allSharedGoals}
               myUserId={savings.myUserId}
             />
           ) : null}
@@ -450,6 +481,9 @@ function goalLinkedLabel(
 function GoalsSection({
   editing,
   goals,
+  archivedGoals,
+  archiveDisabled,
+  onSetArchived,
   allGoals,
   setGoals,
   scope,
@@ -461,7 +495,12 @@ function GoalsSection({
   members,
 }: {
   editing: boolean;
+  /** Active goals only. */
   goals: SavingsGoal[];
+  archivedGoals: SavingsGoal[];
+  archiveDisabled: boolean;
+  /** Saves straight away; while editing, archiving is part of the draft instead. */
+  onSetArchived: (goal: SavingsGoal, archived: boolean) => void;
   allGoals: SavingsGoal[];
   setGoals: (g: SavingsGoal[]) => void;
   scope: "individual" | "shared";
@@ -474,6 +513,14 @@ function GoalsSection({
 }) {
   const partnerUserId = members.find((m) => m.userId !== myUserId)?.userId ?? null;
   const { totT } = summary;
+  const [showArchived, setShowArchived] = useState(false);
+
+  const setDraftArchived = (goal: SavingsGoal, archived: boolean) =>
+    setGoals(
+      allGoals.map((g) =>
+        g === goal ? { ...g, archivedOn: archived ? sgtTodayYmd() : null } : g
+      )
+    );
 
   const update = (i: number, patch: Partial<SavingsGoal>) => {
     const scoped = goals[i];
@@ -532,6 +579,7 @@ function GoalsSection({
         linkedPoolId: null,
         linkedFundId: null,
         sortOrder: allGoals.length,
+        archivedOn: null,
       },
     ]);
   };
@@ -689,7 +737,17 @@ function GoalsSection({
                         ))}
                       </select>
                     </td>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {g.id.startsWith("new-") ? null : (
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          style={{ marginRight: 4 }}
+                          onClick={() => setDraftArchived(g, true)}
+                        >
+                          Archive
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn del sm"
@@ -713,7 +771,11 @@ function GoalsSection({
           </button>
         </>
       ) : goals.length === 0 ? (
-        <p className="note">No goals yet. Click Edit to add one.</p>
+        <p className="note">
+          {archivedGoals.length > 0
+            ? "No active goals. Click Edit to add one."
+            : "No goals yet. Click Edit to add one."}
+        </p>
       ) : (
         <div className="table-scroll">
           <table className="goals-table">
@@ -749,6 +811,21 @@ function GoalsSection({
                   <tr key={g.id}>
                     <td>
                       <strong>{g.name || "—"}</strong>
+                      {goalReached(g) ? (
+                        <>
+                          {" "}
+                          <span className="status-pill good">Reached</span>{" "}
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            disabled={archiveDisabled}
+                            aria-label={`Archive ${g.name || "goal"}`}
+                            onClick={() => onSetArchived(g, true)}
+                          >
+                            Archive
+                          </button>
+                        </>
+                      ) : null}
                     </td>
                     <td className="num">{fmt2(g.savedAmount)}</td>
                     <td className="num">{fmt(g.targetAmount)}</td>
@@ -801,6 +878,58 @@ function GoalsSection({
         </div>
       )}
       {!editing && goals.length > 0 ? <GoalsProgressBar goals={goals} /> : null}
+      {archivedGoals.length > 0 ? (
+        <div style={{ marginTop: 12 }}>
+          <button
+            type="button"
+            className="disclosure-toggle"
+            onClick={() => setShowArchived((v) => !v)}
+            aria-expanded={showArchived}
+          >
+            <span className="caret">{showArchived ? "▾" : "▸"}</span>
+            {showArchived ? "Hide" : "Show"} {archivedGoals.length} archived goal
+            {archivedGoals.length === 1 ? "" : "s"}
+          </button>
+          {showArchived ? (
+            <div className="table-scroll" style={{ marginTop: 8 }}>
+              <table className="goals-table">
+                <thead>
+                  <tr>
+                    <th>Goal</th>
+                    <th className="num">Saved</th>
+                    <th className="num">Target</th>
+                    <th>Archived</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {archivedGoals.map((g) => (
+                    <tr key={g.id}>
+                      <td>{g.name || "—"}</td>
+                      <td className="num">{fmt2(g.savedAmount)}</td>
+                      <td className="num">{fmt(g.targetAmount)}</td>
+                      <td>{g.archivedOn}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          disabled={!editing && archiveDisabled}
+                          aria-label={`Restore ${g.name || "goal"}`}
+                          onClick={() =>
+                            editing ? setDraftArchived(g, false) : onSetArchived(g, false)
+                          }
+                        >
+                          Restore
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

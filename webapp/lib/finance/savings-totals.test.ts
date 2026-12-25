@@ -71,6 +71,7 @@ describe("savings-totals", () => {
           linkedPoolId: null,
           linkedFundId: null,
           sortOrder: 0,
+          archivedOn: null,
         },
         {
           id: "g2",
@@ -89,6 +90,7 @@ describe("savings-totals", () => {
           linkedPoolId: null,
           linkedFundId: null,
           sortOrder: 1,
+          archivedOn: null,
         },
       ]
     );

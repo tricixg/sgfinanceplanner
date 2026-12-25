@@ -95,6 +95,7 @@ export function computedDebtMonthly(S: DashboardState, ym?: string): number {
 
 /** Sum of each active goal's monthlyContribution, as set on the Savings & Goals tab.
  *  Goals with a future startDate are excluded until the saving window opens.
+ *  Archived goals stop counting from the month they were archived; earlier months keep them.
  *  For shared goals, only the current user's split is counted (default 50% if no split set). */
 export function computedSavingsMonthly(
   goals: SavingsGoal[],
@@ -104,6 +105,9 @@ export function computedSavingsMonthly(
   const now = nowYm ?? currentYm();
   return goals.reduce((sum, g) => {
     if (g.startDate && monIdx(g.startDate.slice(0, 7)) > monIdx(now)) {
+      return sum;
+    }
+    if (g.archivedOn && monIdx(g.archivedOn.slice(0, 7)) <= monIdx(now)) {
       return sum;
     }
     const monthly = g.monthlyContribution > 0 ? g.monthlyContribution : 0;

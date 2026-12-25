@@ -188,7 +188,7 @@ export function FinancialHealthPage({ state: S }: Props) {
   const goals = useMemo(
     () =>
       (savingsApi.configured ? savingsApi.bundle.goals : [])
-        .filter((g) => g.targetAmount > 0)
+        .filter((g) => g.targetAmount > 0 && !g.archivedOn)
         .map((g) => goalProgress(g, currentYm)),
     [savingsApi.configured, savingsApi.bundle.goals, currentYm]
   );

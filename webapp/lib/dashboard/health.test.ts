@@ -119,6 +119,7 @@ function goal(patch: Partial<SavingsGoal>): SavingsGoal {
     linkedPoolId: null,
     linkedFundId: null,
     sortOrder: 0,
+    archivedOn: null,
     ...patch,
   };
 }

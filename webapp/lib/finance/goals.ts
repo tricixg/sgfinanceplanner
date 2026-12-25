@@ -12,6 +12,16 @@ export function goalsFromSavingsGoals(goals: SavingsGoal[]): Goal[] {
   }));
 }
 
+/** Goals still being worked on, i.e. not archived. */
+export function activeGoals(goals: SavingsGoal[]): SavingsGoal[] {
+  return goals.filter((g) => !g.archivedOn);
+}
+
+/** The target has been met. */
+export function goalReached(g: Pick<SavingsGoal, "targetAmount" | "savedAmount">): boolean {
+  return g.targetAmount > 0 && g.savedAmount >= g.targetAmount;
+}
+
 export function monthsUntil(ym: string, nowYm?: string): number {
   const now = monIdx(nowYm ?? currentYm());
   return Math.max(1, monIdx(ym) - now);

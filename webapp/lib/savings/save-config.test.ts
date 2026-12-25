@@ -135,6 +135,19 @@ describe("saveGoalsConfig", () => {
     expect(added.owner_user_id).toBe(ME);
   });
 
+  it("archives and restores a goal, and leaves the date alone when it isn't sent", async () => {
+    const f = createFakeSupabase(seed());
+    const row = () => f.table("savings_goals").find((r) => r.id === GOAL_A)!;
+    await saveGoalsConfig(f.client, ME, HH, [goal({ id: GOAL_A, archivedOn: "2026-12-25" })], []);
+    expect(row().archived_on).toBe("2026-12-25");
+    expect(row().saved_amount).toBe(40);
+    await saveGoalsConfig(f.client, ME, HH, [goal({ id: GOAL_A })], []);
+    expect(row().archived_on).toBe("2026-12-25");
+    await saveGoalsConfig(f.client, ME, HH, [goal({ id: GOAL_A, archivedOn: null })], []);
+    expect(row().archived_on).toBeNull();
+    expect(f.deletes()).toHaveLength(0);
+  });
+
   it("cannot update or delete another user's individual goal", async () => {
     const f = createFakeSupabase(seed());
     await saveGoalsConfig(f.client, "someone-else", HH, [], [GOAL_A]);
