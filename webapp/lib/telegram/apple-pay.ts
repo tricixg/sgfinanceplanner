@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isExpenseBudgetType, mapDbBudgetLine } from "@/lib/expenses/budget-match";
+import { updateExpenseWithLedger } from "@/lib/expenses/expense-write";
 import { planExpenseLedger } from "@/lib/expenses/ledger-sync";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
@@ -126,19 +127,13 @@ export async function handleTapAction(
       const line = lineRow ? mapDbBudgetLine(lineRow) : null;
       if (!line || !isExpenseBudgetType(line.lineType)) return categoryPicker(0);
 
-      const { data: updated, error } = await supabase
-        .from("expenses")
-        .update({
-          category: line.category,
-          budget_line_id: line.id,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", expenseId)
-        .eq("user_id", userId)
-        .select("*")
-        .single();
-      if (error) throw new Error(error.message);
-      row = updated as Row;
+      // Updates the linked card ledger row's category too.
+      const updated = await updateExpenseWithLedger(supabase, userId, expenseId, {
+        category: line.category,
+        budget_line_id: line.id,
+      });
+      row = updated ? await loadRow(supabase, userId, expenseId) : null;
+      if (!row) return { text: "This expense no longer exists.", buttons: [] };
       return done();
     }
 
