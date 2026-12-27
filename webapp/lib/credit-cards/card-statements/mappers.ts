@@ -25,6 +25,7 @@ export type DbCardStatement = {
   paidAt: string | null;
   paymentFinancialAccountId: string | null;
   paymentSavingsTransactionId: string | null;
+  createdAt?: string | null;
 };
 
 export function mapCardStatement(row: Record<string, unknown>): DbCardStatement {
@@ -55,6 +56,7 @@ export function mapCardStatement(row: Record<string, unknown>): DbCardStatement 
     paymentSavingsTransactionId: row.payment_savings_transaction_id
       ? String(row.payment_savings_transaction_id)
       : null,
+    createdAt: row.created_at ? String(row.created_at) : null,
   };
 }
 

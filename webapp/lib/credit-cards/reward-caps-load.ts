@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cardsWithCaps, computeCardCaps, type CapSpend, type CardCapStatus } from "@/lib/cards/reward-caps";
+import { getCatalogEntry } from "@/lib/cards/sg-card-catalog";
+import { addDaysYmd } from "@/lib/cards/statement-cycle";
+import { ensureStatementRows } from "@/lib/credit-cards/card-statements/load";
+import { openCycleFromRows } from "@/lib/credit-cards/card-statements/timeline";
 import { loadCreditCards } from "@/lib/credit-cards/load";
 import { toCreditCard } from "@/lib/credit-cards/mappers";
 import { asksPaymentChannel, effectivePaymentChannel } from "@/lib/expenses/payment-channel";
@@ -14,16 +18,30 @@ export async function loadCardCaps(
   userId: string,
   today: string
 ): Promise<CardCapStatus[]> {
-  const cards = (await loadCreditCards(supabase, userId))
-    .filter((c) => !c.hidden)
-    .map((c) => ({
-      id: c.id,
-      name: c.name,
+  const visible = (await loadCreditCards(supabase, userId)).filter((c) => !c.hidden);
+  const cards = await Promise.all(
+    visible.map(async (c) => {
       // Same name fallback as the Cards page for cards not linked to the catalog.
-      catalogId: normalizeCreditCard(toCreditCard(c)).catalogId ?? null,
-      statementDay: c.statementDay,
-      financialAccountId: c.financialAccountId,
-    }));
+      const catalogId = normalizeCreditCard(toCreditCard(c)).catalogId ?? null;
+      const byStatement =
+        catalogId != null && getCatalogEntry(catalogId)?.caps?.cycle === "statement";
+      return {
+        id: c.id,
+        name: c.name,
+        catalogId,
+        statementDay: c.statementDay,
+        financialAccountId: c.financialAccountId,
+        // As of yesterday: spend on the statement day still belongs to the cycle closing today.
+        statementCycle: byStatement
+          ? openCycleFromRows(
+              await ensureStatementRows(supabase, userId, c),
+              c.statementDay,
+              addDaysYmd(today, -1)
+            )
+          : undefined,
+      };
+    })
+  );
 
   const capped = cardsWithCaps(cards, today);
   const accountIds = capped.flatMap((c) => c.card.financialAccountId ?? []);

@@ -11,6 +11,7 @@ import { callLedgerRpc } from "@/lib/supabase/rpc";
 import { mapCardStatement, type DbCardStatement } from "./mappers";
 import { recomputeInterestForStatement } from "./interest";
 import { isSupersededStatement } from "./latest";
+import { loadRecordedStatements } from "./load";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 
 export function cardPaymentNote(cardName: string, closeDate: string): string {
@@ -180,19 +181,9 @@ async function assertStatementNotSuperseded(
   card: DbCreditCard,
   statementId: string
 ): Promise<void> {
-  const { data, error } = await supabase
-    .from("card_statements")
-    .select("id, statement_close_date")
-    .eq("user_id", userId)
-    .eq("credit_card_id", card.id);
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []).map((r) => ({
-    id: String(r.id),
-    statementCloseDate: String(r.statement_close_date),
-  }));
+  const rows = await loadRecordedStatements(supabase, userId, card);
   const target = rows.find((r) => r.id === statementId);
-  if (!target) throw new Error("Statement not found");
-  if (isSupersededStatement(rows, sgtTodayYmd(), target.statementCloseDate)) {
+  if (!target || isSupersededStatement(rows, sgtTodayYmd(), target.statementCloseDate)) {
     throw new Error("Statement has been superseded by a newer statement");
   }
 }

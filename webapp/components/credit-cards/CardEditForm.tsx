@@ -26,6 +26,10 @@ export function CardEditForm({
   return (
     <div className="card">
       <fieldset disabled={saving} style={{ border: 0, margin: 0, padding: 0 }}>
+        <p className="note" style={{ marginBottom: 12 }}>
+          Changing the statement or due day moves the latest statement if you haven&apos;t saved
+          it yet, and applies to the ones after it. Saved statements keep their dates.
+        </p>
         {hiddenCount > 0 && (
           <button
             type="button"

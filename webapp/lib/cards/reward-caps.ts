@@ -19,6 +19,9 @@ export type CapCard = {
   catalogId: string | null;
   statementDay: number;
   financialAccountId: string | null;
+  /** The statement cycle containing today, from recorded statements; worked out from
+   * statementDay when omitted. */
+  statementCycle?: { cycleStart: string; cycleEnd: string };
 };
 
 export type CapSpend = {
@@ -109,7 +112,8 @@ export function cardsWithCaps(cards: CapCard[], today: string) {
   return cards.flatMap((card) => {
     const program = card.catalogId ? getCatalogEntry(card.catalogId)?.caps : undefined;
     return program
-      ? [{ card, program, ...capCycleBounds(program.cycle, card.statementDay, today) }]
+      ? [{ card, program, ...((program.cycle === "statement" && card.statementCycle) ||
+            capCycleBounds(program.cycle, card.statementDay, today)) }]
       : [];
   });
 }

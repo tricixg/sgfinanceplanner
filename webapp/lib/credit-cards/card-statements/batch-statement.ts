@@ -1,56 +1,32 @@
-import type { DbCreditCard } from "@/lib/credit-cards/mappers";
-import {
-  earliestStatementDay,
-  targetStatementCloseForBatch,
-} from "@/lib/cards/statement-cycle";
 import type { DbCardStatement } from "./mappers";
+import { latestClosedOf } from "./latest";
+import { shiftYm } from "./timeline";
 
+/**
+ * Month (YYYY-MM) of the current statement batch: the latest month in which any card's
+ * statement has closed. All cards move to a new month together.
+ */
+export function currentBatchMonth(rowsByCard: DbCardStatement[][], today: string): string {
+  const latest = latestClosedOf(rowsByCard.flat(), today);
+  return (latest?.statementCloseDate ?? today).slice(0, 7);
+}
+
+/** A card's statement in the batch `batchOffset` months before `batchYm`. */
 export function findStatementForBatchOffset(
   rows: DbCardStatement[],
-  card: Pick<DbCreditCard, "statementDay">,
-  today: string,
-  earliestDay: number,
+  batchYm: string,
   batchOffset: number
 ): DbCardStatement | undefined {
-  const targetClose = targetStatementCloseForBatch(
-    card.statementDay,
-    today,
-    earliestDay,
-    batchOffset
-  );
-  const match = rows.find((r) => r.statementCloseDate === targetClose);
-  if (!match) {
-    console.info("[card-statements] batch statement row missing", {
-      cardStatementDay: card.statementDay,
-      targetClose,
-      batchOffset,
-    });
-  }
-  return match;
+  const ym = shiftYm(batchYm, -batchOffset);
+  return rows.find((r) => r.statementCloseDate.startsWith(ym));
 }
 
 export function canViewOlderStatementBatch(
-  cards: Pick<DbCreditCard, "statementDay">[],
   rowsByCard: DbCardStatement[][],
-  today: string,
-  earliestDay: number,
+  batchYm: string,
   batchOffset: number
 ): boolean {
-  return cards.some((card, i) =>
-    Boolean(
-      findStatementForBatchOffset(
-        rowsByCard[i] ?? [],
-        card,
-        today,
-        earliestDay,
-        batchOffset + 1
-      )
-    )
+  return rowsByCard.some((rows) =>
+    Boolean(findStatementForBatchOffset(rows, batchYm, batchOffset + 1))
   );
-}
-
-export function resolveEarliestStatementDay(
-  cards: Pick<DbCreditCard, "statementDay">[]
-): number {
-  return earliestStatementDay(cards.map((c) => c.statementDay));
 }
