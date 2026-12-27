@@ -18,26 +18,6 @@ export type CardStatementAmountEntry = {
   actualAmount: number | null;
 };
 
-export async function loadCardStatementAmountEntries(
-  supabase: SupabaseClient,
-  userId: string
-): Promise<CardStatementAmountEntry[]> {
-  const { data, error } = await supabase
-    .from("card_statements")
-    .select("credit_card_id, statement_close_date, payment_due_date, actual_amount")
-    .eq("user_id", userId);
-
-  if (error) throw new Error(error.message);
-
-  return (data ?? []).map((row) => ({
-    creditCardId: String(row.credit_card_id),
-    statementCloseDate: sliceYmd(row.statement_close_date),
-    paymentDueDate: sliceYmd(row.payment_due_date),
-    actualAmount:
-      row.actual_amount != null ? Number(row.actual_amount) : null,
-  }));
-}
-
 /** Fill missing due dates and drop rows without valid close dates. */
 export function normalizeCardStatementAmountEntries(
   entries: CardStatementAmountEntry[],

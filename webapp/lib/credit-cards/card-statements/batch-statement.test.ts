@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DbCardStatement } from "./mappers";
-import { findStatementForBatchOffset } from "./batch-statement";
+import { currentBatchMonth, findStatementForBatchOffset } from "./batch-statement";
 
 function stmt(close: string): DbCardStatement {
   return {
@@ -26,33 +26,19 @@ function stmt(close: string): DbCardStatement {
   };
 }
 
-describe("findStatementForBatchOffset", () => {
-  const rows = [
-    stmt("2026-05-12"),
-    stmt("2026-05-21"),
-    stmt("2026-06-12"),
-    stmt("2026-06-21"),
-  ];
+describe("statement batches", () => {
+  const day12 = [stmt("2026-05-12"), stmt("2026-06-12")];
+  const day21 = [stmt("2026-05-21"), stmt("2026-06-21")];
 
-  it("shows May batch for all cards before earliest unlock day", () => {
-    expect(
-      findStatementForBatchOffset(rows, { statementDay: 12 }, "2026-06-11", 12, 0)
-        ?.statementCloseDate
-    ).toBe("2026-05-12");
-    expect(
-      findStatementForBatchOffset(rows, { statementDay: 21 }, "2026-06-11", 12, 0)
-        ?.statementCloseDate
-    ).toBe("2026-05-21");
+  it("moves every card to the new month once the first card's statement closes", () => {
+    expect(currentBatchMonth([day12, day21], "2026-06-11")).toBe("2026-05");
+    expect(currentBatchMonth([day12, day21], "2026-06-12")).toBe("2026-06");
+    expect(currentBatchMonth([day12, day21], "2026-07-05")).toBe("2026-06");
   });
 
-  it("shows June batch for all cards on earliest unlock day", () => {
-    expect(
-      findStatementForBatchOffset(rows, { statementDay: 12 }, "2026-06-12", 12, 0)
-        ?.statementCloseDate
-    ).toBe("2026-06-12");
-    expect(
-      findStatementForBatchOffset(rows, { statementDay: 21 }, "2026-06-12", 12, 0)
-        ?.statementCloseDate
-    ).toBe("2026-06-21");
+  it("finds each card's statement by month, whatever day it closed on", () => {
+    expect(findStatementForBatchOffset(day12, "2026-06", 0)?.statementCloseDate).toBe("2026-06-12");
+    expect(findStatementForBatchOffset(day21, "2026-06", 1)?.statementCloseDate).toBe("2026-05-21");
+    expect(findStatementForBatchOffset(day21, "2026-01", 1)).toBeUndefined();
   });
 });

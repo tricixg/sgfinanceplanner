@@ -44,6 +44,13 @@ gantt
 
 **Open cycle** (current period): `openCycleBounds(statementDay, today)` → `cycleStart`, `cycleEnd`, `statementClose`.
 
+**Changing the statement day or due day** ([timeline.ts](../webapp/lib/credit-cards/card-statements/timeline.ts)): a card has one statement per calendar month.
+
+- The newest statement moves to the new days if nothing is saved on it (no amount, minimum due, cashback or payment). If the new day hasn't come yet, it goes back to being the open cycle.
+- Every other recorded statement keeps its dates. The next cycle starts the day after the last statement and ends on the new day.
+- If a new card's statements are all blank and were created together, they all move (the day was entered wrongly).
+- Cards changed before this rule can have two rows in a month; the one with saved data is used. The other stays in the table but is ignored.
+
 **Spend assignment:** `statementCloseForSpend(spentAt, statementDay)` maps a transaction date to which statement it belongs (spend on close day counts toward that statement).
 
 **Open cycle on statement day:** the statement closes on its close date, so on that day the open cycle is already the next one (the just-closed statement shows as carried forward, not new spend).

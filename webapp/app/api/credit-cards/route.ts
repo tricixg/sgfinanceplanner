@@ -5,6 +5,7 @@ import {
   loadCreditCards,
   saveCreditCards,
 } from "@/lib/credit-cards/load";
+import { recordStatementsBeforeDayChange } from "@/lib/credit-cards/card-statements/load";
 import { toCreditCard } from "@/lib/credit-cards/mappers";
 import { saveErrorStatus } from "@/lib/sync/save-error";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
@@ -52,6 +53,7 @@ export const PUT = withRequestId(async function PUT(req: NextRequest) {
 
   try {
     const supabase = await createAuthedSupabaseClient();
+    await recordStatementsBeforeDayChange(supabase, auth.user.id, body.cards ?? []);
     const cards = await saveCreditCards(
       supabase,
       auth.user.id,

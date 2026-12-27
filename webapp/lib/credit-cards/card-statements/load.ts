@@ -17,15 +17,13 @@ import { recomputeInterestForStatement } from "./interest";
 import { latestClosedOf } from "./latest";
 import {
   canViewOlderStatementBatch,
+  currentBatchMonth,
   findStatementForBatchOffset,
-  resolveEarliestStatementDay,
 } from "./batch-statement";
 import {
-  cycleBoundsFromClose,
+  addDaysYmd,
   isStatementClosed,
-  openCycleBounds,
   paymentDueDate,
-  recentStatementCloseDates,
   statementBatchMonthLabel,
 } from "@/lib/cards/statement-cycle";
 import {
@@ -46,6 +44,15 @@ import {
   toCardStatementRow,
   type DbCardStatement,
 } from "./mappers";
+import {
+  closeInMonth,
+  daysWereChanged,
+  openCycleFromRows,
+  resolveStatements,
+  shiftYm,
+} from "./timeline";
+import type { CreditCard } from "@/lib/types";
+import type { CardStatementAmountEntry } from "./calendar-amounts";
 
 const HISTORY_CYCLES = 12;
 
@@ -109,29 +116,58 @@ function freshStatementRow(payload: NewStatementPayload): DbCardStatement {
 }
 
 /**
- * Decide which of a card's last HISTORY_CYCLES statement rows are missing or stale. Pure: the
- * cycle and carry-forward arithmetic is exactly what ensureStatementRows has always done,
- * walking the cycles oldest to newest so each row's carry comes from the one before it. It
+ * Decide which of a card's last HISTORY_CYCLES statement rows are missing or stale. Pure: it
  * only reports the writes needed; nothing is read or written here.
+ *
+ * There is one statement per month. A saved one keeps its close date even if the card's
+ * statement day has changed since; missing months and a blank newest statement use the
+ * current day (see timeline.ts).
+ * Cycles are walked oldest to newest, so each row's start date and carry come from the one
+ * before it. `cashbackIds` are the statements with cashback entered.
  */
 export function planStatementRows(
   userId: string,
   card: Pick<DbCreditCard, "id" | "statementDay" | "paymentDueDay">,
   existing: DbCardStatement[],
-  today: string
+  today: string,
+  cashbackIds: ReadonlySet<string> = new Set()
 ): StatementRowsPlan {
-  const closeDates = recentStatementCloseDates(card.statementDay, HISTORY_CYCLES, today);
-  const byClose = new Map(existing.map((r) => [r.statementCloseDate, r]));
   const inserts: NewStatementPayload[] = [];
-  const updates: StatementRowsPlan["updates"] = [];
+  const patches = new Map<string, Record<string, unknown>>();
+  const now = new Date().toISOString();
+  const addPatch = (id: string, patch: Record<string, unknown>) =>
+    patches.set(id, { ...patches.get(id), ...patch, updated_at: now });
 
-  const sortedCloses = [...closeDates].sort();
+  const storedById = new Map(existing.map((r) => [r.id, r]));
+  const byMonth = new Map<string, DbCardStatement>();
+  for (const row of resolveStatements(existing, card, cashbackIds)) {
+    byMonth.set(row.statementCloseDate.slice(0, 7), row);
+    const stored = storedById.get(row.id)!;
+    if (row.statementCloseDate !== stored.statementCloseDate) {
+      // Cycle dates too, so a statement moved to a day that hasn't come yet isn't left stale.
+      addPatch(row.id, {
+        statement_close_date: row.statementCloseDate,
+        cycle_end_date: row.statementCloseDate,
+      });
+      row.cycleEndDate = row.statementCloseDate;
+    }
+    if (row.paymentDueDate !== stored.paymentDueDate) {
+      addPatch(row.id, { payment_due_date: row.paymentDueDate });
+    }
+  }
+
+  const closeOf = (ym: string) =>
+    byMonth.get(ym)?.statementCloseDate ?? closeInMonth(ym, card.statementDay);
+  const thisYm = today.slice(0, 7);
+  const lastYm = closeOf(thisYm) <= today ? thisYm : shiftYm(thisYm, -1);
   let priorCarry = 0;
 
-  for (const close of sortedCloses) {
-    const { cycleStart, cycleEnd } = cycleBoundsFromClose(close, card.statementDay);
-    const due = paymentDueDate(close, card.paymentDueDay);
-    const row = byClose.get(close);
+  for (let i = HISTORY_CYCLES - 1; i >= 0; i--) {
+    const ym = shiftYm(lastYm, -i);
+    const close = closeOf(ym);
+    const cycleStart = addDaysYmd(closeOf(shiftYm(ym, -1)), 1);
+    const cycleEnd = close;
+    let row = byMonth.get(ym);
 
     if (!row) {
       const payload: NewStatementPayload = {
@@ -140,60 +176,101 @@ export function planStatementRows(
         statement_close_date: close,
         cycle_start_date: cycleStart,
         cycle_end_date: cycleEnd,
-        payment_due_date: due,
+        payment_due_date: paymentDueDate(close, card.paymentDueDay),
         carried_forward_in: priorCarry,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       };
       inserts.push(payload);
-      const mapped = freshStatementRow(payload);
-      byClose.set(close, mapped);
-      priorCarry =
-        today > due && !mapped.paidAt ? closingUnpaidForCarry(mapped) : 0;
+      row = freshStatementRow(payload);
     } else {
-      const cycleDatesStale =
-        row.cycleStartDate !== cycleStart || row.cycleEndDate !== cycleEnd;
-      const carryStale = row.carriedForwardIn !== priorCarry && !row.paidAt;
-
-      if (cycleDatesStale || carryStale) {
-        const patch: Record<string, unknown> = {
-          updated_at: new Date().toISOString(),
-        };
-        if (cycleDatesStale) {
-          patch.cycle_start_date = cycleStart;
-          patch.cycle_end_date = cycleEnd;
-        }
-        if (carryStale) patch.carried_forward_in = priorCarry;
-        updates.push({ id: row.id, patch });
-
-        const mapped: DbCardStatement = {
-          ...row,
-          ...(cycleDatesStale ? { cycleStartDate: cycleStart, cycleEndDate: cycleEnd } : {}),
-          ...(carryStale ? { carriedForwardIn: priorCarry } : {}),
-        };
-        byClose.set(close, mapped);
-        if (cycleDatesStale) {
-          console.info("[card-statements] corrected cycle dates", {
-            statementId: row.id,
-            cycleStart,
-            cycleEnd,
-          });
-        }
-        priorCarry =
-          today > due && !mapped.paidAt ? closingUnpaidForCarry(mapped) : 0;
-      } else {
-        priorCarry =
-          today > due && !row.paidAt ? closingUnpaidForCarry(row) : 0;
+      if (row.cycleStartDate !== cycleStart || row.cycleEndDate !== cycleEnd) {
+        addPatch(row.id, { cycle_start_date: cycleStart, cycle_end_date: cycleEnd });
+        row = { ...row, cycleStartDate: cycleStart, cycleEndDate: cycleEnd };
+        console.info("[card-statements] corrected cycle dates", {
+          statementId: row.id,
+          cycleStart,
+          cycleEnd,
+        });
+      }
+      if (row.carriedForwardIn !== priorCarry && !row.paidAt) {
+        addPatch(row.id, { carried_forward_in: priorCarry });
+        row = { ...row, carriedForwardIn: priorCarry };
       }
     }
+    byMonth.set(ym, row);
+    priorCarry = today > row.paymentDueDate && !row.paidAt ? closingUnpaidForCarry(row) : 0;
   }
 
   return {
-    rows: [...byClose.values()].sort((a, b) =>
+    rows: [...byMonth.values()].sort((a, b) =>
       b.statementCloseDate.localeCompare(a.statementCloseDate)
     ),
     inserts,
-    updates,
+    updates: [...patches].map(([id, patch]) => ({ id, patch })),
   };
+}
+
+async function readStatementRows(
+  supabase: SupabaseClient,
+  userId: string,
+  card: Pick<DbCreditCard, "id" | "statementDay" | "paymentDueDay">
+): Promise<{ rows: DbCardStatement[]; cashbackIds: Set<string> }> {
+  const { data, error } = await supabase
+    .from("card_statements")
+    .select("*")
+    .eq("credit_card_id", card.id)
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []).map((r) => mapCardStatement(r));
+  // Cashback only matters for choosing between rows, so most cards never need this read.
+  const cashback = daysWereChanged(rows, card)
+    ? await loadCashbackByStatementIds(supabase, userId, rows.map((r) => r.id))
+    : new Map<string, number>();
+  return { rows, cashbackIds: new Set(cashback.keys()) };
+}
+
+/** The card's recorded statements, one per month, without creating missing ones. */
+export async function loadRecordedStatements(
+  supabase: SupabaseClient,
+  userId: string,
+  card: Pick<DbCreditCard, "id" | "statementDay" | "paymentDueDay">
+): Promise<DbCardStatement[]> {
+  const { rows, cashbackIds } = await readStatementRows(supabase, userId, card);
+  return resolveStatements(rows, card, cashbackIds);
+}
+
+/** Saved amount and dates of each card's statements, one per month, for the calendar. */
+export async function loadCardStatementAmountEntries(
+  supabase: SupabaseClient,
+  userId: string,
+  cards: DbCreditCard[]
+): Promise<CardStatementAmountEntry[]> {
+  const perCard = await Promise.all(
+    cards.map((card) => loadRecordedStatements(supabase, userId, card))
+  );
+  return perCard.flat().map((row) => ({
+    creditCardId: row.creditCardId,
+    statementCloseDate: row.statementCloseDate,
+    paymentDueDate: row.paymentDueDate,
+    actualAmount: row.actualAmount,
+  }));
+}
+
+/**
+ * Record statements that have closed under a card's old statement day before a new day is
+ * saved, in case the Cards page hasn't been opened since they closed.
+ */
+export async function recordStatementsBeforeDayChange(
+  supabase: SupabaseClient,
+  userId: string,
+  incoming: Pick<CreditCard, "id" | "statementDay">[]
+): Promise<void> {
+  const newDayByKey = new Map(incoming.map((c) => [c.id, c.statementDay ?? 1]));
+  const changed = (await loadCreditCards(supabase, userId)).filter((c) => {
+    const day = newDayByKey.get(c.cardKey);
+    return day !== undefined && day !== c.statementDay;
+  });
+  await Promise.all(changed.map((c) => ensureStatementRows(supabase, userId, c)));
 }
 
 /**
@@ -213,19 +290,8 @@ export async function ensureStatementRows(
   const today = sgtTodayYmd();
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    const { data: existingRows, error } = await supabase
-      .from("card_statements")
-      .select("*")
-      .eq("credit_card_id", card.id)
-      .eq("user_id", userId);
-    if (error) throw new Error(error.message);
-
-    const plan = planStatementRows(
-      userId,
-      card,
-      (existingRows ?? []).map((r) => mapCardStatement(r)),
-      today
-    );
+    const { rows: existing, cashbackIds } = await readStatementRows(supabase, userId, card);
+    const plan = planStatementRows(userId, card, existing, today, cashbackIds);
     if (plan.inserts.length === 0 && plan.updates.length === 0) return plan.rows;
 
     const [insertResult, ...updateResults] = await Promise.all([
@@ -380,33 +446,30 @@ export async function loadCardStatementsBundle(
     cards.map((card) => ensureStatementRows(supabase, userId, card))
   );
 
-  const earliestDay = resolveEarliestStatementDay(cards);
+  const batchYm = currentBatchMonth(rowsByCard, today);
+  const openByCard = cards.map((card, i) =>
+    openCycleFromRows(rowsByCard[i]!, card.statementDay, today)
+  );
 
   // Decide up front which statements this response actually reads, so the spend
   // query only covers those cycles instead of the whole statement history
   // (DATA-004). Each card needs spend for: the open cycle, the latest closed
   // statement and the statement being viewed (cycleOffset). Interest for a
   // statement runs from after its due date to today, i.e. inside that span.
-  const selections = cards.map((card, cardIdx) => {
+  const selections = cards.map((_, cardIdx) => {
     const rows = rowsByCard[cardIdx]!;
-    const { statementClose: openClose } = openCycleBounds(card.statementDay, today);
+    const { statementClose: openClose } = openByCard[cardIdx]!;
     let latestClosed = findLatestClosedStatement(rows, today);
     if (!latestClosed && rows.length > 0) {
       latestClosed = rows.find((r) => r.statementCloseDate !== openClose) ?? rows[0];
     }
-    const viewedClosed = findStatementForBatchOffset(
-      rows,
-      card,
-      today,
-      earliestDay,
-      safeOffset
-    );
+    const viewedClosed = findStatementForBatchOffset(rows, batchYm, safeOffset);
     return { latestClosed, viewedClosed };
   });
 
   let spendFrom = today;
-  cards.forEach((card, cardIdx) => {
-    const { cycleStart } = openCycleBounds(card.statementDay, today);
+  cards.forEach((_, cardIdx) => {
+    const { cycleStart } = openByCard[cardIdx]!;
     const { latestClosed, viewedClosed } = selections[cardIdx]!;
     for (const day of [
       cycleStart,
@@ -434,10 +497,7 @@ export async function loadCardStatementsBundle(
   await Promise.all(
     cards.map(async (card, cardIdx) => {
       const finId = card.financialAccountId;
-      const { statementClose: openClose, cycleStart, cycleEnd } = openCycleBounds(
-        card.statementDay,
-        today
-      );
+      const { statementClose: openClose, cycleStart, cycleEnd } = openByCard[cardIdx]!;
 
       const spendIndex = finId ? spendIndexMap.get(finId) ?? null : null;
 
@@ -547,15 +607,9 @@ export async function loadCardStatementsBundle(
 
   const navigation = {
     cycleOffset: safeOffset,
-    canGoOlder: canViewOlderStatementBatch(
-      cards,
-      rowsByCard,
-      today,
-      earliestDay,
-      safeOffset
-    ),
+    canGoOlder: canViewOlderStatementBatch(rowsByCard, batchYm, safeOffset),
     canGoNewer: safeOffset > 0,
-    batchMonthLabel: statementBatchMonthLabel(today, earliestDay, safeOffset),
+    batchMonthLabel: statementBatchMonthLabel(shiftYm(batchYm, -safeOffset)),
     oldestCloseDate: closeDates[0] ?? null,
     newestCloseDate: closeDates[closeDates.length - 1] ?? null,
   };

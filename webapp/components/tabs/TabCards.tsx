@@ -512,7 +512,7 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
           </div>
           <p className="note" style={{ marginBottom: 8 }}>
             {statementCycleOffset === 0
-              ? "Current statement month for all cards — updates together on the earliest statement day among your cards (e.g. day 12 unlocks June for every card, including a day-21 card). Enter amounts from your bank statement, then save and record payment."
+              ? "Current statement month for all cards — moves on for every card when the first card's statement for the month closes (e.g. a day-12 card closing moves a day-21 card to June too). Enter amounts from your bank statement, then save and record payment."
               : "Earlier statement month for all cards (Prev steps back one month together)."}
           </p>
           {statementsNavigating ? (

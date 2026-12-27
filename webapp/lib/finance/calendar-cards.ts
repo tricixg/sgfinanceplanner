@@ -51,7 +51,12 @@ export function projectCardCalendarCyclesForMonth(
   const [y, m] = viewYm.split("-").map(Number);
   const monthIndex = m - 1;
 
-  const statementCloseDate = clampDayInMonth(y, monthIndex, card.statementDay);
+  // A recorded statement keeps its own dates even if the card's days have changed since.
+  const recordedIn = (ym: string) =>
+    cardEntries.find((e) => e.statementCloseDate.startsWith(`${ym}-`));
+  const recorded = recordedIn(viewYm);
+  const statementCloseDate =
+    recorded?.statementCloseDate ?? clampDayInMonth(y, monthIndex, card.statementDay);
 
   let prevY = y;
   let prevMonthIndex = monthIndex - 1;
@@ -59,15 +64,15 @@ export function projectCardCalendarCyclesForMonth(
     prevMonthIndex = 11;
     prevY -= 1;
   }
-  const priorStatementClose = clampDayInMonth(
-    prevY,
-    prevMonthIndex,
-    card.statementDay
+  const priorRecorded = recordedIn(
+    `${prevY}-${String(prevMonthIndex + 1).padStart(2, "0")}`
   );
-  const paymentDueInMonth = paymentDueDate(
-    priorStatementClose,
-    card.paymentDueDay
-  );
+  const priorStatementClose =
+    priorRecorded?.statementCloseDate ??
+    clampDayInMonth(prevY, prevMonthIndex, card.statementDay);
+  const paymentDueInMonth =
+    priorRecorded?.paymentDueDate ||
+    paymentDueDate(priorStatementClose, card.paymentDueDay);
 
   const cycles: CardCalendarCycle[] = [];
 
@@ -75,7 +80,8 @@ export function projectCardCalendarCyclesForMonth(
     cycles.push({
       cardName: card.name,
       statementCloseDate,
-      paymentDueDate: paymentDueDate(statementCloseDate, card.paymentDueDay),
+      paymentDueDate:
+        recorded?.paymentDueDate || paymentDueDate(statementCloseDate, card.paymentDueDay),
       actualAmount: resolveAmountForClose(amountsByCloseDate, statementCloseDate),
     });
   }
