@@ -125,6 +125,15 @@ describe("handleTapAction", () => {
     expect(await expense(id)).toMatchObject({ category: "Food", budget_line_id: food });
   });
 
+  it("a category picked after the card reaches the card ledger row too", async () => {
+    const id = await newTap();
+    await press(tapData("card", id, packId(visa)));
+    await press(tapData("cat", id, packId(food)));
+    expect(
+      await one(db, "select category, amount::float amount, note from budget_transactions where expense_id = $1", [id])
+    ).toEqual({ category: "Food", amount: 12.5, note: "Jollibee" });
+  });
+
   it("Correct with a remembered category just confirms", async () => {
     const id = await newTap({ category: "Food" });
     expect((await press(tapData("ok", id))).text).toMatch(/^✓ Confirmed/);
