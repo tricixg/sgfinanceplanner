@@ -109,6 +109,93 @@ describe("conversions, redemptions and undo", () => {
     ]);
   });
 
+  it("pools DBS points across cards for one block, Altitude last, and undo restores both (108)", async () => {
+    const u = await createUser(db);
+    const sb = rpcClientAs(db, u);
+    await applyMilesAction(sb, u, { action: "addLot", program: "dbs_altitude", amount: 2500 });
+    await applyMilesAction(sb, u, { action: "setExpiryBucket", expiryMonth: ym(4), amount: 2800 });
+    await applyMilesAction(sb, u, { action: "setUobBalance", balance: 9000 });
+    await expect(
+      applyMilesAction(sb, u, { action: "convert", program: "dbs_womans_world", month: ym(0), points: 5000 })
+    ).rejects.toThrow("You only have 2,800 points available in that month");
+    await expect(
+      applyMilesAction(sb, u, { action: "convert", program: "dbs", month: ym(0), points: 10000 })
+    ).rejects.toThrow("You only have 5,300 points available in that month");
+
+    const conv = (await applyMilesAction(sb, u, { action: "convert", program: "dbs", month: ym(0), points: 5000 })) as {
+      activity: { id: string; program: string; fee: number };
+    };
+    expect([conv.activity.program, Number(conv.activity.fee)]).toEqual(["dbs", 27.25]);
+    expect(left(await lots(u, "dbs_womans_world"))).toEqual([0]);
+    expect(left(await lots(u, "dbs_altitude"))).toEqual([300]);
+    expect(left(await lots(u, "uob"))).toEqual([9000]);
+    expect(left(await lots(u, "krisflyer"))).toEqual([10000]);
+
+    await applyMilesAction(sb, u, { action: "undo", activityId: conv.activity.id });
+    expect(left(await lots(u, "dbs_womans_world"))).toEqual([2800]);
+    expect(left(await lots(u, "dbs_altitude"))).toEqual([2500]);
+    expect(await lots(u, "krisflyer")).toEqual([]);
+    await expect(applyMilesAction(sb, u, { action: "addLot", program: "dbs", amount: 10 })).rejects.toThrow("Unknown programme");
+  });
+
+  it("logs the fee on the chosen card with the conversion; undo removes both (109)", async () => {
+    const { u, sb } = await setup();
+    const [card] = await db.query<{ id: string }>(
+      "insert into financial_accounts (user_id, name, account_type) values ($1, 'My Card', 'credit_card') returning id",
+      [u]
+    );
+    const args = {
+      p_user_id: u, p_program: "dbs", p_month: monthToYmd(NOW), p_points: 5000, p_fee: 27.25,
+      p_expense: { category: "Fees", spent_at: monthToYmd(NOW), note: "Fee", financial_account_id: card.id },
+      p_ledger: {
+        type: "budget",
+        row: { financial_account_id: card.id, ledger: "My Card", category: "Fees", amount: 1, spent_at: monthToYmd(NOW), note: "Fee", transaction_type: "expense" },
+      },
+      p_client_request_id: "miles-fee-0001",
+    };
+    const counts = () =>
+      Promise.all(
+        ["miles_activity", "expenses", "budget_transactions"].map((t) =>
+          count(db, `select count(*) n from ${t} where user_id = $1`, [u])
+        )
+      );
+
+    // All or nothing: a refused fee or a refused conversion leaves no trace.
+    expect((await sb.rpc("miles_convert_with_fee", { ...args, p_fee: 0 })).error?.message).toBe("Enter a conversion fee above 0");
+    expect((await sb.rpc("miles_convert_with_fee", { ...args, p_points: 50000 })).error?.message).toContain("You only have");
+    expect((await sb.rpc("miles_convert_with_fee", { ...args, p_ledger: { type: "nope" } })).error?.message).toBe("Unknown ledger type");
+    expect(await counts()).toEqual([0, 0, 0]);
+
+    const first = await sb.rpc("miles_convert_with_fee", args);
+    expect(first.error).toBeNull();
+    const retry = await sb.rpc("miles_convert_with_fee", args);
+    expect((retry.data as { replayed: boolean }).replayed).toBe(true);
+    expect(await counts()).toEqual([1, 1, 1]);
+    const [row] = await db.query<Record<string, string>>(
+      `select a.id, a.fee, e.amount, e.financial_account_id, t.amount as card_amount
+         from miles_activity a join expenses e on e.id = a.fee_expense_id
+         join budget_transactions t on t.expense_id = e.id where a.user_id = $1`,
+      [u]
+    );
+    expect([Number(row.fee), Number(row.amount), Number(row.card_amount), row.financial_account_id]).toEqual([27.25, 27.25, 27.25, card.id]);
+
+    await applyMilesAction(sb, u, { action: "undo", activityId: row.id });
+    expect(await counts()).toEqual([0, 0, 0]);
+    expect(left(await lots(u))).toEqual([2000, 4700, 4900, 1300]);
+  });
+
+  it("undo still works after the fee expense was deleted by hand", async () => {
+    const { u, sb } = await setup();
+    await sb.rpc("miles_convert_with_fee", {
+      p_user_id: u, p_program: "dbs", p_month: monthToYmd(NOW), p_points: 5000, p_fee: 27.25,
+      p_expense: { category: "Fees", spent_at: monthToYmd(NOW) }, p_ledger: null,
+    });
+    await db.query("delete from expenses where user_id = $1", [u]);
+    const [act] = await db.query<{ id: string }>("select id from miles_activity where user_id = $1", [u]);
+    await applyMilesAction(sb, u, { action: "undo", activityId: act.id });
+    expect(await count(db, "select count(*) n from miles_activity where user_id = $1", [u])).toBe(0);
+  });
+
   it("redeems oldest miles first; undo order is enforced and restores everything", async () => {
     const { u, sb } = await setup();
     const conv = (await applyMilesAction(sb, u, {
@@ -195,5 +282,18 @@ describe.skipIf(!hasRealPostgres)("miles concurrency (real Postgres)", () => {
     );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
     expect(left(await lots(u, "dbs_womans_world"))).toEqual([2000]);
+  });
+
+  it("parallel pooled and per-card conversions can't spend the same points twice", async () => {
+    const u = await createUser(db);
+    await applyMilesAction(rpcClientAs(db, u), u, { action: "setExpiryBucket", expiryMonth: ym(2), amount: 7000 });
+    await applyMilesAction(rpcClientAs(db, u), u, { action: "addLot", program: "dbs_altitude", amount: 4000 });
+    const results = await Promise.allSettled(
+      ["dbs", "dbs_womans_world", "dbs", "dbs"].map((program) =>
+        applyMilesAction(rpcClientAs(db, u), u, { action: "convert", program, month: ym(0), points: 5000 })
+      )
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    expect([...left(await lots(u, "dbs_womans_world")), ...left(await lots(u, "dbs_altitude"))].reduce((a, b) => a + b)).toBe(1000);
   });
 });

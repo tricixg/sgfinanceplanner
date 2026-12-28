@@ -9,7 +9,7 @@ import {
   yearOf,
   type MonthIndex,
 } from "@/lib/miles/months";
-import { MILES_PROGRAMS, PROGRAM_ORDER, programColor, type MilesProgram } from "@/lib/miles/programs";
+import { MILES_PROGRAMS, PROGRAM_ORDER, programColor, sourceInfo, type MilesProgram } from "@/lib/miles/programs";
 import type { PlanResult } from "@/lib/miles/plan";
 import { avail, type MilesLot } from "@/lib/miles/types";
 import { ChartTip, TipRow, useChartTip, useElementWidth } from "@/components/miles/chart-helpers";
@@ -48,6 +48,11 @@ export function ValidityTimeline({ lots, plan, now, end, day }: Props) {
   const [ref, width] = useElementWidth<HTMLDivElement>(760);
   const { tip, show, hide } = useChartTip();
   const hatchId = `mt-hatch-${useId().replace(/:/g, "")}`;
+
+  // Altitude points the plan uses to complete a block with Woman's World points.
+  const altitudeTopUp = lots
+    .filter((l) => l.program === "dbs_altitude")
+    .reduce((s, l) => s + (plan.fates[l.id]?.converted ?? 0), 0);
 
   const rows: Row[] = [];
   for (const p of PROGRAM_ORDER) {
@@ -124,29 +129,38 @@ export function ValidityTimeline({ lots, plan, now, end, day }: Props) {
         </>
       );
       rowsTip.push(<TipRow key="x" label="Expires" value="Never" />);
-      rowsTip.push(<div key="m" className="mt-tip-note">Convert in 5,000-point blocks when you book.</div>);
+      if (altitudeTopUp > 0) {
+        rowsTip.push(<TipRow key="t" label="Tops up Woman’s World" value={fmt(altitudeTopUp)} />);
+      }
+      rowsTip.push(<div key="m" className="mt-tip-note">Convert in 5,000-point blocks when you book. Counts together with your other DBS points.</div>);
       hitW = xb - xa;
     } else {
       const xe = X(lot.expiryMonth + 1);
       rowsTip.push(<TipRow key="x" label={fate?.converted ? "Card expiry" : "Expires"} value={expiryDateLabel(lot.expiryMonth)} />);
-      if (fate && fate.converted > 0 && fate.convertedAt !== null) {
-        const xc = X(fate.convertedAt + 0.5);
-        const xn = X(fate.convertedAt + 37);
+      const lastStep = fate?.steps.at(-1);
+      if (fate && lastStep) {
+        const xc = X(lastStep.month + 0.5);
+        const xn = X(lastStep.month + 37);
         const leftOver = fate.remaining > 0 && lot.expiryMonth <= end;
         marks = (
           <>
             <rect x={xc} y={cy - 4} width={xn - xc} height={8} rx={3} fill={`url(#${hatchId})`} />
             <rect x={xa} y={cy - 6} width={Math.max(2, xc - xa)} height={12} rx={4} fill={color} />
             {xe > xc ? <rect x={xc} y={cy - 6} width={xe - xc} height={12} rx={4} fill={color} opacity={0.28} /> : null}
-            <rect x={xc - 5} y={cy - 5} width={10} height={10} transform={`rotate(45 ${xc} ${cy})`} className="mt-diamond" />
+            {fate.steps.map((s) => {
+              const xs = X(s.month + 0.5);
+              return <rect key={s.month} x={xs - 5} y={cy - 5} width={10} height={10} transform={`rotate(45 ${xs} ${cy})`} className="mt-diamond" />;
+            })}
             {leftOver ? <circle cx={xe} cy={cy} r={4} className="mt-risk-dot" /> : null}
             <text x={xn + 6} y={cy + 4} className="mt-ink">
-              {leftOver ? `${fmt(fate.remaining)} expire ${monthShort(lot.expiryMonth)}` : `→ ${monthShort(fate.convertedAt + 36)}`}
+              {leftOver ? `${fmt(fate.remaining)} expire ${monthShort(lot.expiryMonth)}` : `→ ${monthShort(lastStep.month + 36)}`}
             </text>
           </>
         );
-        rowsTip.push(<TipRow key="c" label="Convert" value={`${fmt(fate.converted)} in ${monthLabel(fate.convertedAt)}`} />);
-        rowsTip.push(<TipRow key="n" label="New expiry" value={expiryDateLabel(fate.convertedAt + 36)} />);
+        for (const s of fate.steps) {
+          rowsTip.push(<TipRow key={`c${s.month}`} label="Convert" value={`${fmt(s.points)} in ${monthLabel(s.month)}`} />);
+          rowsTip.push(<TipRow key={`n${s.month}`} label="New expiry" value={expiryDateLabel(s.month + 36)} />);
+        }
         if (leftOver) {
           rowsTip.push(
             <div key="m" className="mt-tip-note">
@@ -167,7 +181,7 @@ export function ValidityTimeline({ lots, plan, now, end, day }: Props) {
           </>
         );
         if (lot.convertedFrom) {
-          rowsTip.push(<div key="f" className="mt-tip-note">Converted from {MILES_PROGRAMS[lot.convertedFrom].name}.</div>);
+          rowsTip.push(<div key="f" className="mt-tip-note">Converted from {sourceInfo(lot.convertedFrom).name}.</div>);
         }
         if (lost) {
           rowsTip.push(

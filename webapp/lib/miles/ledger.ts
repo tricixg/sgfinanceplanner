@@ -1,11 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseClientRequestId } from "@/lib/api/idempotency";
+import { planFeeExpense, type ConversionFeeCharge } from "@/lib/miles/fee-expense";
 import { monthFromYmd, monthToYmd } from "@/lib/miles/months";
-import { isCardProgram, isMilesProgram, type CardProgram, type MilesProgram } from "@/lib/miles/programs";
+import { isConversionSource, isMilesProgram, type ConversionSource, type MilesProgram } from "@/lib/miles/programs";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
 
 /** Migration that adds the miles tables and functions used below. */
 export const MILES_LEDGER_MIGRATION = "078_miles_lots.sql";
+/** Migration that adds miles_convert_with_fee. */
+export const MILES_FEE_MIGRATION = "109_miles_conversion_fee_expense.sql";
 
 /** One change to the miles ledger, as posted by the Miles tab. Months are "YYYY-MM". */
 export type MilesAction =
@@ -20,7 +23,15 @@ export type MilesAction =
     }
   | { action: "setExpiryBucket"; expiryMonth: string; amount: number }
   | { action: "setUobBalance"; balance: number }
-  | { action: "convert"; program: CardProgram; month: string; points: number; clientRequestId?: string | null }
+  | {
+      action: "convert";
+      program: ConversionSource;
+      month: string;
+      points: number;
+      /** Log the fee as an expense on this card; omit to record the conversion only. */
+      feeExpense?: ConversionFeeCharge | null;
+      clientRequestId?: string | null;
+    }
   | { action: "redeem"; month: string; miles: number; description?: string; clientRequestId?: string | null }
   | { action: "undo"; activityId: string }
   | { action: "deleteLot"; lotId: string };
@@ -90,13 +101,21 @@ export async function applyMilesAction(
     case "setUobBalance":
       return call("miles_set_uob_balance", { p_balance: numberArg(body.balance, 0) });
     case "convert": {
-      if (!isCardProgram(body.program)) throw new Error("Only card points can be converted");
-      return call("miles_convert", {
+      if (!isConversionSource(body.program)) throw new Error("Only card points can be converted");
+      const args = {
         p_program: body.program,
         p_month: monthArg(body.month, true),
         p_points: numberArg(body.points, 1),
         p_client_request_id: requestIdArg(body.clientRequestId),
-      });
+      };
+      if (!body.feeExpense) return call("miles_convert", args);
+      const { fee, expense, ledger } = await planFeeExpense(supabase, userId, body.program, body.feeExpense);
+      return callLedgerRpc<unknown>(
+        supabase,
+        "miles_convert_with_fee",
+        { p_user_id: userId, ...args, p_fee: fee, p_expense: expense, p_ledger: ledger },
+        MILES_FEE_MIGRATION
+      );
     }
     case "redeem":
       return call("miles_redeem", {

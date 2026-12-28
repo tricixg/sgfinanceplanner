@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { MilesAction } from "@/lib/miles/ledger";
 import { expiryDateLabel, monthLabel, quarterLabel, type MonthIndex } from "@/lib/miles/months";
-import { MILES_PROGRAMS, PROGRAM_ORDER, programColor } from "@/lib/miles/programs";
+import { MILES_PROGRAMS, PROGRAM_ORDER, programColor, sourceInfo } from "@/lib/miles/programs";
 import { avail, type MilesLot } from "@/lib/miles/types";
 import { errorMessage } from "@/lib/ui/notify";
 import { fmt } from "@/components/miles/format";
@@ -89,7 +89,7 @@ export function MilesLedger({ lots, now, mutate, disabled }: Props) {
                         <tr key={l.id}>
                           <td>
                             {firstColumn(l)}
-                            {l.convertedFrom ? <span className="tag mt-from">from {MILES_PROGRAMS[l.convertedFrom].short}</span> : null}
+                            {l.convertedFrom ? <span className="tag mt-from">from {sourceInfo(l.convertedFrom).short}</span> : null}
                           </td>
                           <td className="num">
                             {fmt(avail(l))}

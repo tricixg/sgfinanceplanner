@@ -20,7 +20,7 @@ import {
   simulateMiles,
   type EarnPerMonth,
 } from "@/lib/miles/plan";
-import { CARD_PROGRAMS, MILES_PROGRAMS, PROGRAM_ORDER, programColor, type MilesProgram } from "@/lib/miles/programs";
+import { CARD_PROGRAMS, MILES_PROGRAMS, PROGRAM_ORDER, SERIES_ORDER, programColor, sourceInfo, type MilesProgram } from "@/lib/miles/programs";
 import type { MilesPlannerPrefs, TripType } from "@/lib/miles/types";
 import { CardSummaries } from "@/components/miles/CardSummaries";
 import { MilesActivityList } from "@/components/miles/MilesActivityList";
@@ -116,7 +116,7 @@ export function TabMiles({ state: S, setState }: Props) {
         <div className="stat accent">
           <div className="lbl">Ready to redeem now</div>
           <div className="val">{fmt(plan.months[0]?.total ?? 0)} miles</div>
-          <div className="note">KrisFlyer plus full 5,000-point blocks. {fmt(allMiles)} if every point could convert.</div>
+          <div className="note">KrisFlyer plus full 5,000-point blocks, with DBS cards counted together. {fmt(allMiles)} if every point could convert.</div>
         </div>
         <div className="stat">
           <div className="lbl">KrisFlyer balance</div>
@@ -159,7 +159,7 @@ export function TabMiles({ state: S, setState }: Props) {
       </div>
 
       <div className="section-head">
-        <h2>When to convert each card</h2>
+        <h2>When to convert your points</h2>
       </div>
       <p className="note mt-intro">
         Each bar is one lot, from the month you earned it to the month it expires. A diamond marks a planned conversion. The hatched
@@ -191,7 +191,7 @@ export function TabMiles({ state: S, setState }: Props) {
       </div>
       <p className="note mt-intro">
         Miles you could put towards an award each month: KrisFlyer miles plus card points in full 5,000-point blocks, at 1 point = 2
-        miles. Card points are converted just before they expire.
+        miles. DBS points count together across cards. Card points are converted just before they expire.
       </p>
       <div className="card mt-flight">
         <div className="mt-controls">
@@ -284,10 +284,10 @@ export function TabMiles({ state: S, setState }: Props) {
         </div>
 
         <div className="legend mt-legend">
-          {PROGRAM_ORDER.map((p) => (
+          {SERIES_ORDER.map((p) => (
             <span key={p}>
               <i className="dot" style={{ background: programColor(p) }} />
-              {p === "krisflyer" ? "KrisFlyer miles" : `${MILES_PROGRAMS[p].short} (converted or convertible)`}
+              {p === "krisflyer" ? "KrisFlyer miles" : `${sourceInfo(p).short} (converted or convertible)`}
             </span>
           ))}
           <span>
@@ -311,7 +311,7 @@ export function TabMiles({ state: S, setState }: Props) {
       </p>
       {miles.configured ? (
         <>
-          <MilesLogPanel lots={lots} now={now} mutate={miles.mutate} disabled={editingBlocked} />
+          <MilesLogPanel budget={S.budget} lots={lots} now={now} mutate={miles.mutate} disabled={editingBlocked} />
           <div className="card">
             <h3>Activity</h3>
             <MilesActivityList activity={activity} mutate={miles.mutate} disabled={editingBlocked} />
@@ -368,8 +368,9 @@ export function TabMiles({ state: S, setState }: Props) {
           </table>
         </div>
         <p className="note">
-          DBS points stay with the card that earned them, so Woman&apos;s World points can&apos;t top up Altitude points to make a
-          block. Check each bank&apos;s current terms before you convert.
+          DBS points count together across your cards, so Woman&apos;s World and Altitude points can make up a 5,000-point block
+          between them, for one fee. Altitude points don&apos;t expire, so they&apos;re only used to fill a block when Woman&apos;s
+          World points would otherwise be lost. Check each bank&apos;s current terms before you convert.
         </p>
       </div>
     </section>

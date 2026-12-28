@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { daysUntilEndOf, expiryDateLabel, monthLabel } from "@/lib/miles/months";
-import { MILES_PROGRAMS } from "@/lib/miles/programs";
+import { CARD_POOLS, MILES_PROGRAMS } from "@/lib/miles/programs";
 import type { MilesTodo } from "@/lib/miles/plan";
 import { fmt, fmtFee } from "@/components/miles/format";
 
@@ -30,11 +30,13 @@ export function MilesTodoList({ todos, today }: Props) {
     <ul className="mt-todo">
       {todos.map((t) => {
         if (t.kind === "convert") {
-          const rule = MILES_PROGRAMS[t.program];
+          const rule = CARD_POOLS[t.pool];
+          const parts = rule.cards.flatMap((p) => (t.parts[p] ? [{ p, points: t.parts[p] }] : []));
+          const topUp = t.parts.dbs_altitude ?? 0;
           const days = daysUntilEndOf(t.month, today);
           return (
             <Item
-              key={`c-${t.program}-${t.month}`}
+              key={`c-${t.pool}-${t.month}`}
               when={`By 15 ${monthLabel(t.month)}`}
               sub={`expires ${expiryDateLabel(t.month)}`}
               chip={days <= 60 ? { tone: "urgent", text: `${days} days` } : { tone: "ok", text: "Planned" }}
@@ -42,19 +44,23 @@ export function MilesTodoList({ todos, today }: Props) {
               <b>
                 Convert {fmt(t.points)} {rule.unit}
               </b>{" "}
-              from {rule.name} into <b>{fmt(t.miles)} KrisFlyer miles</b> for {fmtFee(t.fee)}.
+              {parts.length > 1
+                ? `(${parts.map((x) => `${fmt(x.points)} ${MILES_PROGRAMS[x.p].short}`).join(" + ")})`
+                : `from ${MILES_PROGRAMS[parts[0].p].name}`}{" "}
+              into <b>{fmt(t.miles)} KrisFlyer miles</b> for {fmtFee(t.fee)}.
               <span className="mt-sub">
-                This saves the {fmt(t.due)} points expiring {expiryDateLabel(t.month)}. Converting the whole block in one go costs
-                one fee, and the miles then last until {expiryDateLabel(t.newExpiry)}.
+                This saves the {fmt(t.due)} points expiring {expiryDateLabel(t.month)}.
+                {topUp > 0 ? ` DBS points count together, so ${fmt(topUp)} Altitude points fill the block.` : ""} Converting it all in one go
+                costs one fee, and the miles then last until {expiryDateLabel(t.newExpiry)}.
               </span>
             </Item>
           );
         }
         if (t.kind === "short") {
-          const rule = MILES_PROGRAMS[t.program];
+          const rule = CARD_POOLS[t.pool];
           return (
             <Item
-              key={`s-${t.program}`}
+              key={`s-${t.pool}`}
               when={`Before ${expiryDateLabel(t.month)}`}
               sub={rule.short}
               chip={{ tone: "risk", text: "At risk" }}
@@ -62,7 +68,7 @@ export function MilesTodoList({ todos, today }: Props) {
               <b>
                 Earn {fmt(t.need)} more {rule.unit}
               </b>{" "}
-              on {rule.name}, or <b>{fmt(t.atRisk)} points expire</b>.
+              on {t.pool === "dbs" ? "any DBS card" : rule.name}, or <b>{fmt(t.atRisk)} points expire</b>.
               <span className="mt-sub">
                 That leaves {fmt(t.leftover)}, which is under the {fmt(rule.block)} minimum conversion. One more block makes{" "}
                 {fmt(rule.block * rule.ratio)} miles.
@@ -77,6 +83,7 @@ export function MilesTodoList({ todos, today }: Props) {
               <b>Keep your {fmt(t.balance)} {rule.short} points</b> where they are.
               {t.blocks > 0 ? ` Convert ${fmt(t.blocks * rule.block)} into ${fmt(t.blocks * rule.block * rule.ratio)} miles once you've found award seats.` : ""}
               <span className="mt-sub">
+                {t.topUp > 0 ? `${fmt(t.topUp)} of them will top up Woman’s World points to a full block before those expire. ` : ""}
                 Converting early only starts the 3-year KrisFlyer clock.
                 {t.leftover ? ` ${fmt(t.leftover)} points stay behind until you reach the next ${fmt(rule.block)}.` : ""}
               </span>

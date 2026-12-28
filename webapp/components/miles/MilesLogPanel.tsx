@@ -2,10 +2,13 @@
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
 import { SubmitKey } from "@/lib/api/client-request-id";
+import { isExpenseBudgetType } from "@/lib/expenses/budget-match";
 import type { MilesAction } from "@/lib/miles/ledger";
 import {
   expiryDateLabel,
+  lastDayOf,
   monthFromYmd,
   monthLabel,
   monthToInput,
@@ -13,15 +16,18 @@ import {
   quarterLabel,
   type MonthIndex,
 } from "@/lib/miles/months";
-import { availableAt, balancesAt, bucketFor, uobBalancePreview } from "@/lib/miles/plan";
+import { availableAt, balancesAt, bucketFor, poolAvailableAt, poolSplit, uobBalancePreview } from "@/lib/miles/plan";
 import {
-  CARD_PROGRAMS,
+  CARD_POOLS,
   MILES_PROGRAMS,
+  POOL_ORDER,
   PROGRAM_ORDER,
-  type CardProgram,
+  type CardPool,
   type MilesProgram,
 } from "@/lib/miles/programs";
 import { avail, type MilesLot } from "@/lib/miles/types";
+import { sgtTodayYmd } from "@/lib/time/sgt";
+import type { BudgetItem } from "@/lib/types";
 import { errorMessage } from "@/lib/ui/notify";
 import { fmt, fmtFee } from "@/components/miles/format";
 
@@ -73,7 +79,7 @@ function Status({ error, done }: { error: string; done: string }) {
 }
 
 /** Log points earned, a conversion, or a redemption. */
-export function MilesLogPanel({ lots, now, mutate, disabled }: Props) {
+export function MilesLogPanel({ lots, now, mutate, disabled, budget }: Props & { budget: BudgetItem[] }) {
   const [tab, setTab] = useState<Tab>("earned");
   return (
     <div className="card mt-logbox">
@@ -88,7 +94,7 @@ export function MilesLogPanel({ lots, now, mutate, disabled }: Props) {
         ]}
       />
       {tab === "earned" ? <EarnedForm lots={lots} now={now} mutate={mutate} disabled={disabled} /> : null}
-      {tab === "convert" ? <ConvertForm lots={lots} now={now} mutate={mutate} disabled={disabled} /> : null}
+      {tab === "convert" ? <ConvertForm budget={budget} lots={lots} now={now} mutate={mutate} disabled={disabled} /> : null}
       {tab === "redeem" ? <RedeemForm lots={lots} now={now} mutate={mutate} disabled={disabled} /> : null}
     </div>
   );
@@ -261,28 +267,57 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
 
 // ---------------------------------------------------------------------------
 
-function ConvertForm({ lots, now, mutate, disabled }: Props) {
-  const [program, setProgram] = useState<CardProgram>("dbs_womans_world");
+/** Value of the card picker for "record the conversion only". */
+const NO_EXPENSE = "none";
+
+/** Category to start the fee on: one for fees, else travel, else none picked. */
+function defaultFeeCategory(categories: string[]): string {
+  return categories.find((c) => /\bfees?\b/i.test(c)) ?? categories.find((c) => /travel/i.test(c)) ?? "";
+}
+
+function ConvertForm({ lots, now, mutate, disabled, budget }: Props & { budget: BudgetItem[] }) {
+  const { accounts } = useFinancialAccounts();
+  const cards = accounts.filter((a) => a.accountType === "credit_card");
+  const categories = [...new Set(budget.filter((b) => isExpenseBudgetType(b.type)).map((b) => b.cat))];
+  const [cardId, setCardId] = useState("");
+  // null = untouched, so these follow the programme, budget and month picked.
+  const [feeText, setFeeText] = useState<string | null>(null);
+  const [categoryPick, setCategoryPick] = useState<string | null>(null);
+  const [chargedPick, setChargedPick] = useState<string | null>(null);
+  const [program, setProgram] = useState<CardPool>("dbs");
   const [month, setMonth] = useState(monthToInput(now));
   // null = untouched, so the field shows the largest block; "" = the user cleared it.
   const [points, setPoints] = useState<string | null>(null);
   const keyRef = useRef(new SubmitKey());
   const save = useSave(mutate);
-  const rule = MILES_PROGRAMS[program];
+  const rule = CARD_POOLS[program];
   const m = monthFromYmd(month) ?? now;
-  const available = useMemo(() => availableAt(lots, program, m), [lots, program, m]);
+  const available = useMemo(() => poolAvailableAt(lots, program, m), [lots, program, m]);
   const largest = Math.floor(available / rule.block) * rule.block;
   const value = points !== null ? points : largest ? String(largest) : "";
   const n = parseAmount(value);
+
+  const split = n && n <= available ? poolSplit(lots, program, m, n) : [];
+  const splitText = split.length > 1 ? ` Uses ${split.map((x) => `${fmt(x.points)} ${MILES_PROGRAMS[x.program].short}`).join(" and ")} points.` : "";
+
+  const logFee = cardId !== NO_EXPENSE;
+  const feeValue = feeText ?? rule.fee.toFixed(2);
+  const fee = Number(feeValue);
+  const category = categoryPick ?? defaultFeeCategory(categories);
+  const chargedOn = chargedPick ?? (m === now ? sgtTodayYmd() : `${monthToInput(m)}-${lastDayOf(m)}`);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!n || n <= 0) return;
     const action: MilesAction = { action: "convert", program, month, points: n };
+    if (logFee) action.feeExpense = { amount: fee, financialAccountId: cardId, category, spentAt: chargedOn };
+    const feeDone = logFee ? ` Added the ${fmtFee(fee)} fee to ${cards.find((c) => c.id === cardId)?.name ?? "your card"}.` : "";
     action.clientRequestId = keyRef.current.keyFor(action);
-    if (await save.run(action, `Converted ${fmt(n)} ${rule.short} points into ${fmt(n * rule.ratio)} KrisFlyer miles.`)) {
+    if (await save.run(action, `Converted ${fmt(n)} ${rule.short} points into ${fmt(n * rule.ratio)} KrisFlyer miles.${feeDone}`)) {
       keyRef.current.reset();
       setPoints(null);
+      setFeeText(null);
+      setChargedPick(null);
     }
   };
 
@@ -290,31 +325,68 @@ function ConvertForm({ lots, now, mutate, disabled }: Props) {
     <form className="mt-form" onSubmit={(e) => void submit(e)}>
       <div className="mt-form-row">
         <label className="mt-field">
-          From card
-          <select value={program} onChange={(e) => (setProgram(e.target.value as CardProgram), setPoints(null), save.clear())} disabled={disabled}>
-            {CARD_PROGRAMS.map((p) => (
+          From
+          <select value={program} onChange={(e) => (setProgram(e.target.value as CardPool), setPoints(null), setFeeText(null), save.clear())} disabled={disabled}>
+            {POOL_ORDER.map((p) => (
               <option key={p} value={p}>
-                {MILES_PROGRAMS[p].name}
+                {p === "dbs" ? "DBS (all cards)" : CARD_POOLS[p].name}
               </option>
             ))}
           </select>
         </label>
         <label className="mt-field">
           Month converted
-          <input type="month" value={month} max={monthToInput(now)} onChange={(e) => (setMonth(e.target.value), setPoints(null))} disabled={disabled} />
+          <input type="month" value={month} max={monthToInput(now)} onChange={(e) => (setMonth(e.target.value), setPoints(null), setChargedPick(null))} disabled={disabled} />
         </label>
         <label className="mt-field">
           Points to convert
           <input type="text" inputMode="numeric" value={value} placeholder="5000" onChange={(e) => setPoints(e.target.value)} disabled={disabled} />
         </label>
-        <button type="submit" className="btn" disabled={disabled || save.busy || !n}>
+      </div>
+      <div className="mt-form-row">
+        <label className="mt-field">
+          Fee charged to
+          <select value={cardId} onChange={(e) => setCardId(e.target.value)} disabled={disabled} required>
+            <option value="">Choose a card…</option>
+            {cards.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+            <option value={NO_EXPENSE}>Don&apos;t add an expense</option>
+          </select>
+        </label>
+        {logFee ? (
+          <>
+            <label className="mt-field">
+              Fee (S$)
+              <input type="text" inputMode="decimal" value={feeValue} onChange={(e) => setFeeText(e.target.value)} disabled={disabled} />
+            </label>
+            <label className="mt-field">
+              Charged on
+              <input type="date" value={chargedOn} onChange={(e) => setChargedPick(e.target.value)} disabled={disabled} required />
+            </label>
+            <label className="mt-field">
+              Budget category
+              <select value={category} onChange={(e) => setCategoryPick(e.target.value)} disabled={disabled} required>
+                <option value="">Choose…</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        ) : null}
+        <button type="submit" className="btn" disabled={disabled || save.busy || !n || (logFee && !(fee > 0))}>
           {save.busy ? "Saving…" : "Log conversion"}
         </button>
       </div>
       <p className="mt-hint">
         {largest === 0
-          ? `You have ${fmt(available)} ${rule.unit} on ${rule.name} in ${monthLabel(m)}. The smallest conversion is ${fmt(rule.block)}.`
-          : `${fmt(available)} ${rule.unit} available in ${monthLabel(m)}.${n ? ` ${fmt(n)} points become ${fmt(n * rule.ratio)} KrisFlyer miles, valid until ${expiryDateLabel(m + 36)}. Fee ${fmtFee(rule.fee)}. Your oldest points are used first.` : ""}`}
+          ? `You have ${fmt(available)} ${rule.unit}${program === "dbs" ? " across your cards" : ""} in ${monthLabel(m)}. The smallest conversion is ${fmt(rule.block)}.`
+          : `${fmt(available)} ${rule.unit} available in ${monthLabel(m)}.${n ? ` ${fmt(n)} points become ${fmt(n * rule.ratio)} KrisFlyer miles, valid until ${expiryDateLabel(m + 36)}. ${logFee ? "" : `Fee ${fmtFee(rule.fee)}, not added as an expense.`} ${splitText} Points that expire soonest are used first.` : ""}`}
       </p>
       <Status error={save.error} done={save.done} />
     </form>

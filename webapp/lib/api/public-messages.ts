@@ -60,6 +60,10 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "Income category not found",
   // supabase/migrations/078 and lib/miles/ledger.ts — miles tracker.
   "Activity not found",
+  "Enter a conversion fee above 0",
+  "Pick the date the fee was charged",
+  "Pick the card the fee was charged to",
+  "Pick a budget category for the fee",
   "Enter 0 or more UNI$",
   "Enter 0 or more points",
   "Enter a positive amount",

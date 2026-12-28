@@ -1,13 +1,13 @@
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { expiryDateLabel, monthLabel, type MonthIndex } from "@/lib/miles/months";
-import { CARD_PROGRAMS, MILES_PROGRAMS, programColor } from "@/lib/miles/programs";
-import { cardSummary, nextExpiry, type PlanResult } from "@/lib/miles/plan";
+import { CARD_POOLS, MILES_PROGRAMS, POOL_ORDER, programColor } from "@/lib/miles/programs";
+import { nextExpiry, poolSummary, type PlanResult } from "@/lib/miles/plan";
 import type { MilesLot } from "@/lib/miles/types";
 import { fmt } from "@/components/miles/format";
 
 type Props = { lots: MilesLot[]; plan: PlanResult; now: MonthIndex; krisflyer: number };
 
-/** One card per programme: balance, what to do next, and how far to the next 5,000 block. */
+/** KrisFlyer, then one card per pool of points that convert together: balance, what to do next, and how far to the next 5,000 block. */
 export function CardSummaries({ lots, plan, now, krisflyer }: Props) {
   const kfNext = nextExpiry(lots, "krisflyer", now);
   return (
@@ -25,9 +25,9 @@ export function CardSummaries({ lots, plan, now, krisflyer }: Props) {
           {kfNext ? `First expiry ${expiryDateLabel(kfNext.month)} (${fmt(kfNext.amount)})` : "Nothing expiring"}
         </div>
       </div>
-      {CARD_PROGRAMS.map((p) => {
-        const rule = MILES_PROGRAMS[p];
-        const s = cardSummary(p, plan, lots, now);
+      {POOL_ORDER.map((pool) => {
+        const rule = CARD_POOLS[pool];
+        const s = poolSummary(pool, plan, lots, now);
         const action =
           s.action.kind === "convertBy" ? (
             <>
@@ -41,17 +41,32 @@ export function CardSummaries({ lots, plan, now, krisflyer }: Props) {
             "Nothing due"
           );
         return (
-          <div className="mt-pcard" key={p}>
+          <div className="mt-pcard" key={pool}>
             <div className="mt-pcard-name">
-              <i className="dot" style={{ background: programColor(p) }} />
+              <i className="dot" style={{ background: programColor(pool) }} />
               {rule.name}
             </div>
             <div className="mt-pcard-big">
               {fmt(s.balance)} <span className="note">{rule.unit}</span>
             </div>
             <div className="mt-pcard-rule">
-              = {fmt(s.convertibleMiles)} miles convertible now · {rule.rule}
+              = {fmt(s.convertibleMiles)} miles convertible now
+              {s.cards.length === 1 ? ` · ${MILES_PROGRAMS[s.cards[0].program].rule}` : " · all your DBS cards together"}
             </div>
+            {s.cards.length > 1 ? (
+              <div className="mt-kpi-points">
+                {s.cards.map((c) => (
+                  <span key={c.program}>
+                    <span>
+                      <i className="dot" style={{ background: programColor(c.program) }} />
+                      {MILES_PROGRAMS[c.program].short}
+                      <span className="mt-pcard-rule"> · {MILES_PROGRAMS[c.program].rule}</span>
+                    </span>
+                    <b>{fmt(c.balance)}</b>
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <div className="mt-pcard-act">{action}</div>
             <div className="mt-block">
               <div className="mt-block-top">
@@ -68,10 +83,8 @@ export function CardSummaries({ lots, plan, now, krisflyer }: Props) {
                   <>
                     Needed by <b>{expiryDateLabel(s.deadline.month)}</b>, or {fmt(s.deadline.atRisk)} {rule.unit} expire
                   </>
-                ) : rule.expiryFor ? (
-                  "No points at risk"
                 ) : (
-                  "No deadline, since Altitude points don’t expire"
+                  "No points at risk"
                 )}
               </div>
             </div>
