@@ -30,6 +30,7 @@ export function mapMilesActivity(row: Record<string, unknown>): MilesActivity {
     amount: Number(row.amount ?? 0),
     miles: Number(row.miles ?? 0),
     fee: Number(row.fee ?? 0),
+    feeExpenseId: row.fee_expense_id ? String(row.fee_expense_id) : null,
     description: String(row.description ?? ""),
     createdLotId: row.created_lot_id ? String(row.created_lot_id) : null,
     createdAt: String(row.created_at ?? ""),

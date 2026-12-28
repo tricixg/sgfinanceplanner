@@ -92,7 +92,9 @@ export function useMilesProvider(enabled: boolean) {
     console.info("[useMiles] saved", { action: action.action });
     selfDispatchRef.current = true;
     try {
-      dispatchDomainEvent("miles:changed");
+      // A conversion fee is an expense on a card, and undoing the conversion removes it.
+      const movesExpense = (action.action === "convert" && action.feeExpense) || action.action === "undo";
+      dispatchDomainEvent(movesExpense ? ["miles:changed", "expense:changed", "accounts:changed"] : "miles:changed");
     } finally {
       selfDispatchRef.current = false;
     }

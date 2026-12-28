@@ -35,6 +35,8 @@ export type MilesActivity = {
   amount: number;
   miles: number;
   fee: number;
+  /** Expense the fee was logged as; null = not logged, or deleted since. */
+  feeExpenseId: string | null;
   description: string;
   createdLotId: string | null;
   createdAt: string;

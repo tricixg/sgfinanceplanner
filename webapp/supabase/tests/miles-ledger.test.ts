@@ -138,6 +138,64 @@ describe("conversions, redemptions and undo", () => {
     await expect(applyMilesAction(sb, u, { action: "addLot", program: "dbs", amount: 10 })).rejects.toThrow("Unknown programme");
   });
 
+  it("logs the fee on the chosen card with the conversion; undo removes both (109)", async () => {
+    const { u, sb } = await setup();
+    const [card] = await db.query<{ id: string }>(
+      "insert into financial_accounts (user_id, name, account_type) values ($1, 'My Card', 'credit_card') returning id",
+      [u]
+    );
+    const args = {
+      p_user_id: u, p_program: "dbs", p_month: monthToYmd(NOW), p_points: 5000, p_fee: 27.25,
+      p_expense: { category: "Fees", spent_at: monthToYmd(NOW), note: "Fee", financial_account_id: card.id },
+      p_ledger: {
+        type: "budget",
+        row: { financial_account_id: card.id, ledger: "My Card", category: "Fees", amount: 1, spent_at: monthToYmd(NOW), note: "Fee", transaction_type: "expense" },
+      },
+      p_client_request_id: "miles-fee-0001",
+    };
+    const counts = () =>
+      Promise.all(
+        ["miles_activity", "expenses", "budget_transactions"].map((t) =>
+          count(db, `select count(*) n from ${t} where user_id = $1`, [u])
+        )
+      );
+
+    // All or nothing: a refused fee or a refused conversion leaves no trace.
+    expect((await sb.rpc("miles_convert_with_fee", { ...args, p_fee: 0 })).error?.message).toBe("Enter a conversion fee above 0");
+    expect((await sb.rpc("miles_convert_with_fee", { ...args, p_points: 50000 })).error?.message).toContain("You only have");
+    expect((await sb.rpc("miles_convert_with_fee", { ...args, p_ledger: { type: "nope" } })).error?.message).toBe("Unknown ledger type");
+    expect(await counts()).toEqual([0, 0, 0]);
+
+    const first = await sb.rpc("miles_convert_with_fee", args);
+    expect(first.error).toBeNull();
+    const retry = await sb.rpc("miles_convert_with_fee", args);
+    expect((retry.data as { replayed: boolean }).replayed).toBe(true);
+    expect(await counts()).toEqual([1, 1, 1]);
+    const [row] = await db.query<Record<string, string>>(
+      `select a.id, a.fee, e.amount, e.financial_account_id, t.amount as card_amount
+         from miles_activity a join expenses e on e.id = a.fee_expense_id
+         join budget_transactions t on t.expense_id = e.id where a.user_id = $1`,
+      [u]
+    );
+    expect([Number(row.fee), Number(row.amount), Number(row.card_amount), row.financial_account_id]).toEqual([27.25, 27.25, 27.25, card.id]);
+
+    await applyMilesAction(sb, u, { action: "undo", activityId: row.id });
+    expect(await counts()).toEqual([0, 0, 0]);
+    expect(left(await lots(u))).toEqual([2000, 4700, 4900, 1300]);
+  });
+
+  it("undo still works after the fee expense was deleted by hand", async () => {
+    const { u, sb } = await setup();
+    await sb.rpc("miles_convert_with_fee", {
+      p_user_id: u, p_program: "dbs", p_month: monthToYmd(NOW), p_points: 5000, p_fee: 27.25,
+      p_expense: { category: "Fees", spent_at: monthToYmd(NOW) }, p_ledger: null,
+    });
+    await db.query("delete from expenses where user_id = $1", [u]);
+    const [act] = await db.query<{ id: string }>("select id from miles_activity where user_id = $1", [u]);
+    await applyMilesAction(sb, u, { action: "undo", activityId: act.id });
+    expect(await count(db, "select count(*) n from miles_activity where user_id = $1", [u])).toBe(0);
+  });
+
   it("redeems oldest miles first; undo order is enforced and restores everything", async () => {
     const { u, sb } = await setup();
     const conv = (await applyMilesAction(sb, u, {

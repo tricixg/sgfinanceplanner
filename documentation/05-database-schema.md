@@ -1,6 +1,6 @@
 # 05 — Database schema
 
-PostgreSQL schema is defined in [webapp/supabase/migrations/](../webapp/supabase/migrations/) — 108 files, applied **in numeric order**. From 069 on, migrations are tracked with the Supabase CLI; see [Migration process](#migration-process-ops-001) below and [09-development-guide.md](./09-development-guide.md#database-migrations).
+PostgreSQL schema is defined in [webapp/supabase/migrations/](../webapp/supabase/migrations/) — 109 files, applied **in numeric order**. From 069 on, migrations are tracked with the Supabase CLI; see [Migration process](#migration-process-ops-001) below and [09-development-guide.md](./09-development-guide.md#database-migrations).
 
 All application tables use **Row Level Security (RLS)** unless noted.
 
@@ -107,6 +107,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 106 | `106_singtel_payment_channel.sql` | Allows `singtel` in `payment_channel` on `expenses` and `recurring_subscriptions` |
 | 107 | `107_savings_goal_archive.sql` | `savings_goals.archived_on`: date a goal was archived (null = active); archived goals keep their history |
 | 108 | `108_miles_dbs_pooled_conversion.sql` | `miles_convert` accepts `dbs`: Woman's World and Altitude points make up 5,000-point blocks together, soonest-expiring first, for one fee |
+| 109 | `109_miles_conversion_fee_expense.sql` | `miles_activity.fee_expense_id`; `miles_convert_with_fee` logs a conversion and its fee expense (with the card ledger row) in one transaction; `miles_undo_activity` removes that expense too |
 
 ---
 
@@ -234,7 +235,7 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | Table | Key columns | Purpose |
 |-------|-------------|---------|
 | `miles_lots` | `program` (krisflyer / dbs_womans_world / dbs_altitude / uob), `earned_month`, `expiry_month` (first of month; null = no expiry), `amount`, `used`, `source` (earned / balance_update / conversion), `converted_from` | One lot of miles or points; usable to the end of its expiry month |
-| `miles_activity` | `kind` (convert / redeem), `program`, `activity_month`, `amount`, `miles`, `fee`, `created_lot_id` | Conversions and redemptions. `program` is `dbs` for a conversion across DBS cards (108) |
+| `miles_activity` | `kind` (convert / redeem), `program`, `activity_month`, `amount`, `miles`, `fee`, `fee_expense_id`, `created_lot_id` | Conversions and redemptions. `program` is `dbs` for a conversion across DBS cards (108) |
 | `miles_activity_lots` | `activity_id`, `lot_id`, `amount` | Which lots each activity drew on, so Undo restores them exactly |
 
 ### CPF ledger

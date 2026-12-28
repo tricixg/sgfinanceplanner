@@ -44,7 +44,7 @@ export function MilesActivityList({ activity, mutate, disabled }: Props) {
   const confirmMessage = (a: MilesActivity): string => {
     const rule = sourceInfo(a.program);
     return a.kind === "convert"
-      ? `${fmt(a.amount)} ${rule.unit} go back to ${a.program === "dbs" ? "the cards they came from" : rule.name}, and the ${fmt(a.miles)} KrisFlyer miles from this conversion are removed. Only do this if the conversion didn't go through.`
+      ? `${fmt(a.amount)} ${rule.unit} go back to ${a.program === "dbs" ? "the cards they came from" : rule.name}, and the ${fmt(a.miles)} KrisFlyer miles from this conversion are removed${a.feeExpenseId ? `, along with the ${fmtFee(a.fee)} fee expense` : ""}. Only do this if the conversion didn't go through.`
       : `${fmt(a.miles)} KrisFlyer miles${a.description ? ` used for ${a.description}` : ""} go back to the lots they came from.`;
   };
 
@@ -67,7 +67,8 @@ export function MilesActivityList({ activity, mutate, disabled }: Props) {
                     </b>{" "}
                     {a.program === "dbs" ? "" : `from ${rule.name} `}into {fmt(a.miles)} KrisFlyer miles
                     <span className="mt-sub">
-                      Fee {fmtFee(a.fee)} · miles valid until {expiryDateLabel(a.month + 36)}
+                      Fee {fmtFee(a.fee)}
+                      {a.feeExpenseId ? " (logged as an expense)" : ""} · miles valid until {expiryDateLabel(a.month + 36)}
                     </span>
                   </>
                 ) : (

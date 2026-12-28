@@ -311,7 +311,7 @@ export function TabMiles({ state: S, setState }: Props) {
       </p>
       {miles.configured ? (
         <>
-          <MilesLogPanel lots={lots} now={now} mutate={miles.mutate} disabled={editingBlocked} />
+          <MilesLogPanel budget={S.budget} lots={lots} now={now} mutate={miles.mutate} disabled={editingBlocked} />
           <div className="card">
             <h3>Activity</h3>
             <MilesActivityList activity={activity} mutate={miles.mutate} disabled={editingBlocked} />

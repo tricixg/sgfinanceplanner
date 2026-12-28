@@ -119,7 +119,7 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | Method | Path | File | Notes |
 |--------|------|------|-------|
 | GET | `/api/miles` | `app/api/miles/route.ts` | `{ lots, activity }` (`lib/miles/load`) |
-| POST | `/api/miles` | same | One change, body `{ action, … }`: `addLot`, `setExpiryBucket`, `setUobBalance`, `convert`, `redeem`, `undo`, `deleteLot` (`lib/miles/ledger` → migration 078 functions). Returns the refreshed bundle; refusals ("Convert in blocks of 5,000 points") are 400 |
+| POST | `/api/miles` | same | One change, body `{ action, … }`: `addLot`, `setExpiryBucket`, `setUobBalance`, `convert`, `redeem`, `undo`, `deleteLot` (`lib/miles/ledger` → migration 078 functions). `convert` takes an optional `feeExpense` (`amount`, `financialAccountId`, `category`, `spentAt`) that logs the fee on a credit card (109). Returns the refreshed bundle; refusals ("Convert in blocks of 5,000 points") are 400 |
 
 ### Credit cards
 

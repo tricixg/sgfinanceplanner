@@ -207,6 +207,7 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 
 - **Logging:** KrisFlyer by month earned (expiry defaults to 36 months on); Woman's World by expiry month, copied from the DBS app (the figure replaces that month's amount); Altitude as points added (no expiry); UOB as the UNI$ balance from the UOB app (an increase is dated today and goes into today's quarter, expiring 24 months after it ends; a decrease comes off the oldest UNI$). UOB lots with a known expiry can also be added directly when setting up.
 - **Conversions and redemptions** take points from the soonest-expiring lots first (a DBS conversion draws on Woman's World and Altitude together, Altitude last) and can be undone (a conversion only after any redemption that used its miles).
+- **Conversion fee:** logging a conversion also adds its fee as an expense on the credit card picked (amount, date and budget category can be changed, or skipped). Undoing the conversion removes the expense.
 - **Plan:** a month-by-month simulation converts expiring card points in their expiry month, tops up the last DBS block with Altitude points only when Woman's World points would otherwise expire, flags leftovers below a block ("earn 500 more before 30 Sep 2028"), and compares against never converting. Optional projected earning per programme.
 
 | Layer | Location |
