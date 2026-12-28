@@ -2,6 +2,12 @@ import { quarterEnd, type MonthIndex } from "@/lib/miles/months";
 
 export type MilesProgram = "krisflyer" | "dbs_womans_world" | "dbs_altitude" | "uob";
 export type CardProgram = Exclude<MilesProgram, "krisflyer">;
+/** Points that convert together: every DBS card counts towards one block; UOB cards already share one balance. */
+export type CardPool = "dbs" | "uob";
+/** What a logged conversion drew from: a pool, or a single DBS card (logged before migration 108). */
+export type ConversionSource = CardProgram | CardPool;
+/** Series of the redemption chart. */
+export type MilesSeries = "krisflyer" | CardPool;
 
 export type ProgramRule = {
   key: MilesProgram;
@@ -25,7 +31,7 @@ export type ProgramRule = {
 
 /**
  * Programme rules (checked Nov 2026; DBS and UOB published terms).
- * Mirrored in supabase/migrations/078_miles_lots.sql (private.miles_card_rule).
+ * Mirrored in supabase/migrations/108_miles_dbs_pooled_conversion.sql (private.miles_card_rule).
  */
 export const MILES_PROGRAMS: Record<MilesProgram, ProgramRule> = {
   krisflyer: {
@@ -81,13 +87,40 @@ export const MILES_PROGRAMS: Record<MilesProgram, ProgramRule> = {
 /** Display order. Also the stacking order of the charts (colour-checked in this order). */
 export const PROGRAM_ORDER: MilesProgram[] = ["krisflyer", "dbs_womans_world", "dbs_altitude", "uob"];
 export const CARD_PROGRAMS: CardProgram[] = ["dbs_womans_world", "dbs_altitude", "uob"];
-/** Cards whose points expire, so the plan converts them before they do. */
-export const EXPIRING_CARDS: CardProgram[] = ["dbs_womans_world", "uob"];
 
-/** KrisFlyer miles from converting a given number of points in whole blocks. */
-export function convertibleMiles(program: MilesProgram, points: number): number {
-  const p = MILES_PROGRAMS[program];
-  if (program === "krisflyer") return points;
+export type PoolRule = Pick<ProgramRule, "name" | "short" | "unit" | "ratio" | "block" | "fee"> & {
+  key: CardPool;
+  cards: CardProgram[];
+};
+
+/** Conversion blocks and fees apply to a pool, not to each card. */
+export const CARD_POOLS: Record<CardPool, PoolRule> = {
+  dbs: {
+    key: "dbs",
+    name: "DBS points",
+    short: "DBS",
+    unit: "DBS pts",
+    ratio: 2,
+    block: 5000,
+    fee: 27.25,
+    cards: ["dbs_womans_world", "dbs_altitude"],
+  },
+  uob: { ...MILES_PROGRAMS.uob, key: "uob", cards: ["uob"] },
+};
+export const POOL_ORDER: CardPool[] = ["dbs", "uob"];
+/** Stacking order of the redemption chart. */
+export const SERIES_ORDER: MilesSeries[] = ["krisflyer", ...POOL_ORDER];
+
+/** The pool a card, or a logged conversion, belongs to. */
+export const poolOf = (p: ConversionSource): CardPool => (p === "uob" ? "uob" : "dbs");
+
+/** Display names for a programme or pool. */
+export const sourceInfo = (p: MilesProgram | CardPool): Pick<ProgramRule, "name" | "short" | "unit"> =>
+  p === "dbs" ? CARD_POOLS.dbs : MILES_PROGRAMS[p];
+
+/** KrisFlyer miles from converting a pool's points in whole blocks. */
+export function convertibleMiles(pool: CardPool, points: number): number {
+  const p = CARD_POOLS[pool];
   return Math.floor(points / p.block) * p.block * p.ratio;
 }
 
@@ -99,5 +132,9 @@ export function isCardProgram(v: unknown): v is CardProgram {
   return isMilesProgram(v) && v !== "krisflyer";
 }
 
-/** CSS colour token for a programme's chart series. */
-export const programColor = (p: MilesProgram): string => `var(--miles-${p.replace(/_/g, "-")})`;
+export function isConversionSource(v: unknown): v is ConversionSource {
+  return v === "dbs" || isCardProgram(v);
+}
+
+/** CSS colour token for a programme's or pool's chart series. */
+export const programColor = (p: MilesProgram | CardPool): string => `var(--miles-${p.replace(/_/g, "-")})`;

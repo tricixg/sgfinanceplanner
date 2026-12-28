@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseClientRequestId } from "@/lib/api/idempotency";
 import { monthFromYmd, monthToYmd } from "@/lib/miles/months";
-import { isCardProgram, isMilesProgram, type CardProgram, type MilesProgram } from "@/lib/miles/programs";
+import { isConversionSource, isMilesProgram, type ConversionSource, type MilesProgram } from "@/lib/miles/programs";
 import { callLedgerRpc } from "@/lib/supabase/rpc";
 
 /** Migration that adds the miles tables and functions used below. */
@@ -20,7 +20,7 @@ export type MilesAction =
     }
   | { action: "setExpiryBucket"; expiryMonth: string; amount: number }
   | { action: "setUobBalance"; balance: number }
-  | { action: "convert"; program: CardProgram; month: string; points: number; clientRequestId?: string | null }
+  | { action: "convert"; program: ConversionSource; month: string; points: number; clientRequestId?: string | null }
   | { action: "redeem"; month: string; miles: number; description?: string; clientRequestId?: string | null }
   | { action: "undo"; activityId: string }
   | { action: "deleteLot"; lotId: string };
@@ -90,7 +90,7 @@ export async function applyMilesAction(
     case "setUobBalance":
       return call("miles_set_uob_balance", { p_balance: numberArg(body.balance, 0) });
     case "convert": {
-      if (!isCardProgram(body.program)) throw new Error("Only card points can be converted");
+      if (!isConversionSource(body.program)) throw new Error("Only card points can be converted");
       return call("miles_convert", {
         p_program: body.program,
         p_month: monthArg(body.month, true),

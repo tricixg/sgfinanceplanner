@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { monthLabel, monthShort } from "@/lib/miles/months";
-import { MILES_PROGRAMS, PROGRAM_ORDER, programColor } from "@/lib/miles/programs";
+import { SERIES_ORDER, programColor, sourceInfo } from "@/lib/miles/programs";
 import { eventsInMonth, type PlanResult } from "@/lib/miles/plan";
 import { ChartTip, TipRow, useChartTip, useElementWidth } from "@/components/miles/chart-helpers";
 import { fmt, fmtK } from "@/components/miles/format";
@@ -68,9 +68,9 @@ export function RedeemChart({ plan, base, targetMiles, targetLabel }: Props) {
   m.forEach((r, i) => {
     let acc = 0;
     const x = xi(i) + (bw - barW) / 2;
-    const top = PROGRAM_ORDER.filter((p) => r.byProgram[p] > 0).at(-1);
-    for (const p of PROGRAM_ORDER) {
-      const v = r.byProgram[p];
+    const top = SERIES_ORDER.filter((p) => r.bySeries[p] > 0).at(-1);
+    for (const p of SERIES_ORDER) {
+      const v = r.bySeries[p];
       if (v <= 0) continue;
       const y1 = Y(acc + v);
       const h = Math.max(0, Y(acc) - y1);
@@ -99,8 +99,8 @@ export function RedeemChart({ plan, base, targetMiles, targetLabel }: Props) {
     return (
       <>
         <div className="mt-tip-head">{monthLabel(r.month)}</div>
-        {PROGRAM_ORDER.filter((p) => r.byProgram[p] > 0).map((p) => (
-          <TipRow key={p} label={MILES_PROGRAMS[p].short} value={fmt(r.byProgram[p])} color={programColor(p)} />
+        {SERIES_ORDER.filter((p) => r.bySeries[p] > 0).map((p) => (
+          <TipRow key={p} label={sourceInfo(p).short} value={fmt(r.bySeries[p])} color={programColor(p)} />
         ))}
         <TipRow label="Ready to redeem" value={fmt(r.total)} total />
         <TipRow

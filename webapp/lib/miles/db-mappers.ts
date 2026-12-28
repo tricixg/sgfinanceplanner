@@ -1,5 +1,5 @@
 import { monthFromYmd } from "@/lib/miles/months";
-import { isCardProgram, isMilesProgram } from "@/lib/miles/programs";
+import { isConversionSource, isMilesProgram } from "@/lib/miles/programs";
 import type { MilesActivity, MilesLot, MilesLotSource } from "@/lib/miles/types";
 
 const SOURCES: MilesLotSource[] = ["earned", "balance_update", "conversion"];
@@ -15,7 +15,7 @@ export function mapMilesLot(row: Record<string, unknown>): MilesLot {
     amount: Number(row.amount ?? 0),
     used: Number(row.used ?? 0),
     source,
-    convertedFrom: isCardProgram(row.converted_from) ? row.converted_from : null,
+    convertedFrom: isConversionSource(row.converted_from) ? row.converted_from : null,
     note: String(row.note ?? ""),
     loggedOn: row.logged_on ? String(row.logged_on).slice(0, 10) : null,
   };
@@ -25,7 +25,7 @@ export function mapMilesActivity(row: Record<string, unknown>): MilesActivity {
   return {
     id: String(row.id),
     kind: row.kind === "redeem" ? "redeem" : "convert",
-    program: isMilesProgram(row.program) ? row.program : "krisflyer",
+    program: isMilesProgram(row.program) || isConversionSource(row.program) ? row.program : "krisflyer",
     month: monthFromYmd(row.activity_month as string) ?? 0,
     amount: Number(row.amount ?? 0),
     miles: Number(row.miles ?? 0),

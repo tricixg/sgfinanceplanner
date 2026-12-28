@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { MilesAction } from "@/lib/miles/ledger";
 import { expiryDateLabel, monthLabel } from "@/lib/miles/months";
-import { MILES_PROGRAMS } from "@/lib/miles/programs";
+import { sourceInfo } from "@/lib/miles/programs";
 import type { MilesActivity } from "@/lib/miles/types";
 import { errorMessage } from "@/lib/ui/notify";
 import { fmt, fmtFee } from "@/components/miles/format";
@@ -42,9 +42,9 @@ export function MilesActivityList({ activity, mutate, disabled }: Props) {
   };
 
   const confirmMessage = (a: MilesActivity): string => {
-    const rule = MILES_PROGRAMS[a.program];
+    const rule = sourceInfo(a.program);
     return a.kind === "convert"
-      ? `${fmt(a.amount)} ${rule.unit} go back to ${rule.name}, and the ${fmt(a.miles)} KrisFlyer miles from this conversion are removed. Only do this if the conversion didn't go through.`
+      ? `${fmt(a.amount)} ${rule.unit} go back to ${a.program === "dbs" ? "the cards they came from" : rule.name}, and the ${fmt(a.miles)} KrisFlyer miles from this conversion are removed. Only do this if the conversion didn't go through.`
       : `${fmt(a.miles)} KrisFlyer miles${a.description ? ` used for ${a.description}` : ""} go back to the lots they came from.`;
   };
 
@@ -55,7 +55,7 @@ export function MilesActivityList({ activity, mutate, disabled }: Props) {
     <>
       <ul className="mt-acts">
         {sorted.map((a) => {
-          const rule = MILES_PROGRAMS[a.program];
+          const rule = sourceInfo(a.program);
           return (
             <li key={a.id}>
               <span className="mt-acts-when">{monthLabel(a.month)}</span>
@@ -65,7 +65,7 @@ export function MilesActivityList({ activity, mutate, disabled }: Props) {
                     <b>
                       Converted {fmt(a.amount)} {rule.unit}
                     </b>{" "}
-                    from {rule.name} into {fmt(a.miles)} KrisFlyer miles
+                    {a.program === "dbs" ? "" : `from ${rule.name} `}into {fmt(a.miles)} KrisFlyer miles
                     <span className="mt-sub">
                       Fee {fmtFee(a.fee)} · miles valid until {expiryDateLabel(a.month + 36)}
                     </span>

@@ -13,12 +13,13 @@ import {
   quarterLabel,
   type MonthIndex,
 } from "@/lib/miles/months";
-import { availableAt, balancesAt, bucketFor, uobBalancePreview } from "@/lib/miles/plan";
+import { availableAt, balancesAt, bucketFor, poolAvailableAt, poolSplit, uobBalancePreview } from "@/lib/miles/plan";
 import {
-  CARD_PROGRAMS,
+  CARD_POOLS,
   MILES_PROGRAMS,
+  POOL_ORDER,
   PROGRAM_ORDER,
-  type CardProgram,
+  type CardPool,
   type MilesProgram,
 } from "@/lib/miles/programs";
 import { avail, type MilesLot } from "@/lib/miles/types";
@@ -262,18 +263,21 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
 // ---------------------------------------------------------------------------
 
 function ConvertForm({ lots, now, mutate, disabled }: Props) {
-  const [program, setProgram] = useState<CardProgram>("dbs_womans_world");
+  const [program, setProgram] = useState<CardPool>("dbs");
   const [month, setMonth] = useState(monthToInput(now));
   // null = untouched, so the field shows the largest block; "" = the user cleared it.
   const [points, setPoints] = useState<string | null>(null);
   const keyRef = useRef(new SubmitKey());
   const save = useSave(mutate);
-  const rule = MILES_PROGRAMS[program];
+  const rule = CARD_POOLS[program];
   const m = monthFromYmd(month) ?? now;
-  const available = useMemo(() => availableAt(lots, program, m), [lots, program, m]);
+  const available = useMemo(() => poolAvailableAt(lots, program, m), [lots, program, m]);
   const largest = Math.floor(available / rule.block) * rule.block;
   const value = points !== null ? points : largest ? String(largest) : "";
   const n = parseAmount(value);
+
+  const split = n && n <= available ? poolSplit(lots, program, m, n) : [];
+  const splitText = split.length > 1 ? ` Uses ${split.map((x) => `${fmt(x.points)} ${MILES_PROGRAMS[x.program].short}`).join(" and ")} points.` : "";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -290,11 +294,11 @@ function ConvertForm({ lots, now, mutate, disabled }: Props) {
     <form className="mt-form" onSubmit={(e) => void submit(e)}>
       <div className="mt-form-row">
         <label className="mt-field">
-          From card
-          <select value={program} onChange={(e) => (setProgram(e.target.value as CardProgram), setPoints(null), save.clear())} disabled={disabled}>
-            {CARD_PROGRAMS.map((p) => (
+          From
+          <select value={program} onChange={(e) => (setProgram(e.target.value as CardPool), setPoints(null), save.clear())} disabled={disabled}>
+            {POOL_ORDER.map((p) => (
               <option key={p} value={p}>
-                {MILES_PROGRAMS[p].name}
+                {p === "dbs" ? "DBS (all cards)" : CARD_POOLS[p].name}
               </option>
             ))}
           </select>
@@ -313,8 +317,8 @@ function ConvertForm({ lots, now, mutate, disabled }: Props) {
       </div>
       <p className="mt-hint">
         {largest === 0
-          ? `You have ${fmt(available)} ${rule.unit} on ${rule.name} in ${monthLabel(m)}. The smallest conversion is ${fmt(rule.block)}.`
-          : `${fmt(available)} ${rule.unit} available in ${monthLabel(m)}.${n ? ` ${fmt(n)} points become ${fmt(n * rule.ratio)} KrisFlyer miles, valid until ${expiryDateLabel(m + 36)}. Fee ${fmtFee(rule.fee)}. Your oldest points are used first.` : ""}`}
+          ? `You have ${fmt(available)} ${rule.unit}${program === "dbs" ? " across your cards" : ""} in ${monthLabel(m)}. The smallest conversion is ${fmt(rule.block)}.`
+          : `${fmt(available)} ${rule.unit} available in ${monthLabel(m)}.${n ? ` ${fmt(n)} points become ${fmt(n * rule.ratio)} KrisFlyer miles, valid until ${expiryDateLabel(m + 36)}. Fee ${fmtFee(rule.fee)}. ${splitText} Points that expire soonest are used first.` : ""}`}
       </p>
       <Status error={save.error} done={save.done} />
     </form>

@@ -1,5 +1,5 @@
 import type { MonthIndex } from "@/lib/miles/months";
-import type { CardProgram, MilesProgram } from "@/lib/miles/programs";
+import type { CardPool, ConversionSource, MilesProgram } from "@/lib/miles/programs";
 
 export type { CardProgram, MilesProgram } from "@/lib/miles/programs";
 
@@ -16,7 +16,7 @@ export type MilesLot = {
   /** Converted or redeemed so far. */
   used: number;
   source: MilesLotSource;
-  convertedFrom: CardProgram | null;
+  convertedFrom: ConversionSource | null;
   note: string;
   /** YYYY-MM-DD the lot was logged (Altitude additions, UOB balance updates). */
   loggedOn: string | null;
@@ -28,7 +28,8 @@ export type MilesActivityKind = "convert" | "redeem";
 export type MilesActivity = {
   id: string;
   kind: MilesActivityKind;
-  program: MilesProgram;
+  /** "dbs" for a conversion that drew on all DBS cards. */
+  program: MilesProgram | CardPool;
   month: MonthIndex;
   /** Points (convert) or miles (redeem) taken from the lots. */
   amount: number;

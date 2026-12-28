@@ -1,6 +1,6 @@
 # 05 — Database schema
 
-PostgreSQL schema is defined in [webapp/supabase/migrations/](../webapp/supabase/migrations/) — 74 files, applied **in numeric order**. From 069 on, migrations are tracked with the Supabase CLI; see [Migration process](#migration-process-ops-001) below and [09-development-guide.md](./09-development-guide.md#database-migrations).
+PostgreSQL schema is defined in [webapp/supabase/migrations/](../webapp/supabase/migrations/) — 108 files, applied **in numeric order**. From 069 on, migrations are tracked with the Supabase CLI; see [Migration process](#migration-process-ops-001) below and [09-development-guide.md](./09-development-guide.md#database-migrations).
 
 All application tables use **Row Level Security (RLS)** unless noted.
 
@@ -106,6 +106,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 105 | `105_recurring_payment_channel.sql` | `recurring_subscriptions.payment_channel`: how a recurring item is charged to its card, filled in when a payment is recorded (see [07](./07-credit-cards-and-statements.md#reward-caps-migration-091)) |
 | 106 | `106_singtel_payment_channel.sql` | Allows `singtel` in `payment_channel` on `expenses` and `recurring_subscriptions` |
 | 107 | `107_savings_goal_archive.sql` | `savings_goals.archived_on`: date a goal was archived (null = active); archived goals keep their history |
+| 108 | `108_miles_dbs_pooled_conversion.sql` | `miles_convert` accepts `dbs`: Woman's World and Altitude points make up 5,000-point blocks together, soonest-expiring first, for one fee |
 
 ---
 
@@ -233,7 +234,7 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | Table | Key columns | Purpose |
 |-------|-------------|---------|
 | `miles_lots` | `program` (krisflyer / dbs_womans_world / dbs_altitude / uob), `earned_month`, `expiry_month` (first of month; null = no expiry), `amount`, `used`, `source` (earned / balance_update / conversion), `converted_from` | One lot of miles or points; usable to the end of its expiry month |
-| `miles_activity` | `kind` (convert / redeem), `program`, `activity_month`, `amount`, `miles`, `fee`, `created_lot_id` | Conversions and redemptions |
+| `miles_activity` | `kind` (convert / redeem), `program`, `activity_month`, `amount`, `miles`, `fee`, `created_lot_id` | Conversions and redemptions. `program` is `dbs` for a conversion across DBS cards (108) |
 | `miles_activity_lots` | `activity_id`, `lot_id`, `amount` | Which lots each activity drew on, so Undo restores them exactly |
 
 ### CPF ledger
@@ -319,7 +320,7 @@ Every operation that changes a stored balance runs as **one Postgres function** 
 | `expense_update_with_ledger` (097) | `PATCH /api/expenses/[id]`, unified-list expense edit | Expense + its cash withdrawal (balance moves by the change) or card ledger row, one transaction. Amount must be above 0; amount changes on loan, BNPL or fund payments are refused (DATA-05) |
 | Undo of loan / BNPL / goal changes (098) | 070, 073, 076 functions | `expenses.loan_applied_amount`, `expenses.bnpl_months_applied` and `savings_transactions.goal_applied_amount` keep what a payment actually changed (an overpayment stops at 0, a month past the tenure isn't counted). Undo reverses that, so pay-then-undo returns the start (FIN-05). Rows from before 098 undo the full amount |
 | `travel_expense_split_save`, `tax_income_extras_save`, `household_unlink_partner`, `reimbursement_record` (099) | `upsertExpenseSplit`, `saveEstimateExtras`, `unlinkPartner`, reimbursement writes | One transaction each (DATA-07). Unlink is granted to the service role only. Reimbursement writes the deposit or card credit row and the benefit claim together; `budget_transactions.client_request_id` lets a retry record it once. Paying down a card statement stays a separate step, and a failure there deletes the reimbursement again |
-| `miles_add_lot`, `miles_set_expiry_bucket`, `miles_set_uob_balance`, `miles_convert`, `miles_redeem`, `miles_undo_activity`, `miles_delete_lot` (078) | `PUT /api/miles` (single balances) | Lots drawn soonest-expiring first under a per-user, per-programme advisory lock; conversions only in whole blocks and only for points usable that month; undo refused while a conversion's miles are redeemed |
+| `miles_add_lot`, `miles_set_expiry_bucket`, `miles_set_uob_balance`, `miles_convert`, `miles_redeem`, `miles_undo_activity`, `miles_delete_lot` (078) | `PUT /api/miles` (single balances) | Lots drawn soonest-expiring first under a per-user, per-programme advisory lock (one lock for all DBS cards since 108); conversions only in whole blocks and only for points usable that month; undo refused while a conversion's miles are redeemed |
 | `cpf_add/update/delete_contribution`, `cpf_add/update/delete_transaction` (074) | `lib/cpf/*` | Log row + OA/SA/MA, applied exactly. Since 075 a delete, edit or OA debit that would take a balance below $0 is **rejected** ("This would take your CPF OA below $0 …") and nothing is written, so add-then-delete always returns to the start. Credits and contributions are never blocked |
 
 **Security.** All are `SECURITY INVOKER`: they run as the caller, so RLS still decides what can be touched. Each also checks `p_user_id = auth.uid()` when there is a session (`private.ledger_assert_caller`); the Telegram bot (service role, no `auth.uid()`) passes the linked user's id. `execute` is granted to `authenticated` and `service_role`, revoked from `anon`. Helpers live in the `private` schema, which PostgREST does not expose. The single exception is `private.ledger_audit_append`, which is `SECURITY DEFINER` because API users have no insert right on the audit log; it always records `auth.uid()` when present.

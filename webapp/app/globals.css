@@ -6460,6 +6460,7 @@ details > summary {
    ========================================================================== */
 :root {
   --miles-krisflyer: #2a6fc0;
+  --miles-dbs: #d08a14;
   --miles-dbs-womans-world: #d08a14;
   --miles-dbs-altitude: #1f9a78;
   --miles-uob: #8257c9;
@@ -6567,7 +6568,7 @@ details > summary {
 /* Card summaries */
 .mt-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -6941,21 +6942,14 @@ details > summary {
   white-space: nowrap;
 }
 
-@media (max-width: 1099px) {
-  .mt-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 760px) {
+  .mt-cards,
   .mt-insights,
   .mt-ledger {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 560px) {
-  .mt-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .mt-todo li {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

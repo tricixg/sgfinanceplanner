@@ -109,6 +109,35 @@ describe("conversions, redemptions and undo", () => {
     ]);
   });
 
+  it("pools DBS points across cards for one block, Altitude last, and undo restores both (108)", async () => {
+    const u = await createUser(db);
+    const sb = rpcClientAs(db, u);
+    await applyMilesAction(sb, u, { action: "addLot", program: "dbs_altitude", amount: 2500 });
+    await applyMilesAction(sb, u, { action: "setExpiryBucket", expiryMonth: ym(4), amount: 2800 });
+    await applyMilesAction(sb, u, { action: "setUobBalance", balance: 9000 });
+    await expect(
+      applyMilesAction(sb, u, { action: "convert", program: "dbs_womans_world", month: ym(0), points: 5000 })
+    ).rejects.toThrow("You only have 2,800 points available in that month");
+    await expect(
+      applyMilesAction(sb, u, { action: "convert", program: "dbs", month: ym(0), points: 10000 })
+    ).rejects.toThrow("You only have 5,300 points available in that month");
+
+    const conv = (await applyMilesAction(sb, u, { action: "convert", program: "dbs", month: ym(0), points: 5000 })) as {
+      activity: { id: string; program: string; fee: number };
+    };
+    expect([conv.activity.program, Number(conv.activity.fee)]).toEqual(["dbs", 27.25]);
+    expect(left(await lots(u, "dbs_womans_world"))).toEqual([0]);
+    expect(left(await lots(u, "dbs_altitude"))).toEqual([300]);
+    expect(left(await lots(u, "uob"))).toEqual([9000]);
+    expect(left(await lots(u, "krisflyer"))).toEqual([10000]);
+
+    await applyMilesAction(sb, u, { action: "undo", activityId: conv.activity.id });
+    expect(left(await lots(u, "dbs_womans_world"))).toEqual([2800]);
+    expect(left(await lots(u, "dbs_altitude"))).toEqual([2500]);
+    expect(await lots(u, "krisflyer")).toEqual([]);
+    await expect(applyMilesAction(sb, u, { action: "addLot", program: "dbs", amount: 10 })).rejects.toThrow("Unknown programme");
+  });
+
   it("redeems oldest miles first; undo order is enforced and restores everything", async () => {
     const { u, sb } = await setup();
     const conv = (await applyMilesAction(sb, u, {
@@ -195,5 +224,18 @@ describe.skipIf(!hasRealPostgres)("miles concurrency (real Postgres)", () => {
     );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
     expect(left(await lots(u, "dbs_womans_world"))).toEqual([2000]);
+  });
+
+  it("parallel pooled and per-card conversions can't spend the same points twice", async () => {
+    const u = await createUser(db);
+    await applyMilesAction(rpcClientAs(db, u), u, { action: "setExpiryBucket", expiryMonth: ym(2), amount: 7000 });
+    await applyMilesAction(rpcClientAs(db, u), u, { action: "addLot", program: "dbs_altitude", amount: 4000 });
+    const results = await Promise.allSettled(
+      ["dbs", "dbs_womans_world", "dbs", "dbs"].map((program) =>
+        applyMilesAction(rpcClientAs(db, u), u, { action: "convert", program, month: ym(0), points: 5000 })
+      )
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    expect([...left(await lots(u, "dbs_womans_world")), ...left(await lots(u, "dbs_altitude"))].reduce((a, b) => a + b)).toBe(1000);
   });
 });
