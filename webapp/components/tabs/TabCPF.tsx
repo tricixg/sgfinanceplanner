@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/ui/Tip";
 import Link from "next/link";
 import { useContext, useEffect, useRef, useState } from "react";
 import type { DashboardState } from "@/lib/types";
@@ -132,12 +133,11 @@ export function TabCPF({ state: S, setState }: Props) {
         </Link>
       ) : null}
 
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Update your current OA, SA, and MediSave balances below — they feed BTO planning, net
         worth (when CPF is included), and the 5-year projection. Log contributions, withdrawals and
         BTO payments below and your balances adjust automatically.
-      </div>
+      </Tip>
 
       <CpfAssumptions state={S} />
 

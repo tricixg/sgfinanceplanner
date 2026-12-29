@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/ui/Tip";
 import { canReplaceLocalState } from "@/lib/me/local-data-actions";
 import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
@@ -169,14 +170,13 @@ export function TabMe({
 
   return (
     <section className="panel on">
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Your salary lives here. When signed in, savings balances are on{" "}
         <b>Savings &amp; Goals</b>; legacy accounts below still apply if you use browser-only mode.
         Policies and premiums are on <Link href="/insurance">Insurance</Link>, CPF is on{" "}
         <b>CPF Outlook</b>, and ILP is on <b>Investment</b>. Click <b>Edit</b> on Salary to change
         take-home inputs.
-      </div>
+      </Tip>
 
       <div className="section-head">
         <h2>Salary</h2>

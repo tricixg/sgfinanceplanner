@@ -39,7 +39,7 @@ function alertText(a: PolicyAlert, hasPlan: boolean): string {
 
 function paidNote({ recordedCount, assumedCount, paidBefore }: PremiumsPaid): string {
   const parts = [];
-  if (paidBefore !== null) parts.push(`${fmt2(paidBefore)} before the app`);
+  if (paidBefore != null) parts.push(`${fmt2(paidBefore)} before the app`);
   if (recordedCount) parts.push(`${recordedCount} recorded`);
   if (assumedCount) parts.push(`${assumedCount} counted as paid`);
   return parts.join(", ") || "None yet";

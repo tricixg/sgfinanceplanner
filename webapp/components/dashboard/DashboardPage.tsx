@@ -1,5 +1,7 @@
 "use client";
 
+import { greetingForHour } from "@/lib/ui/emoji";
+import { Icon } from "@/components/ui/Icon";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -32,7 +34,7 @@ import {
   type RangeKey,
 } from "@/lib/dashboard/cashflow";
 import { effectiveCalendarDay, fmt, fmtSigned2 } from "@/lib/finance/helpers";
-import { sgtTodayYmd } from "@/lib/time/sgt";
+import { sgtParts, sgtTodayYmd } from "@/lib/time/sgt";
 import { DomainLoadErrorBanners } from "@/components/app/DomainLoadErrorBanners";
 
 type Props = {
@@ -62,6 +64,7 @@ export function DashboardPage({ enabled }: Props) {
   const { state: profile } = useAppData();
   // Fixed for the life of the page so every derived period uses the same "today".
   const [todayYmd] = useState(() => sgtTodayYmd());
+  const [greeting] = useState(() => greetingForHour(Number(sgtParts().hour)));
   const currentYm = todayYmd.slice(0, 7);
 
   // A month in the URL means the user stepped to it — show it in Month view,
@@ -135,7 +138,7 @@ export function DashboardPage({ enabled }: Props) {
     return (
       <section className="panel on">
         <div className="card">
-          <EmptyState icon="home" title="Sign in to see your dashboard">
+          <EmptyState emoji="👋" title="Sign in to see your dashboard">
             Your income, spending and cash flow appear here once you’re signed in.
           </EmptyState>
         </div>
@@ -144,6 +147,10 @@ export function DashboardPage({ enabled }: Props) {
   }
 
   const busy = loading || pending;
+  const hasTrend = plotMonths.some((ym) => {
+    const flow = flows.get(ym);
+    return flow != null && (flow.income !== 0 || flow.spending !== 0);
+  });
   const isMonthView = range === "month";
   const isThisMonth = isMonthView && monthYm === currentYm;
   const periodText = periodLabel(window_, todayYmd);
@@ -167,6 +174,13 @@ export function DashboardPage({ enabled }: Props) {
   return (
     <section className="panel on dash">
       <DomainLoadErrorBanners />
+      <div className="dash-greeting">
+        <p>{greeting}! Here’s how your money is doing.</p>
+        <Link href="/expenses" className="btn sm">
+          <Icon name="plus" size={14} />
+          Add expense
+        </Link>
+      </div>
       <div className="dash-toolbar">
         <SegmentedControl
           options={SEGMENTS}
@@ -329,6 +343,10 @@ export function DashboardPage({ enabled }: Props) {
               />
               {busy && flows.size === 0 ? (
                 <SkeletonLines lines={6} label="Loading trend" />
+              ) : !hasTrend ? (
+                <EmptyState emoji="📊" title="Your trend starts here">
+                  Log income or an expense and you’ll see each month side by side.
+                </EmptyState>
               ) : (
                 <>
                   <CashflowTrendChart
@@ -365,7 +383,7 @@ export function DashboardPage({ enabled }: Props) {
                 <SkeletonLines lines={6} label="Loading categories" />
               ) : categories.length === 0 ? (
                 <EmptyState
-                  icon="receipt"
+                  emoji="🧾"
                   title="No spending recorded"
                   action={
                     <Link href="/expenses" className="link-more">

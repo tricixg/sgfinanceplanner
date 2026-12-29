@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
+import { Tip } from "@/components/ui/Tip";
 import { useMemo, useState } from "react";
 import { useTax } from "@/hooks/useTax";
 import { useAppData } from "@/hooks/useAppData";
@@ -111,11 +113,11 @@ export function TabTax({ enabled }: Props) {
         ) : null}
       </div>
 
-      <div className="callout tip">
+      <Tip>
         Enter each <b>Year of Assessment</b> from your IRAS notice — income, deductions and tax
         payable — and its <b>GIRO plan</b>. Each month&apos;s deduction shows up on the{" "}
         <b>Recurring</b> page under Income Tax, where you record it like any other payment.
-      </div>
+      </Tip>
 
       {tax.loadError ? (
         <ErrorState message={tax.loadError} onRetry={() => void tax.reload()} />
@@ -143,7 +145,19 @@ export function TabTax({ enabled }: Props) {
       ) : tax.loading && tax.assessments.length === 0 ? (
         <p className="loading">Loading tax records…</p>
       ) : !selected ? (
-        <p className="note">No years of assessment yet. Add your first one above.</p>
+        <div className="card">
+          <EmptyState
+            emoji="🏛️"
+            title="No years of assessment yet"
+            action={
+              <button type="button" className="btn sm" onClick={startNew} disabled={!tax.configured}>
+                Add a year
+              </button>
+            }
+          >
+            Copy the figures from your IRAS notice to track your tax and GIRO plan.
+          </EmptyState>
+        </div>
       ) : (
         <>
           <div className="toolbar" style={{ marginBottom: 16, flexWrap: "wrap", gap: 8 }}>

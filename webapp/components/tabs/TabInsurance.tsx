@@ -5,6 +5,7 @@ import { useContext, useState } from "react";
 import { AppDataContext } from "@/contexts/app-data-contexts";
 import { PolicyCard, formatYmd } from "@/components/insurance/PolicyCard";
 import { PolicyForm } from "@/components/insurance/PolicyForm";
+import { EmptyState } from "@/components/ui/States";
 import { useDomainLoadError } from "@/hooks/useDomainLoadError";
 import { usePremiumsPaid } from "@/hooks/usePremiumsPaid";
 import { computedInsuranceMonthly, defaultInsurancePolicy } from "@/lib/finance/insurance";
@@ -167,7 +168,17 @@ export function TabInsurance({ state: S, setState }: Props) {
       {editing === "new" ? form(defaultInsurancePolicy(), null) : null}
       {policies.length === 0 && editing === null ? (
         <div className="card">
-          <p className="note">No policies yet. Add term life, accident, critical illness or other cover.</p>
+          <EmptyState
+            emoji="☂️"
+            title="No policies yet"
+            action={
+              <button type="button" className="btn sm" disabled={loadError} onClick={() => open("new")}>
+                Add a policy
+              </button>
+            }
+          >
+            Add term life, accident, critical illness or other cover to count the premiums in your budget.
+          </EmptyState>
         </div>
       ) : null}
       <div className="insurance-policies">

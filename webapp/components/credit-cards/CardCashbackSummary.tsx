@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
 import { useCallback, useEffect, useState } from "react";
 import { fetchJson } from "@/lib/fetch-json";
 import { fmt2 } from "@/lib/finance/helpers";
@@ -63,10 +64,15 @@ export function CardCashbackSummary() {
   }
   if (!summary || summary.cards.length === 0) {
     return (
-      <p className="note" style={{ fontStyle: "italic" }}>
-        No cashback entered yet. Add the cashback credited in the Cashback column of each
-        statement below; it adds up here and counts as Cashback income.
-      </p>
+      <div className="card">
+        <EmptyState
+          emoji="💵"
+          title="No cashback entered yet"
+        >
+          Add the cashback credited in the Cashback column of each statement below; it adds up here
+          and counts as Cashback income.
+        </EmptyState>
+      </div>
     );
   }
 

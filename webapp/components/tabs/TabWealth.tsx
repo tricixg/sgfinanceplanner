@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
+import { Tip } from "@/components/ui/Tip";
 import { useCallback, useContext, useMemo, useState } from "react";
 import { deriveClientRequestId } from "@/lib/api/client-request-id";
 import type {
@@ -463,13 +465,12 @@ export function TabWealth({
           &amp; Goals.
         </p>
       ) : null}
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Enter holdings with ticker, market (SGX/US), qty, and <b>avg cost</b>. Use{" "}
         <b>Refresh prices</b> loads live quotes from Yahoo (SGX <code>.SI</code>, US tickers).
         Update ILP <b>account value</b> when you get statements; estimated profit uses
         current value vs premiums paid. Net worth is on <b>This Month</b>.
-      </div>
+      </Tip>
 
       <div className="grid g4">
         <div className="stat accent">
@@ -520,10 +521,10 @@ export function TabWealth({
           </button>
         )}
       </div>
-      <div className="callout tip" style={{ marginBottom: 12 }}>
+      <Tip title="About funds">
         Money-market / cash-management funds — deposit and withdraw like an account, and log{" "}
         <b>payouts</b> (interest/dividends) as they land to track lifetime P&amp;L.
-      </div>
+      </Tip>
       {fundsMsg ? <p className="pin-error">{fundsMsg}</p> : null}
 
       <div className="card">
@@ -605,7 +606,17 @@ export function TabWealth({
             </button>
           </>
         ) : visibleFunds.length === 0 ? (
-          <p className="note">No funds yet. Click Edit to add one.</p>
+          <EmptyState
+            emoji="🌱"
+            title="No funds yet"
+            action={
+              <button type="button" className="btn sm" onClick={startFundsEdit} disabled={Boolean(fundsLoadError) || !fundsApi}>
+                Add a fund
+              </button>
+            }
+          >
+            Add a money-market or cash-management fund to track its balance and payouts.
+          </EmptyState>
         ) : (
           <div className="table-scroll">
             <table className="ledger-table">
@@ -740,7 +751,7 @@ export function TabWealth({
         )}
       </div>
 
-      <div className="callout tip" style={{ marginBottom: 12 }}>
+      <Tip title="About ILPs">
         Singapore ILPs combine insurance and unit-linked funds. Update <b>account value</b> in
         Edit when you get statements; <b>Est. profit vs premiums</b> uses current value vs net
         premiums paid (minus start bonus).
@@ -754,7 +765,7 @@ export function TabWealth({
           MoneySense — ILP fees
         </a>
         .
-      </div>
+      </Tip>
 
       {editingIlp ? (
         <div className="card">
@@ -941,9 +952,22 @@ export function TabWealth({
       ) : (
         <div className="card table-scroll">
           {S.ilpPolicies.length === 0 ? (
-            <p style={{ color: "var(--muted)", fontStyle: "italic" }}>
-              No ILP policies. Click Edit to add your Manulife or other ILP details.
-            </p>
+            <EmptyState
+            emoji="☂️"
+            title="No ILP policies yet"
+            action={
+              <button
+                type="button"
+                className="btn sm"
+                onClick={startIlpEdit}
+                disabled={Boolean(profileLoadError)}
+              >
+                Add a policy
+              </button>
+            }
+          >
+            Add your Manulife or other ILP details to track value against premiums paid.
+          </EmptyState>
           ) : (
             <table>
               <thead>

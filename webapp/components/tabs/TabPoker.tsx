@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
@@ -235,7 +236,12 @@ export function TabPoker({ enabled }: { enabled: boolean }) {
         </div>
       ) : items.length === 0 ? (
         <div className="card">
-          <p className="note">No poker sessions this month yet.</p>
+          <EmptyState
+            emoji="🃏"
+            title="No sessions this month"
+          >
+            Log a session above and it will show up here.
+          </EmptyState>
         </div>
       ) : (
         <>

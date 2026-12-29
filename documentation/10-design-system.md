@@ -1,9 +1,10 @@
 # 10 — Design system
 
-The UI follows three principles borrowed from Apple's Human Interface Guidelines, adapted to a web finance app:
+The UI follows four principles borrowed from Apple's Human Interface Guidelines, adapted to a web finance app:
 
 - **Clarity** — one dominant figure per card, sentence-case labels, figures right-aligned in tabular numerals.
 - **Deference** — the data is the interface. Hairline borders, soft shadows, no gradients; colour is reserved for meaning.
+- **Warmth** — emojis soften page titles, spending categories and empty states. They are decoration only: never in the side menu or tab bar (line icons), money figures, table cells, buttons or errors.
 - **Depth** — three elevation levels (surface, raised, overlay) and short, eased transitions that respect `prefers-reduced-motion`.
 
 Everything lives in [webapp/app/globals.css](../webapp/app/globals.css) (tokens at the top, components below) and [webapp/components/ui/](../webapp/components/ui/).
@@ -66,6 +67,9 @@ React primitives in `components/ui/`:
 | `CardHeader` | Card title, subtitle and drill-down link |
 | `Delta` | Signed percentage with arrow, coloured by whether the change is favourable |
 | `ProgressBar` | Budget / goal progress with default, warn and over tones |
+| `MonthNav` | ‹ Month › header for single-month pages |
+| `Tip` | Page help or assumptions folded to one line; keep warnings as an open `.callout` |
+| `CategoryName` | Category name with a matching emoji from [`lib/ui/emoji.ts`](../webapp/lib/ui/emoji.ts); the stored name is untouched |
 | `Skeleton`, `SkeletonLines`, `EmptyState`, `ErrorState` | Loading, empty and error states |
 
 CSS classes used across pages:
@@ -89,6 +93,6 @@ Charts: defaults (font, grid, tooltip, bar radius) are set once in [components/c
 ## Accessibility
 
 - Visible `:focus-visible` ring on every interactive element.
-- Icons are decorative (`aria-hidden`); icon-only buttons carry an `aria-label`.
+- Icons and emojis are decorative (`aria-hidden`), always beside text that says the same thing; icon-only buttons carry an `aria-label`.
 - Colour is never the only signal: deltas have arrows and signs, statuses have text.
 - Navigation exposes `aria-current="page"`; the drawer closes on Escape and locks page scroll.

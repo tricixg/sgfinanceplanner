@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/ui/Tip";
 import { useContext, useState } from "react";
 import type { DashboardState, Loan } from "@/lib/types";
 import {
@@ -250,14 +251,13 @@ export function TabDebt({ state: S, setState }: Props) {
 
   return (
     <section className="panel on">
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Monthly instalment plans feed cashflow, calendar, and debt burn-down charts.
         Link each plan to a <b>credit card</b> — those amounts appear on the Credit
         Cards tab statement breakdown. Balance transfers and other non-monthly loans
         live in <b>Other loans</b> below. Margin loan is edited on{" "}
         <b>Investment</b>.
-      </div>
+      </Tip>
 
       <div className="grid g3">
         <div className="stat warn">

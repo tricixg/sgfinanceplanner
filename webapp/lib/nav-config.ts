@@ -331,3 +331,19 @@ export function navTabForPath(pathname: string): NavTab | undefined {
   }
   return tab;
 }
+
+/**
+ * Pages matching a search, in their groups. Name matches win; the longer page
+ * summaries are only searched when no name matches.
+ */
+export function searchNav(query: string): typeof NAV_GROUPS {
+  const q = query.trim().toLowerCase();
+  if (!q) return NAV_GROUPS;
+  const pick = (text: (t: NavTab) => string) =>
+    NAV_GROUPS.map((g) => ({
+      ...g,
+      tabs: g.tabs.filter((t) => text(t).toLowerCase().includes(q)),
+    })).filter((g) => g.tabs.length > 0);
+  const byName = pick((t) => t.label);
+  return byName.length > 0 ? byName : pick((t) => t.summary);
+}

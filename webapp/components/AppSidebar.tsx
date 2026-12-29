@@ -1,19 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { appConfig } from "@/lib/config";
-import { HOME_HREF, NAV_GROUPS } from "@/lib/nav-config";
+import { HOME_HREF, NAV_GROUPS, searchNav } from "@/lib/nav-config";
 
 type Props = {
   open: boolean;
   onClose: () => void;
 };
 
+const COLLAPSED_STORAGE_KEY = "nav:collapsed";
+
+function readCollapsed(): Record<string, boolean> {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(COLLAPSED_STORAGE_KEY) ?? "{}");
+    return saved && typeof saved === "object" ? (saved as Record<string, boolean>) : {};
+  } catch {
+    // Storage can be unavailable (private mode) or hold junk; start with every group open.
+    return {};
+  }
+}
+
+function saveCollapsed(category: string, collapsed: boolean) {
+  try {
+    window.localStorage.setItem(
+      COLLAPSED_STORAGE_KEY,
+      JSON.stringify({ ...readCollapsed(), [category]: collapsed })
+    );
+  } catch {
+    // Non-critical preference.
+  }
+}
+
 export function AppSidebar({ open, onClose }: Props) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
+  const groups = searching ? searchNav(query) : NAV_GROUPS;
   const [collapsedByCategory, setCollapsedByCategory] = useState<Record<string, boolean>>({});
 
   const isActive = (href: string) =>
@@ -21,7 +48,7 @@ export function AppSidebar({ open, onClose }: Props) {
 
   useEffect(() => {
     setCollapsedByCategory((prev) => {
-      const next = { ...prev };
+      const next = { ...readCollapsed(), ...prev };
       for (const group of NAV_GROUPS) {
         const hasActive = group.tabs.some((t) => isActive(t.href));
         if (hasActive) next[group.category] = false;
@@ -70,21 +97,55 @@ export function AppSidebar({ open, onClose }: Props) {
           <div className="sidebar-title">{appConfig.title}</div>
           <div className="asof">{appConfig.asOf}</div>
         </Link>
+        <form
+          className="sidebar-search"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const first = searching ? groups[0]?.tabs[0] : undefined;
+            if (!first) return;
+            setQuery("");
+            onClose();
+            router.push(first.href);
+          }}
+        >
+          <input
+            type="search"
+            value={query}
+            placeholder="Find a page"
+            aria-label="Find a page"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // First Escape clears the search; the next one closes the drawer.
+              if (e.key === "Escape" && query) {
+                e.nativeEvent.stopPropagation();
+                setQuery("");
+              }
+            }}
+          />
+        </form>
         <nav className="sidebar-nav" id="sidebar-nav">
-          {NAV_GROUPS.map((group) => {
-            const collapsed = collapsedByCategory[group.category] ?? false;
+          {groups.length === 0 ? (
+            <p className="sidebar-search-empty" role="status">
+              No pages match “{query.trim()}”.
+            </p>
+          ) : null}
+          {groups.map((group) => {
+            const collapsed = !searching && (collapsedByCategory[group.category] ?? false);
             return (
               <div key={group.category} className="sidebar-group">
                 <button
                   type="button"
                   className="sidebar-category sidebar-category-toggle"
                   aria-expanded={!collapsed}
-                  onClick={() =>
+                  disabled={searching}
+                  onClick={() => {
                     setCollapsedByCategory((prev) => ({
                       ...prev,
                       [group.category]: !collapsed,
-                    }))
-                  }
+                    }));
+                    saveCollapsed(group.category, !collapsed);
+                  }}
                 >
                   <span>{group.category}</span>
                   <span className="sidebar-category-caret">
@@ -106,6 +167,7 @@ export function AppSidebar({ open, onClose }: Props) {
                         className={`sidebar-tab ${active ? "on" : ""}`}
                         aria-current={active ? "page" : undefined}
                         onClick={() => {
+                          setQuery("");
                           onClose();
                           console.info("[AppSidebar] nav", t.href);
                         }}

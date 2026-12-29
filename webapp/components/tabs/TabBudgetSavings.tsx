@@ -1,5 +1,7 @@
 "use client";
 
+import { MonthNav } from "@/components/ui/MonthNav";
+import { Tip } from "@/components/ui/Tip";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type {
   BudgetItem,
@@ -601,40 +603,14 @@ export function TabBudgetSavings({
 
   return (
     <section className="panel on">
-      <div className="cal-nav cal-nav--in-card" style={{ marginBottom: 16 }}>
-        <button
-          type="button"
-          className="btn ghost sm"
-          aria-label="Previous month"
-          disabled={editingAllocation}
-          title={editingAllocation ? "Save or cancel your changes first" : undefined}
-          onClick={() => setViewYm((v) => addMonthsYm(v, -1))}
-        >
-          Prev
-        </button>
-        <h2 aria-live="polite">{formatMonthLabel(viewYm)}</h2>
-        <button
-          type="button"
-          className="btn ghost sm"
-          aria-label="Next month"
-          disabled={editingAllocation || viewYm >= maxYm}
-          title={editingAllocation ? "Save or cancel your changes first" : undefined}
-          onClick={() => setViewYm((v) => addMonthsYm(v, 1))}
-        >
-          Next
-        </button>
-        {viewYm !== todayYm ? (
-          <button
-            type="button"
-            className="btn ghost sm"
-            disabled={editingAllocation}
-            title={editingAllocation ? "Save or cancel your changes first" : undefined}
-            onClick={() => setViewYm(todayYm)}
-          >
-            This month
-          </button>
-        ) : null}
-      </div>
+      <MonthNav
+        ym={viewYm}
+        todayYm={todayYm}
+        maxYm={maxYm}
+        disabled={editingAllocation}
+        disabledReason="Save or cancel your changes first"
+        onChange={setViewYm}
+      />
 
       <div
         style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}
@@ -667,8 +643,7 @@ export function TabBudgetSavings({
             : "Spending totals below may be missing."}
         </LoadErrorCallout>
       ) : null}
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         {canEdit ? (
           <>
             Click <b>Edit</b> to change categories. Savings accounts and goals live on{" "}
@@ -682,7 +657,7 @@ export function TabBudgetSavings({
             <b>Investment</b>.
           </>
         )}
-      </div>
+      </Tip>
 
       <div className="grid g3">
         <div className="stat accent">
@@ -708,11 +683,11 @@ export function TabBudgetSavings({
         <h2>Monthly salary allocation</h2>
       </div>
 
-      <div className="callout tip">
+      <Tip title="How remaining is worked out">
         Take-home: <b>{fmt(income)}</b>. <b>Remaining</b> (or over-allocated) = take-home − your
         categories − loans ({fmt(debt)}) − insurance ({fmt(insurancePrem)}) − ILP (
         {fmt(ilpPrem)}) − Buy Now Pay Later ({fmt(bnpl)}) − savings ({fmt(savingsPrem)}).
-      </div>
+      </Tip>
 
       {viewBudget.length === 0 && !editingAllocation ? (
         <div className="card">
