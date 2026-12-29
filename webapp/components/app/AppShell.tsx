@@ -8,6 +8,7 @@ import { PageErrorBoundary } from "@/components/app/PageErrorBoundary";
 import { Icon } from "@/components/ui/Icon";
 import { navTabForPath } from "@/lib/nav-config";
 import { usePathname } from "next/navigation";
+import { HiddenPageNotice } from "@/components/app/HiddenPageNotice";
 import { NotifyHost } from "@/components/app/NotifyHost";
 import { OfflineBanner } from "@/components/app/OfflineBanner";
 
@@ -81,6 +82,7 @@ export function AppShell({ children }: Props) {
           </header>
 
           <OfflineBanner />
+          <HiddenPageNotice id={activeTab?.id} />
           <PageErrorBoundary>{children}</PageErrorBoundary>
 
           <footer>

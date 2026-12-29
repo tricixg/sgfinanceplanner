@@ -61,7 +61,7 @@ if (process.env.MOCK_SEED_BTO && !process.env.MOCK_NO_HOUSEHOLD) {
 }
 const STATEFUL = new Set(["income_categories", "household_members", "dashboard_state", "user_finance_profile", "household_bto_planner"]);
 // One row per user/household: writes (upserts) replace it, so a saved change reads back.
-const SINGLE_ROW = new Set(["user_finance_profile", "household_bto_planner"]);
+const SINGLE_ROW = new Set(["dashboard_state", "user_finance_profile", "household_bto_planner"]);
 let inflight = 0;
 let maxInflight = 0;
 // Every call (start time, method, path) since the last reset, so a client can compute the

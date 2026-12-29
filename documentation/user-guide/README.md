@@ -18,6 +18,8 @@ The **sidebar** groups pages into five areas:
 | **Accounts** | Cash, cards, investments, CPF, and loans |
 | **Configuration** | Your profile, salary, and partner |
 
+Not using some of the optional pages? Hide them in **Me → Customise your app**.
+
 You need to **sign in** (email magic link) for data to save in the cloud. Without sign-in, the app may run in a limited local-only mode.
 
 ## Guide contents

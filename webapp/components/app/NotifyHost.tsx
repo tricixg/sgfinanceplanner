@@ -13,8 +13,9 @@ export function NotifyHost() {
     const onNotice = (event: Event) => {
       const notice = (event as CustomEvent<Notice>).detail;
       if (!notice?.message) return;
-      // Errors stay up long enough to read.
-      show(notice.message, { error: notice.error, durationMs: notice.error ? 8000 : 2500 });
+      // Errors stay up long enough to read, and notices with a button long enough to press it.
+      const durationMs = notice.error ? 8000 : notice.action ? 6000 : 2500;
+      show(notice.message, { error: notice.error, durationMs, action: notice.action });
     };
     // Safety net: a save or load that threw where nobody caught it would otherwise fail silently
     // (the action just seems to do nothing). Say so, once in a while, and keep the console error.
@@ -41,6 +42,7 @@ export function NotifyHost() {
       message={snackbar.message}
       variant={snackbar.variant}
       durationMs={snackbar.durationMs}
+      action={snackbar.action}
       onDismiss={snackbar.dismiss}
     />
   );

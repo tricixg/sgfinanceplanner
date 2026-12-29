@@ -304,7 +304,7 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         href: "/me",
         icon: "user",
         summary:
-          "Salary, partner linking, and account settings.",
+          "Salary, partner linking, app pages and account settings.",
       },
     ],
   },

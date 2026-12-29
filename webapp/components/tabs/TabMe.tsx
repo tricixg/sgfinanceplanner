@@ -13,6 +13,7 @@ import { ApplePayCard } from "@/components/integrations/ApplePayCard";
 import { TelegramLinkCard } from "@/components/integrations/TelegramLinkCard";
 import type { useHousehold } from "@/hooks/useHousehold";
 import { DecimalInput } from "@/components/DecimalInput";
+import { CustomiseAppCard } from "@/components/me/CustomiseAppCard";
 import { IncomeSourcesCard } from "@/components/income/IncomeSourcesCard";
 
 type Props = {
@@ -283,6 +284,8 @@ export function TabMe({
       </div>
 
       <IncomeSourcesCard authEnabled={authEnabled} />
+
+      <CustomiseAppCard />
 
       <h2>Settings</h2>
       {household ? (

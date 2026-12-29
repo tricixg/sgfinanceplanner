@@ -4,7 +4,8 @@
  * without that code owning any markup. Messages are for people; the real error still goes to
  * the console at the call site.
  */
-export type Notice = { message: string; error: boolean };
+export type NoticeAction = { label: string; onClick: () => void };
+export type Notice = { message: string; error: boolean; action?: NoticeAction };
 
 export const NOTIFY_EVENT = "app:notify";
 
@@ -17,8 +18,9 @@ export function notifyError(message: string): void {
   emit({ message, error: true });
 }
 
-export function notifySuccess(message: string): void {
-  emit({ message, error: false });
+/** `action` adds one button, e.g. Undo; the notice then stays up long enough to use it. */
+export function notifySuccess(message: string, action?: NoticeAction): void {
+  emit({ message, error: false, action });
 }
 
 /** The text to show for a caught value: its own message when it is an Error, else `fallback`. */
