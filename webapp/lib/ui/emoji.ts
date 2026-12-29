@@ -29,7 +29,7 @@ export const PAGE_EMOJI: Record<AppRouteId, string> = {
   cashAccounts: "🏦",
   cards: "💳",
   wealth: "🌱",
-  cpf: "🐷",
+  cpf: "🏖️",
   debt: "⛓️",
   me: "🙂",
 };
