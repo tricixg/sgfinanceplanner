@@ -65,7 +65,7 @@ const CATEGORY_RULES: [RegExp, string][] = [
   [/\b(education|course|school|tuition|book)/i, "📚"],
   [/\b(entertainment|movie|game|gaming|concert|fun|hobby|hobbies)\b/i, "🎮"],
   [/\b(shopping|personal)/i, "🛍️"],
-  [/\b(living|variable|lifestyle)/i, "🧺"],
+  [/\b(living|variable|lifestyle)/i, "🛒"],
   [/\b(work|office)\b/i, "💼"],
 ];
 
