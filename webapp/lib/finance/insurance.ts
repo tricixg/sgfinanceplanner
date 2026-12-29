@@ -1,6 +1,21 @@
 import type { DashboardState, InsurancePolicy } from "@/lib/types";
 
-export const COMPUTED_INSURANCE_LABEL = "Insurance premiums (from ME)";
+export const COMPUTED_INSURANCE_LABEL = "Insurance premiums";
+
+/** Label saved on payments recorded while insurance lived on the ME page. */
+export const LEGACY_INSURANCE_LABEL = "Insurance premiums (from ME)";
+
+/** One name for insurance payments, whichever label they were saved with. */
+export function currentCategoryLabel(category: string): string {
+  return category === LEGACY_INSURANCE_LABEL ? COMPUTED_INSURANCE_LABEL : category;
+}
+
+/** Stored labels that a category filter must match. */
+export function storedCategoryLabels(category: string): string[] {
+  return category === COMPUTED_INSURANCE_LABEL || category === LEGACY_INSURANCE_LABEL
+    ? [COMPUTED_INSURANCE_LABEL, LEGACY_INSURANCE_LABEL]
+    : [category];
+}
 
 export function defaultInsurancePolicy(): InsurancePolicy {
   return { name: "", insurer: "", monthlyPremium: 0, notes: "" };

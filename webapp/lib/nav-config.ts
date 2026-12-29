@@ -13,6 +13,7 @@ export type AppRouteId =
   | "travel"
   | "poker"
   | "debt"
+  | "insurance"
   | "cards"
   | "wealth"
   | "cpf"
@@ -55,6 +56,7 @@ export type NavIcon =
   | "shield"
   | "flame"
   | "coins"
+  | "umbrella"
   | "user";
 
 export type NavTab = {
@@ -269,6 +271,13 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         summary: "Holdings with live prices and P&L, plus Manulife-style ILP policies.",
       },
       {
+        id: "insurance",
+        label: "Insurance",
+        href: "/insurance",
+        icon: "umbrella",
+        summary: "Your policies, what they cover, premiums, and upcoming renewals.",
+      },
+      {
         id: "cpf",
         label: "CPF Outlook",
         href: "/cpf",
@@ -295,7 +304,7 @@ export const NAV_GROUPS: { category: string; tabs: NavTab[] }[] = [
         href: "/me",
         icon: "user",
         summary:
-          "Salary, non-ILP insurance, partner linking, and import/export settings.",
+          "Salary, partner linking, and account settings.",
       },
     ],
   },

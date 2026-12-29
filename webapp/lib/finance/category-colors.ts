@@ -6,7 +6,7 @@ import {
 import { normalizeCategoryKey } from "@/lib/expenses/budget-match";
 import { COMPUTED_DEBT_LABEL, COMPUTED_SAVINGS_LABEL } from "@/lib/finance/budget";
 import { COMPUTED_ILP_LABEL } from "@/lib/finance/ilp";
-import { COMPUTED_INSURANCE_LABEL } from "@/lib/finance/insurance";
+import { COMPUTED_INSURANCE_LABEL, LEGACY_INSURANCE_LABEL } from "@/lib/finance/insurance";
 
 /**
  * One colour per budget category, shared by every chart that breaks spending
@@ -84,6 +84,7 @@ const AUTO_BY_ID: Record<string, string> = {
 const AUTO_BY_LABEL: Record<string, string> = {
   [normalizeCategoryKey(COMPUTED_DEBT_LABEL)]: AUTO_CATEGORY_COLORS.debt,
   [normalizeCategoryKey(COMPUTED_INSURANCE_LABEL)]: AUTO_CATEGORY_COLORS.insurance,
+  [normalizeCategoryKey(LEGACY_INSURANCE_LABEL)]: AUTO_CATEGORY_COLORS.insurance,
   [normalizeCategoryKey(COMPUTED_ILP_LABEL)]: AUTO_CATEGORY_COLORS.ilp,
   [normalizeCategoryKey(COMPUTED_SAVINGS_LABEL)]: AUTO_CATEGORY_COLORS.savings,
 };

@@ -33,6 +33,7 @@ Root redirect: `/` → `/dashboard` ([webapp/app/page.tsx](../webapp/app/page.ts
 | `/wealth` | `app/(app)/wealth/page.tsx` | `WealthRoute` | `TabWealth` |
 | `/cpf` | `app/(app)/cpf/page.tsx` | `CpfRoute` | `TabCPF` |
 | `/debt` | `app/(app)/debt/page.tsx` | `DebtRoute` | `TabDebt` |
+| `/insurance` | `app/(app)/insurance/page.tsx` | `InsuranceRoute` | `TabInsurance` |
 | `/me` | `app/(app)/me/page.tsx` | `MeRoute` | `TabMe` |
 
 Route wrappers: [webapp/components/app/pages/](../webapp/components/app/pages/).  

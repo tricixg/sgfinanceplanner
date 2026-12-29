@@ -108,6 +108,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 107 | `107_savings_goal_archive.sql` | `savings_goals.archived_on`: date a goal was archived (null = active); archived goals keep their history |
 | 108 | `108_miles_dbs_pooled_conversion.sql` | `miles_convert` accepts `dbs`: Woman's World and Altitude points make up 5,000-point blocks together, soonest-expiring first, for one fee |
 | 109 | `109_miles_conversion_fee_expense.sql` | `miles_activity.fee_expense_id`; `miles_convert_with_fee` logs a conversion and its fee expense (with the card ledger row) in one transaction; `miles_undo_activity` removes that expense too |
+| 110 | `110_insurance_policy_details.sql` | `insurance_policies`: policy number, type, dates, billing frequency and amount, known price change, `instalment_loan_id` (card plan paying the premium) and `benefits` |
 
 ---
 
@@ -227,7 +228,7 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | `portfolio_snapshots` | `total_value`, `recorded_at` | History |
 | `user_finance_profile` | salary, CPF, `date_of_birth` (067), `bto_planner` jsonb | Planning inputs |
 | `monthly_computed_lines` | `month`, `insurance`, `ilp`, `debt` (PK user + month) | Frozen computed lines of finished months (068). Current / future months always use live settings; a finished month with no row falls back to live settings |
-| `insurance_policies` | `monthly_premium`, `deduction_day` | Insurance |
+| `insurance_policies` | `monthly_premium` (what Budget counts), `premium_amount` + `frequency` (what is billed), `instalment_loan_id`, `benefits` jsonb | Insurance |
 | `ilp_policies` | premiums, funds json | ILP |
 
 ### Miles

@@ -343,11 +343,26 @@ See [07-credit-cards-and-statements.md](./07-credit-cards-and-statements.md).
 
 ---
 
+### Insurance (`/insurance`)
+
+**Purpose:** Non-ILP policies: cover, premiums, renewals. ILPs stay on `/wealth`.
+
+| Layer | Location |
+|-------|----------|
+| UI | [webapp/components/tabs/TabInsurance.tsx](../webapp/components/tabs/TabInsurance.tsx), [webapp/components/insurance/](../webapp/components/insurance/) |
+| APIs | `/api/profile` (`insurancePolicies`, `deletedInsuranceIds`) |
+| lib | [webapp/lib/insurance/](../webapp/lib/insurance/) |
+| Tables | `insurance_policies` (details added in 110) |
+
+`monthly_premium` is what Budget, projections, FIRE and Telegram count. `withBudgetPremium` sets it on save: the bill spread per month, or 0 when the policy has ended or `instalment_loan_id` names the card plan paying it (already counted as a loan). Recurring and the calendar use `insurancePremiumDue`, which bills a non-monthly premium in full in its due month.
+
+---
+
 ## Configuration
 
 ### ME (`/me`)
 
-**Purpose:** Salary, insurance (non-ILP), partner invites.
+**Purpose:** Salary, partner invites.
 
 | Layer | Location |
 |-------|----------|

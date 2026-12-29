@@ -1,3 +1,4 @@
+import { currentCategoryLabel } from "@/lib/finance/insurance";
 import { isPaymentChannel } from "@/lib/expenses/payment-channel";
 import {
   DEFAULT_EXPENSE_ENTRY_SOURCE,
@@ -99,7 +100,7 @@ export function mapExpense(row: Record<string, unknown>): Expense {
     id: String(row.id),
     userId: String(row.user_id),
     amount: Number(row.amount ?? 0),
-    category: String(row.category ?? ""),
+    category: currentCategoryLabel(String(row.category ?? "")),
     budgetLineId: row.budget_line_id ? String(row.budget_line_id) : null,
     entrySource:
       parseExpenseEntrySource(row.entry_source) ?? DEFAULT_EXPENSE_ENTRY_SOURCE,

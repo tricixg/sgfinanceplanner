@@ -1,3 +1,4 @@
+import { storedCategoryLabels } from "@/lib/finance/insurance";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import {
@@ -117,7 +118,7 @@ export async function listExpensesForTransactions(
   if (opts.category === UNCATEGORIZED_CATEGORY_FILTER) {
     query = query.eq("category", "");
   } else if (opts.category) {
-    query = query.eq("category", opts.category);
+    query = query.in("category", storedCategoryLabels(opts.category));
   }
   if (opts.dateFrom) query = query.gte("spent_at", opts.dateFrom);
   if (opts.dateTo) query = query.lte("spent_at", opts.dateTo);
@@ -192,7 +193,7 @@ export async function sumExpenseAmountsForTransactions(
     if (opts.category === UNCATEGORIZED_CATEGORY_FILTER) {
       query = query.eq("category", "");
     } else if (opts.category) {
-      query = query.eq("category", opts.category);
+      query = query.in("category", storedCategoryLabels(opts.category));
     }
     if (opts.dateFrom) query = query.gte("spent_at", opts.dateFrom);
     if (opts.dateTo) query = query.lte("spent_at", opts.dateTo);

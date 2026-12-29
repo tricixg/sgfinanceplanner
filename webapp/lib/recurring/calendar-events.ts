@@ -1,5 +1,6 @@
 import type { CalendarEvent } from "@/lib/finance/calendar";
 import { clampDay } from "@/lib/finance/helpers";
+import { insuranceDueDay, insurancePremiumDue } from "@/lib/insurance/policy";
 import { isLoanActiveInMonth } from "@/lib/recurring/status";
 import type {
   DashboardState,
@@ -37,9 +38,8 @@ export function getRecurringCalendarEvents(
   }
 
   for (const p of S.insurancePolicies) {
-    if (p.monthlyPremium <= 0) continue;
     const label = p.name || p.insurer || "Insurance";
-    push(p.deductionDay, `${label} — premium`, p.monthlyPremium);
+    push(insuranceDueDay(p), `${label} — premium`, insurancePremiumDue(p, viewYm));
   }
 
   for (const p of S.ilpPolicies) {

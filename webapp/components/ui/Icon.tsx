@@ -138,6 +138,12 @@ const PATHS = {
       <path d="m9.5 12 2 2 3.5-4" />
     </>
   ),
+  umbrella: (
+    <>
+      <path d="M3.5 12.5a8.5 8.5 0 0 1 17 0z" />
+      <path d="M12 2.5V4M12 12.5v6a2 2 0 0 0 4 0" />
+    </>
+  ),
   coins: (
     <>
       <ellipse cx="10" cy="8" rx="5.5" ry="3" />

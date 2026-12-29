@@ -41,7 +41,7 @@ On **Budget**, you define lines such as rent, groceries, or “Living & variable
 
 Some amounts on **Budget** come automatically from elsewhere:
 
-- **Loans** and **insurance** you set under **Debts & Loans** and **ME**
+- **Loans** and **insurance** you set under **Debts & Loans** and **Insurance**
 - **Subscriptions** you define on **Recurring**
 
 ### Transaction history
@@ -56,7 +56,7 @@ It’s the best place to search, edit, or delete a specific entry — not the on
 
 ## Suggested first-time setup
 
-1. **ME** — Enter salary and salary credit day; add insurance policies if you track them here.
+1. **ME** — Enter salary and salary credit day. Add policies on **Insurance** if you track them.
 2. **Cash Accounts** — Add your bank accounts and current balances.
 3. **Credit Cards** — Add your cards (statement day and payment due day matter for cycles).
 4. **Debts & Loans** — Add instalment plans or other loans.

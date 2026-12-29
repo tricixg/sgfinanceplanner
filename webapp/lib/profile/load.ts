@@ -1,3 +1,4 @@
+import { insuranceDetailsFromRow, insuranceDetailsToRow } from "@/lib/insurance/mappers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { saveList } from "@/lib/sync/save-list";
 import type {
@@ -257,6 +258,7 @@ export async function loadInsurancePolicies(
     defaultFinancialAccountId: row.default_financial_account_id
       ? String(row.default_financial_account_id)
       : undefined,
+    ...insuranceDetailsFromRow(row),
   }));
 }
 
@@ -279,6 +281,7 @@ export async function saveInsurancePolicies(
       deduction_day: p.deductionDay ?? null,
       default_financial_account_id: p.defaultFinancialAccountId ?? null,
       sort_order: i,
+      ...insuranceDetailsToRow(p),
     }),
   });
   return loadInsurancePolicies(supabase, userId);

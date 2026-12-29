@@ -1,6 +1,7 @@
 import type { AutoCategory } from "@/lib/expenses/auto-category-ids";
 import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { Expense } from "@/lib/savings/types";
+import { insuranceDueDay, insurancePremiumDue } from "@/lib/insurance/policy";
 import { prefillSpentAt } from "@/lib/recurring/prefill";
 import {
   findPaymentForSource,
@@ -106,14 +107,15 @@ export function buildRecurringRows(
   }
 
   for (const p of insurance) {
-    if (!p.id || p.monthlyPremium <= 0) continue;
+    const premium = insurancePremiumDue(p, ym);
+    if (!p.id || premium <= 0) continue;
     rows.push(
       rowFromSource(
         "insurance",
         p.id,
         p.name || p.insurer || "Insurance",
-        p.monthlyPremium,
-        p.deductionDay,
+        premium,
+        insuranceDueDay(p),
         p.defaultFinancialAccountId,
         ym,
         expenses,

@@ -116,16 +116,52 @@ export type IlpPolicy = {
   defaultFinancialAccountId?: string;
 };
 
-/** Non-ILP insurance (term, PA, CI, etc.) — premiums flow to Budget & Savings. */
+export type InsuranceFrequency = "monthly" | "quarterly" | "half_yearly" | "yearly";
+export type InsurancePolicyType = "term" | "critical" | "accident" | "health" | "life" | "other";
+export type InsuranceBenefitKind =
+  | "death"
+  | "disability"
+  | "critical"
+  | "accident"
+  | "medical"
+  | "other";
+export type InsuranceBenefit = { kind: InsuranceBenefitKind; label: string; amount: number };
+
+/**
+ * Non-ILP insurance (term, PA, CI, etc.) — premiums flow to Budget & Savings.
+ * The optional policy details (migration 110) are `null` when cleared. `undefined` means the
+ * sender does not know the field (an old tab), and the save leaves it untouched.
+ */
 export type InsurancePolicy = {
   id?: string;
   name: string;
   insurer: string;
+  /**
+   * What Budget counts each month: the premium spread over its billing period, or 0 when the
+   * policy has ended or its premium is paid through an instalment plan under Debts & Loans.
+   * Set by `withBudgetPremium`.
+   */
   monthlyPremium: number;
   notes: string;
   /** Day of month (1–31) when premium is typically charged. */
   deductionDay?: number;
   defaultFinancialAccountId?: string;
+  policyNo?: string;
+  policyType?: InsurancePolicyType;
+  ended?: boolean;
+  /** YYYY-MM-DD; non-monthly premiums fall due counting from here. */
+  startDate?: string | null;
+  endDate?: string | null;
+  premiumEndDate?: string | null;
+  frequency?: InsuranceFrequency;
+  /** Amount billed each time. Null on policies saved before the details existed. */
+  premiumAmount?: number | null;
+  /** Known future price, e.g. when an introductory discount ends. */
+  premiumChangeOn?: string | null;
+  premiumChangeAmount?: number | null;
+  /** Loan.id of the card instalment plan that is paying this premium. */
+  instalmentLoanId?: string | null;
+  benefits?: InsuranceBenefit[];
 };
 
 export type RecurringSubscription = {

@@ -103,7 +103,7 @@ Alternatively, ensure **ME** has salary set for planning views; actual cash stil
 2. **Edit** budget lines if needed: category name, amount, type (fixed / spend / save / invest).
 3. Save.
 
-Loan and insurance totals may pull from **Debts & Loans** and **ME** automatically. Check **Expenses** later to see actual vs plan.
+Loan and insurance totals may pull from **Debts & Loans** and **Insurance** automatically. Check **Expenses** later to see actual vs plan.
 
 ---
 
