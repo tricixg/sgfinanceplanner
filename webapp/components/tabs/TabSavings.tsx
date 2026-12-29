@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
+import { Tip } from "@/components/ui/Tip";
 import { useEffect, useState } from "react";
 import { deriveClientRequestId } from "@/lib/api/client-request-id";
 import type { DashboardState } from "@/lib/types";
@@ -131,6 +133,16 @@ export function TabSavings({
   const archiveDisabled =
     savingGoals || savingPools || editingPools || editingPersonalGoals || editingSharedGoals;
 
+  const startPersonalGoalsEdit = () => {
+    setGoals(savings.goals);
+    setEditingPersonalGoals(true);
+  };
+
+  const startSharedGoalsEdit = () => {
+    setGoals(savings.goals);
+    setEditingSharedGoals(true);
+  };
+
   /** Archive or restore one goal straight away (outside Edit). */
   const setGoalArchived = async (goal: SavingsGoal, archived: boolean) => {
     setSavingGoals(true);
@@ -158,12 +170,11 @@ export function TabSavings({
 
   return (
     <section className="panel on">
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         <b>Personal cash</b> is on the Cash Accounts tab. Click a shared pool to record transactions.
         Goals below are progress stats — use Edit to change targets and timelines.
         Archive a goal once it&rsquo;s done: its history is kept.
-      </div>
+      </Tip>
       {savings.paired ? (
         <>
           <div className="section-head">
@@ -327,10 +338,7 @@ export function TabSavings({
           <button
             type="button"
             className="btn ghost sm"
-            onClick={() => {
-              setGoals(savings.goals);
-              setEditingPersonalGoals(true);
-            }}
+            onClick={startPersonalGoalsEdit}
           >
             Edit
           </button>
@@ -338,6 +346,7 @@ export function TabSavings({
       </div>
       <GoalsSection
         editing={editingPersonalGoals}
+        onEdit={startPersonalGoalsEdit}
         goals={personalGoals}
         archivedGoals={allPersonalGoals.filter((g) => g.archivedOn)}
         archiveDisabled={archiveDisabled}
@@ -370,10 +379,7 @@ export function TabSavings({
               <button
                 type="button"
                 className="btn ghost sm"
-                onClick={() => {
-                  setGoals(savings.goals);
-                  setEditingSharedGoals(true);
-                }}
+                onClick={startSharedGoalsEdit}
               >
                 Edit
               </button>
@@ -381,6 +387,7 @@ export function TabSavings({
           </div>
           <GoalsSection
             editing={editingSharedGoals}
+            onEdit={startSharedGoalsEdit}
             goals={sharedGoals}
             archivedGoals={allSharedGoals.filter((g) => g.archivedOn)}
             archiveDisabled={archiveDisabled}
@@ -484,6 +491,7 @@ function GoalsSection({
   archivedGoals,
   archiveDisabled,
   onSetArchived,
+  onEdit,
   allGoals,
   setGoals,
   scope,
@@ -501,6 +509,7 @@ function GoalsSection({
   archiveDisabled: boolean;
   /** Saves straight away; while editing, archiving is part of the draft instead. */
   onSetArchived: (goal: SavingsGoal, archived: boolean) => void;
+  onEdit: () => void;
   allGoals: SavingsGoal[];
   setGoals: (g: SavingsGoal[]) => void;
   scope: "individual" | "shared";
@@ -771,11 +780,17 @@ function GoalsSection({
           </button>
         </>
       ) : goals.length === 0 ? (
-        <p className="note">
-          {archivedGoals.length > 0
-            ? "No active goals. Click Edit to add one."
-            : "No goals yet. Click Edit to add one."}
-        </p>
+        <EmptyState
+          emoji="🎯"
+          title={archivedGoals.length > 0 ? "No active goals" : "No goals yet"}
+          action={
+            <button type="button" className="btn sm" onClick={onEdit}>
+              Add a goal
+            </button>
+          }
+        >
+          Saving for a trip, a flat or a rainy day? Set a target and track how close you are.
+        </EmptyState>
       ) : (
         <div className="table-scroll">
           <table className="goals-table">
@@ -814,7 +829,9 @@ function GoalsSection({
                       {goalReached(g) ? (
                         <>
                           {" "}
-                          <span className="status-pill good">Reached</span>{" "}
+                          <span className="status-pill good">
+                            <span aria-hidden="true">🎉</span> Reached
+                          </span>{" "}
                           <button
                             type="button"
                             className="btn ghost sm"

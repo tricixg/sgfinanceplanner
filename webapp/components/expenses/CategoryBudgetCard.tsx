@@ -1,5 +1,7 @@
 "use client";
 
+import { budgetCue } from "@/lib/ui/emoji";
+import { CategoryName } from "@/components/ui/CategoryName";
 import { useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { CategoryBudgetSummary } from "@/lib/expenses/budget-summary";
@@ -66,6 +68,7 @@ export function CategoryBudgetCard({
   const [adding, setAdding] = useState(false);
 
   const over = category.allocated > 0 && category.spent > category.allocated;
+  const cue = budgetCue(category.spent, category.allocated, category.lineType);
   const pct = progressPct(category.spent, category.allocated);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -122,10 +125,17 @@ export function CategoryBudgetCard({
     <div className={`card category-budget-card ${compact ? "category-budget-card--compact" : ""}`}>
       <div className="category-budget-head">
         <div>
-          <h3 className="category-budget-title">{category.category || "Unnamed"}</h3>
+          <h3 className="category-budget-title">
+            <CategoryName name={category.category || "Unnamed"} />
+          </h3>
           <span className={`tag ${category.lineType === "fixed" ? "t-soon" : "t-ok"}`}>
             {category.lineType}
           </span>
+          {cue ? (
+            <span className={`status-pill budget-cue ${cue.tone}`}>
+              <span aria-hidden="true">{cue.emoji}</span> {cue.label}
+            </span>
+          ) : null}
         </div>
         <div className="category-budget-stats">
           <span>

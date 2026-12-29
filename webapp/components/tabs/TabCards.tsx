@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/ui/Tip";
 import { useEffect, useMemo, useState } from "react";
 import type { CreditCard, DashboardState } from "@/lib/types";
 import type { OtherLoan } from "@/lib/other-loans/types";
@@ -388,12 +389,11 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
           Statement balances below may be missing. Nothing has been changed.
         </LoadErrorCallout>
       ) : null}
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Pick cards from the Singapore catalog (indicative as of {CATALOG_AS_OF}).
         Enter statement amount and minimum due for each card, then record payment from a
         cash account. Unpaid balances after the due date carry forward with daily interest.
-      </div>
+      </Tip>
 
       <div className="grid g2" style={{ marginBottom: 16 }}>
         <div className="stat">
@@ -469,7 +469,11 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
           onAdd={addCard}
         />
       ) : (
-        <CardListSection cards={visibleCreditCards} />
+        <CardListSection
+          cards={visibleCreditCards}
+          onAdd={startEditing}
+          addDisabled={savingRow !== null || Boolean(cardsLoadError)}
+        />
       )}
 
       {statementsEnabled && (

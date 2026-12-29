@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_EMOJI } from "@/lib/ui/emoji";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { MobileTabBar } from "@/components/app/MobileTabBar";
@@ -69,6 +70,11 @@ export function AppShell({ children }: Props) {
         <main className="app-content">
           <header className="page-head">
             <h1 className="page-title" ref={titleRef}>
+              {activeTab ? (
+                <span className="page-emoji" aria-hidden="true">
+                  {PAGE_EMOJI[activeTab.id]}
+                </span>
+              ) : null}
               {title}
             </h1>
             {activeTab?.summary ? <p className="page-summary">{activeTab.summary}</p> : null}

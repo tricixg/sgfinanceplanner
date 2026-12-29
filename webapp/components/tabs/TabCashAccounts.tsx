@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { deriveClientRequestId } from "@/lib/api/client-request-id";
 import { useSubmitKey } from "@/hooks/useSubmitKey";
@@ -692,7 +693,22 @@ export function TabCashAccounts({
                 </button>
               </>
             ) : visibleAccounts.length === 0 ? (
-              <p className="note">No cash accounts yet. Click Edit to add one.</p>
+              <EmptyState
+                emoji="🏦"
+                title="No cash accounts yet"
+                action={
+                  <button
+                    type="button"
+                    className="btn sm"
+                    disabled={Boolean(accountsLoadError)}
+                    onClick={() => setEditingAccounts(true)}
+                  >
+                    Add an account
+                  </button>
+                }
+              >
+                Add your bank accounts, e-wallets or cash jars to see what you have in one place.
+              </EmptyState>
             ) : (
               <>
                 <div className="table-scroll">

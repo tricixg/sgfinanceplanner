@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/ui/Tip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DashboardState } from "@/lib/types";
 import type { SavingsSnapshot } from "@/lib/savings/types";
@@ -94,11 +95,10 @@ export function TabYear({ state: S, savings, openCycles }: Props) {
 
   return (
     <section className="panel on">
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Monthly invest contribution defaults from <b>Budget</b> (your investing
         categories). Change it here for what-if projections without changing your budget.
-      </div>
+      </Tip>
 
       <div className="ctrl">
         <label>

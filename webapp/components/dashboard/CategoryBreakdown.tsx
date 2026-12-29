@@ -1,5 +1,6 @@
 "use client";
 
+import { CategoryName } from "@/components/ui/CategoryName";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
@@ -38,7 +39,9 @@ function RowBody({ row, color, scale }: Pick<RowProps, "row" | "color" | "scale"
     <>
       <div className="rank-name">
         <span className="dot" style={{ background: color }} />
-        <span>{row.label}</span>
+        <span>
+          <CategoryName name={row.label} />
+        </span>
       </div>
       <div className="rank-val">
         {fmt(row.amount)}

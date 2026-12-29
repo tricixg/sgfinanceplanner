@@ -216,17 +216,51 @@ code {
   border: none;
   background: transparent;
   text-align: left;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+
+.sidebar-category-toggle:disabled {
   cursor: default;
 }
 
+.sidebar-category-toggle:disabled .sidebar-category-caret {
+  visibility: hidden;
+}
+
 .sidebar-category-caret {
-  display: none;
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+
+.sidebar-category-toggle[aria-expanded="false"] .sidebar-category-caret {
+  transform: rotate(-90deg);
+}
+
+.sidebar-search {
+  padding: 0 0 14px;
+}
+
+.sidebar-search input {
+  width: 100%;
+  font-size: 14px;
+}
+
+.sidebar-search-empty {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .sidebar-group-tabs {
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+.sidebar-group-tabs--collapsed {
+  display: none;
 }
 
 .sidebar-tab {
@@ -510,22 +544,7 @@ h1 {
   }
 
   .sidebar-category-toggle {
-    cursor: pointer;
     min-height: 36px;
-  }
-
-  .sidebar-category-caret {
-    display: inline-flex;
-    color: var(--muted);
-    transition: transform var(--dur) var(--ease);
-  }
-
-  .sidebar-category-toggle[aria-expanded="false"] .sidebar-category-caret {
-    transform: rotate(-90deg);
-  }
-
-  .sidebar-group-tabs--collapsed {
-    display: none;
   }
 
   .sidebar-tab {
@@ -2026,7 +2045,7 @@ footer {
   color: var(--ink);
 }
 
-.auth-label input {
+.pin-label.auth-label input {
   font-size: 16px;
   letter-spacing: normal;
   text-align: left;
@@ -3815,15 +3834,13 @@ footer {
 
   .section-head {
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
   }
   .section-head h2 {
     font-size: 18px;
     line-height: 1.25;
-    flex: 1 1 100%;
-  }
-  .section-head .btn {
-    width: 100%;
+    /* Shares the row with its button; wraps only when there isn't room. */
+    flex: 1 1 140px;
   }
 
   .poker-session-pl {
@@ -5150,6 +5167,10 @@ input[type="file"] {
   height: 28px;
   margin-bottom: 4px;
   opacity: 0.7;
+}
+.empty-emoji {
+  font-size: 32px;
+  line-height: 1.2;
 }
 .empty strong {
   color: var(--ink);
@@ -9319,4 +9340,79 @@ button.cash-plan-sign {
   .content-sort {
     min-height: 44px;
   }
+}
+
+/* ==========================================================================
+   Emoji accents, folded tips, month header
+   ========================================================================== */
+.page-emoji {
+  margin-right: 0.3em;
+  font-size: 0.85em;
+}
+.cat-emoji {
+  display: inline-block;
+  margin-right: 0.4em;
+}
+.tip {
+  margin: 0 0 14px;
+  border-radius: var(--r-sm);
+  background: var(--gold-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.tip > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.tip > summary::-webkit-details-marker {
+  display: none;
+}
+.tip > summary .icon {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+.tip[open] > summary .icon {
+  transform: rotate(180deg);
+}
+.tip-body {
+  padding: 0 14px 12px;
+}
+.month-nav {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.month-nav .month-stepper-label {
+  margin: 0;
+  font-size: 18px;
+}
+.dash-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dash-greeting p {
+  font-size: 15px;
+  font-weight: 500;
+}
+.dash-greeting .btn {
+  flex-shrink: 0;
+}
+.budget-cue {
+  margin-left: 6px;
+}
+/* The emoji takes the place of the pill's dot. */
+.budget-cue::before {
+  display: none;
 }

@@ -155,10 +155,12 @@ export function LoginClient() {
     <div className="wrap pin-screen">
       <div className="pin-card card auth-card">
         <div className="kicker">{appConfig.kicker}</div>
-        <h1 className="pin-title">Continue with email</h1>
+        <h1 className="pin-title">
+          Welcome <span aria-hidden="true">👋</span>
+        </h1>
         <p className="sub" style={{ marginBottom: 20 }}>
-          Enter your email to sign in with a magic link, or switch to a password on
-          the next screen if you have one set up.
+          Enter your email and we’ll send you a sign-in link. Have a password? You can
+          use it on the next screen.
         </p>
         <form onSubmit={handleEmailContinue}>
           <label className="pin-label auth-label">
@@ -179,7 +181,7 @@ export function LoginClient() {
               {formError}
             </p>
           ) : null}
-          <button type="submit" className="btn" disabled={!email.trim()}>
+          <button type="submit" className="btn block" disabled={!email.trim()}>
             Continue
           </button>
         </form>

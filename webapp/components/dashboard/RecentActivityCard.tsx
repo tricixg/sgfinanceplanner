@@ -56,7 +56,7 @@ export function RecentActivityCard() {
         <ErrorState message={error} onRetry={() => void load()} />
       ) : !items || items.length === 0 ? (
         <EmptyState
-          icon="list"
+          emoji="🌱"
           title="Nothing yet"
           action={
             <Link href="/expenses" className="link-more">
