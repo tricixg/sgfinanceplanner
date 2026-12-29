@@ -48,7 +48,7 @@ const CATEGORY_RULES: [RegExp, string][] = [
   [/\b(loan|debt|mortgage|instalment|installment|buy now pay later|bnpl)/i, "🏦"],
   [/\b(insurance|premium)/i, "☂️"],
   [/\b(ilp|invest|stock|etf)/i, "📈"],
-  [/\b(emergency|saving)/i, "🐷"],
+  [/\b(emergency|saving)/i, "🪙"],
   [/\b(tax|iras)\b/i, "🏛️"],
   [/\b(phone|mobile|telco|internet|broadband|communication)/i, "📱"],
   [/\b(subscription|netflix|spotify|streaming)/i, "📺"],

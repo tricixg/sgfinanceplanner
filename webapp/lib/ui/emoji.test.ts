@@ -15,7 +15,7 @@ describe("categoryEmoji", () => {
     ["Family allowance", "👪"],
     ["Living & variable spend", "🛍️"],
     ["Healthcare", "🩺"],
-    ["Emergency / cash savings", "🐷"],
+    ["Emergency / cash savings", "🪙"],
   ])("matches %s", (name, emoji) => {
     expect(categoryEmoji(name)).toBe(emoji);
   });
