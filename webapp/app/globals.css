@@ -1200,6 +1200,30 @@ tfoot td {
   gap: 6px 12px;
   padding: 6px 0;
 }
+.annual-fee {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.annual-fee:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.annual-fee-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.annual-fee-past {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.annual-fee form {
+  margin-top: 10px;
+}
 .reward-cap-foot {
   margin: 8px 0 24px;
 }
@@ -2639,6 +2663,10 @@ footer {
 .cal-event.recurring {
   background: rgba(90, 70, 120, 0.15);
   color: #5a4678;
+}
+.cal-event.annual_fee {
+  background: rgba(150, 60, 110, 0.14);
+  color: #8a3565;
 }
 
 .cal-upcoming-table {
@@ -6041,6 +6069,9 @@ details > summary {
 }
 .cal-upcoming-row--recurring td:first-child {
   box-shadow: inset 3px 0 0 #5a4678;
+}
+.cal-upcoming-row--annual_fee td:first-child {
+  box-shadow: inset 3px 0 0 #8a3565;
 }
 @media (max-width: 560px) {
   .cal-grid,

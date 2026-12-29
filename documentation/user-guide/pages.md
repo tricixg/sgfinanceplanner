@@ -46,7 +46,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 
 **You’ll see:**
 
-- Credit card **statement** and **payment due** dates
+- Credit card **statement**, **payment due** and **annual fee** dates
 - Recurring items (loans, insurance, subscriptions) on their deduction days
 - Amounts tied to statements where you’ve entered them
 
@@ -260,6 +260,7 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 - **Statements** — last closed cycle: statement amount you enter from the bank, **tracked** vs **untracked** spend, minimum due, pay / undo pay
 - **Card list** — rewards info and Singapore catalog advisor (“which card for this purchase?”)
 - **Reward caps** — how much bonus spend is left this cycle, and days left. Pick a **Payment type** when you add an expense paid by card; Apple Pay taps count as contactless
+- **Annual fees** — when each card’s yearly fee is due. Tap **Set up** to enter the fee and approval date, then **Record result** once it is waived, paid or you cancel the card. If Telegram is linked, you get a reminder 30 days before, and another when the statement it should be on is out
 
 **Typical use:**
 

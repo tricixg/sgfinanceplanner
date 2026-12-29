@@ -179,6 +179,18 @@ The **Reward caps** section on the Cards page shows spend against each card's bo
 - Amounts are what was charged: refunds and reimbursements don't reduce them. Imported card rows (no expense) count toward the minimum only.
 - To track another card, add `caps` to its catalog entry.
 
+## Annual fees (migration 112)
+
+The **Annual fees** section on the Cards page shows when each card's fee is due and what happened to it each year. Dates: [annual-fee.ts](../webapp/lib/cards/annual-fee.ts). Loading and saving: [annual-fees.ts](../webapp/lib/credit-cards/annual-fees.ts).
+
+- **Set up** per card: the fee (`credit_cards.annual_fee`, 0 = none), the approval date (`approved_on`) and whether that date is a guess. The form is prefilled from `annualFee` in the card catalog; a card the catalog lists at 0 needs no setting up. These are saved through their own route, so the whole-list card save never touches them.
+- **Due date** is each anniversary of the approval date. The first year is assumed free.
+- **Heads-up** is 30 days before. **Check** is 2 days after the first statement that closes on or after the anniversary. With no result 45 days after the check date, the fee becomes *Not recorded* and the next year's fee takes over.
+- **Result** (`card_annual_fees.status`): waived, paid or card cancelled. Cancelled stops that card for good; clear the result to start again. Rows are keyed by `cycle_no` (the anniversary), not the calendar year, so correcting an approval date keeps them.
+- A result is a record only. It doesn't add an expense or change a statement.
+- **This Month** shows each fee on its due date, unless it was waived.
+- **Telegram reminders** are sent by the [annual fee job](./09-development-guide.md#annual-fee-reminders).
+
 ## Card advisor (rewards)
 
 [webapp/lib/finance/card-rewards.ts](../webapp/lib/finance/card-rewards.ts) + [webapp/lib/cards/sg-card-catalog.ts](../webapp/lib/cards/sg-card-catalog.ts) — recommends card for spend category; does not write to DB.
