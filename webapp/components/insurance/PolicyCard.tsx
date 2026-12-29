@@ -8,6 +8,7 @@ import {
   policyAlerts,
   type PolicyAlert,
 } from "@/lib/insurance/policy";
+import type { PremiumsPaid } from "@/lib/insurance/premiums-paid";
 import type { InsurancePolicy, Loan } from "@/lib/types";
 
 export function formatYmd(ymd: string): string {
@@ -36,19 +37,31 @@ function alertText(a: PolicyAlert, hasPlan: boolean): string {
   }
 }
 
+function paidNote({ recordedCount, assumedCount, paidBefore }: PremiumsPaid): string {
+  const parts = [];
+  if (paidBefore !== null) parts.push(`${fmt2(paidBefore)} before the app`);
+  if (recordedCount) parts.push(`${recordedCount} recorded`);
+  if (assumedCount) parts.push(`${assumedCount} counted as paid`);
+  return parts.join(", ") || "None yet";
+}
+
 type Props = {
   policy: InsurancePolicy;
   loans: Loan[];
   today: string;
+  /** Undefined until loaded, and for a policy that isn't saved yet. */
+  paid?: PremiumsPaid;
   onEdit: () => void;
   editDisabled: boolean;
 };
 
-export function PolicyCard({ policy: p, loans, today, onEdit, editDisabled }: Props) {
+export function PolicyCard({ policy: p, loans, today, paid, onEdit, editDisabled }: Props) {
   const freq = FREQUENCIES[p.frequency ?? "monthly"];
   const loan = loans.find((l) => l.id === p.instalmentLoanId);
   const next = nextPremium(p, today);
   const alerts = policyAlerts(p, loans, today);
+  const missing = paid?.missing ?? [];
+  const needsCheck = alerts.length > 0 || missing.length > 0;
   const change = !p.ended && p.premiumChangeOn && p.premiumChangeOn > today ? p.premiumChangeOn : null;
 
   return (
@@ -62,8 +75,8 @@ export function PolicyCard({ policy: p, loans, today, onEdit, editDisabled }: Pr
               .join(" · ")}
           </p>
         </div>
-        <span className={`status-pill ${p.ended ? "neutral" : alerts.length ? "watch" : "good"}`}>
-          {p.ended ? "Ended" : alerts.length ? "Check" : "Active"}
+        <span className={`status-pill ${p.ended ? "neutral" : needsCheck ? "watch" : "good"}`}>
+          {p.ended ? "Ended" : needsCheck ? "Check" : "Active"}
         </span>
       </div>
 
@@ -72,6 +85,13 @@ export function PolicyCard({ policy: p, loans, today, onEdit, editDisabled }: Pr
           {alertText(a, Boolean(p.instalmentLoanId))}
         </p>
       ))}
+
+      {missing.length ? (
+        <p className="insurance-alert">
+          No payment recorded for {missing.slice(0, 3).map(formatYmd).join(", ")}
+          {missing.length > 3 ? ` and ${missing.length - 3} more` : ""}. If you paid, record it on Recurring.
+        </p>
+      ) : null}
 
       <div className="minirow">
         <span className="k">Premium</span>
@@ -85,6 +105,15 @@ export function PolicyCard({ policy: p, loans, today, onEdit, editDisabled }: Pr
           <span className="v">
             {fmt2(loan.monthly)}/mo{loan.end ? ` until ${formatMonthLabel(loan.end)}` : ""}
           </span>
+        </div>
+      ) : null}
+      {paid ? (
+        <div className="minirow">
+          <span className="k">
+            Paid so far
+            <span className="note insurance-benefit-label">{paidNote(paid)}</span>
+          </span>
+          <span className="v">{fmt2(paid.total)}</span>
         </div>
       ) : null}
       {next ? (

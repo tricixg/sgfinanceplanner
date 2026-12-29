@@ -1,4 +1,4 @@
-/** 110: insurance policy details. */
+/** 110 and 111: insurance policy details. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createTestDb, createUser, type TestDb } from "./test-db";
 
@@ -17,10 +17,12 @@ it("fills defaults for existing-style rows, checks values, and unlinks a deleted
     "insert into insurance_policies (user_id, name, monthly_premium) values ($1, 'Term', 50) returning *",
     [user]
   )) as Record<string, unknown>[];
-  expect(row).toMatchObject({ frequency: "monthly", policy_type: "other", ended: false, premium_amount: null, benefits: [] });
+  expect(row).toMatchObject({ frequency: "monthly", policy_type: "other", ended: false, premium_amount: null, paid_before_amount: null, benefits: [] });
 
   await expect(run("update insurance_policies set frequency = 'weekly' where id = $1", [row.id])).rejects.toThrow(/frequency_check/);
   await expect(run("update insurance_policies set premium_amount = -1 where id = $1", [row.id])).rejects.toThrow(/nonneg/);
+
+  await expect(run("update insurance_policies set paid_before_amount = -1 where id = $1", [row.id])).rejects.toThrow(/nonneg/);
 
   const [loan] = (await run(
     "insert into loans (user_id, name, monthly) values ($1, 'Plan', 100) returning id",

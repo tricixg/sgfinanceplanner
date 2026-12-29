@@ -303,7 +303,8 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 
 - The monthly amount Budget counts, total premiums a year, and the next premium
 - Cover for death, disability, critical illness and accident. Don't add these up: one policy can pay several from the same sum
-- A card per policy, with a **Check** label when something needs doing (a yearly premium due within 60 days, a finished instalment plan, a price change)
+- **Paid so far** — payments you recorded, plus every due date before you added the policy, counted as paid at the current premium. If you paid a different amount back then, enter it as *Paid before using this app*
+- A card per policy, with a **Check** label when something needs doing (a payment not recorded, a yearly premium due within 60 days, a finished instalment plan, a price change)
 
 **Yearly premium split into card instalments (e.g. a PPP):** add the plan under **Debts & Loans**, then pick it under *Paid through an instalment plan?* on the policy. Budget counts the instalments and not the premium, so it isn't counted twice. Link the new plan after each renewal.
 

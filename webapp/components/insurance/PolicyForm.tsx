@@ -151,6 +151,19 @@ export function PolicyForm({ policy, loans, saving, onSave, onCancel, onDelete }
             onChange={(v) => patch({ premiumChangeAmount: v || null })}
           />
         </label>
+        <label>
+          Paid before using this app
+          <input
+            type="number"
+            min={0}
+            step={0.01}
+            placeholder="Worked out from due dates"
+            value={p.paidBeforeAmount ?? ""}
+            onChange={(e) =>
+              patch({ paidBeforeAmount: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) })
+            }
+          />
+        </label>
         <div className="full">
           <RecurringScheduleFields
             deductionDay={p.deductionDay}

@@ -6,6 +6,7 @@ import { AppDataContext } from "@/contexts/app-data-contexts";
 import { PolicyCard, formatYmd } from "@/components/insurance/PolicyCard";
 import { PolicyForm } from "@/components/insurance/PolicyForm";
 import { useDomainLoadError } from "@/hooks/useDomainLoadError";
+import { usePremiumsPaid } from "@/hooks/usePremiumsPaid";
 import { computedInsuranceMonthly, defaultInsurancePolicy } from "@/lib/finance/insurance";
 import { fmt, fmt2 } from "@/lib/finance/helpers";
 import {
@@ -31,6 +32,7 @@ const COVER_TILES = ["death", "disability", "critical", "accident"] as const;
 export function TabInsurance({ state: S, setState }: Props) {
   const appData = useContext(AppDataContext);
   const loadError = Boolean(useDomainLoadError("profile").error);
+  const { paid, error: paidError } = usePremiumsPaid();
   const [editing, setEditing] = useState<Editing>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -42,6 +44,7 @@ export function TabInsurance({ state: S, setState }: Props) {
     .map((p) => ({ name: p.name, due: nextPremium(p, today) }))
     .filter((x) => x.due)
     .sort((a, b) => a.due!.date.localeCompare(b.due!.date))[0];
+  const paidTotal = paid ? policies.reduce((s, p) => s + (paid[p.id ?? ""]?.total ?? 0), 0) : null;
   const ilpMonthly = S.ilpPolicies.reduce((s, p) => s + p.monthlyPremium, 0);
 
   const save = async (list: InsurancePolicy[], deletedId?: string) => {
@@ -109,7 +112,7 @@ export function TabInsurance({ state: S, setState }: Props) {
 
   return (
     <section className="panel on insurance-page">
-      <div className="grid g3">
+      <div className="grid g4">
         <div className="stat accent">
           <div className="lbl">In Budget / month</div>
           <div className="val">{fmt2(computedInsuranceMonthly(S))}</div>
@@ -119,6 +122,13 @@ export function TabInsurance({ state: S, setState }: Props) {
           <div className="lbl">Premiums / year</div>
           <div className="val">{fmt2(policies.reduce((s, p) => s + yearlyPremium(p), 0))}</div>
           <div className="note">All active policies, however they are paid</div>
+        </div>
+        <div className="stat">
+          <div className="lbl">Paid so far</div>
+          <div className="val">{paidTotal === null ? "—" : fmt2(paidTotal)}</div>
+          <div className="note">
+            {paidError ? "Couldn't load payments. Refresh to try again." : "Since each policy started, without ILPs"}
+          </div>
         </div>
         <div className="stat">
           <div className="lbl">Next premium</div>
@@ -172,6 +182,7 @@ export function TabInsurance({ state: S, setState }: Props) {
               policy={p}
               loans={S.loans}
               today={today}
+              paid={paid?.[p.id ?? ""]}
               editDisabled={loadError || editing !== null}
               onEdit={() => open(i)}
             />

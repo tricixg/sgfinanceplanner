@@ -87,7 +87,7 @@ export function insurancePremiumDue(p: InsurancePolicy, ym: string): number {
   return p.premiumEndDate && due > p.premiumEndDate ? 0 : premiumOn(p, due);
 }
 
-function dueYmd(p: InsurancePolicy, ym: string): string {
+export function dueYmd(p: InsurancePolicy, ym: string): string {
   const [y, m] = ym.split("-").map(Number);
   return `${ym}-${String(clampDay(y, m - 1, insuranceDueDay(p) ?? 1)).padStart(2, "0")}`;
 }

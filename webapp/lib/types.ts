@@ -159,6 +159,8 @@ export type InsurancePolicy = {
   /** Known future price, e.g. when an introductory discount ends. */
   premiumChangeOn?: string | null;
   premiumChangeAmount?: number | null;
+  /** Total paid before the policy was added to the app; null works it out from the due dates. */
+  paidBeforeAmount?: number | null;
   /** Loan.id of the card instalment plan that is paying this premium. */
   instalmentLoanId?: string | null;
   benefits?: InsuranceBenefit[];

@@ -15,7 +15,7 @@ function cleanBenefits(raw: unknown): InsuranceBenefit[] {
   });
 }
 
-/** Policy details (migration 110) from an insurance_policies row. */
+/** Policy details (migrations 110 and 111) from an insurance_policies row. */
 export function insuranceDetailsFromRow(row: Record<string, unknown>): Partial<InsurancePolicy> {
   return {
     policyNo: String(row.policy_no ?? ""),
@@ -28,6 +28,7 @@ export function insuranceDetailsFromRow(row: Record<string, unknown>): Partial<I
     premiumAmount: amount(row.premium_amount),
     premiumChangeOn: date(row.premium_change_on),
     premiumChangeAmount: amount(row.premium_change_amount),
+    paidBeforeAmount: amount(row.paid_before_amount),
     instalmentLoanId: row.instalment_loan_id ? String(row.instalment_loan_id) : null,
     benefits: cleanBenefits(row.benefits),
   };
@@ -49,6 +50,7 @@ export function insuranceDetailsToRow(p: InsurancePolicy): Record<string, unknow
     premium_amount: p.premiumAmount,
     premium_change_on: p.premiumChangeOn === undefined ? undefined : p.premiumChangeOn || null,
     premium_change_amount: p.premiumChangeAmount,
+    paid_before_amount: p.paidBeforeAmount,
     instalment_loan_id: p.instalmentLoanId === undefined ? undefined : p.instalmentLoanId || null,
     benefits: p.benefits === undefined ? undefined : cleanBenefits(p.benefits),
   };

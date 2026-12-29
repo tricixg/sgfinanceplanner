@@ -64,6 +64,7 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | PUT | `/api/state` | same | Prefs only after migration |
 | GET | `/api/summary` | `app/api/summary/route.ts` | Profile, cards, holdings, savings totals |
 | GET | `/api/profile` | `app/api/profile/route.ts` | `lib/profile/load` |
+| GET | `/api/insurance/payments` | `app/api/insurance/payments/route.ts` | Premiums paid so far per insurance / ILP policy id |
 | PATCH | `/api/profile` | same | Profile + insurance + ILP policies |
 
 ### Household & partner
