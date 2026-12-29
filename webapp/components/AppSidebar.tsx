@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { useHiddenPages } from "@/contexts/HiddenPagesContext";
+import { splitHiddenPages } from "@/lib/app/hidden-pages";
 import { appConfig } from "@/lib/config";
 import { HOME_HREF, NAV_GROUPS, searchNav } from "@/lib/nav-config";
 
@@ -12,6 +14,7 @@ type Props = {
   onClose: () => void;
 };
 
+const HIDDEN_CATEGORY = "Hidden pages";
 const COLLAPSED_STORAGE_KEY = "nav:collapsed";
 
 function readCollapsed(): Record<string, boolean> {
@@ -40,7 +43,13 @@ export function AppSidebar({ open, onClose }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const searching = query.trim() !== "";
-  const groups = searching ? searchNav(query) : NAV_GROUPS;
+  const { hidden } = useHiddenPages();
+  // Hidden pages leave the menu but stay findable: a search lists them last, marked Hidden.
+  const { shown, hiddenTabs } = splitHiddenPages(searching ? searchNav(query) : NAV_GROUPS, hidden);
+  const groups =
+    searching && hiddenTabs.length > 0
+      ? [...shown, { category: HIDDEN_CATEGORY, tabs: hiddenTabs }]
+      : shown;
   const [collapsedByCategory, setCollapsedByCategory] = useState<Record<string, boolean>>({});
 
   const isActive = (href: string) =>
@@ -174,6 +183,9 @@ export function AppSidebar({ open, onClose }: Props) {
                       >
                         <Icon name={t.icon} />
                         <span>{t.label}</span>
+                        {group.category === HIDDEN_CATEGORY ? (
+                          <span className="sidebar-tab-hidden">Hidden</span>
+                        ) : null}
                       </Link>
                     );
                   })}

@@ -9,6 +9,7 @@ import { CashflowTrendChart } from "@/components/dashboard/CashflowTrendChart";
 import { BudgetCard } from "@/components/dashboard/BudgetCard";
 import { RecentActivityCard } from "@/components/dashboard/RecentActivityCard";
 import { CategoryBreakdown } from "@/components/dashboard/CategoryBreakdown";
+import { useHiddenPages } from "@/contexts/HiddenPagesContext";
 import { FirePlannerCard } from "@/components/dashboard/FirePlannerCard";
 import { MonthStepper } from "@/components/dashboard/MonthStepper";
 import { CardHeader } from "@/components/ui/CardHeader";
@@ -62,6 +63,7 @@ export function DashboardPage({ enabled }: Props) {
   const searchParams = useSearchParams();
 
   const { state: profile } = useAppData();
+  const { isHidden } = useHiddenPages();
   // Fixed for the life of the page so every derived period uses the same "today".
   const [todayYmd] = useState(() => sgtTodayYmd());
   const [greeting] = useState(() => greetingForHour(Number(sgtParts().hour)));
@@ -413,7 +415,7 @@ export function DashboardPage({ enabled }: Props) {
             </div>
 
             {/* 4 — The long view. */}
-            <FirePlannerCard stored={profile.prefs?.firePlanner} />
+            {isHidden("fire") ? null : <FirePlannerCard stored={profile.prefs?.firePlanner} />}
           </div>
         </>
       )}

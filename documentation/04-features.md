@@ -364,13 +364,15 @@ Recurring and the calendar use `insurancePremiumDue`, which bills a non-monthly 
 
 ### ME (`/me`)
 
-**Purpose:** Salary, partner invites.
+**Purpose:** Salary, partner invites, and which optional pages show in the menu.
 
 | Layer | Location |
 |-------|----------|
 | UI | [webapp/components/tabs/TabMe.tsx](../webapp/components/tabs/TabMe.tsx) |
-| APIs | `/api/profile`, `/api/household`, `/api/partner/*`, `/api/state` |
+| APIs | `/api/profile`, `/api/household`, `/api/partner/*`, `/api/state` (PATCH, `prefs.hiddenPages`) |
 | lib | [webapp/lib/profile/load.ts](../webapp/lib/profile/load.ts), [webapp/lib/household/](../webapp/lib/household/) |
+
+**Customise your app** ([CustomiseAppCard.tsx](../webapp/components/me/CustomiseAppCard.tsx)) takes optional pages out of the menu. The list of optional pages is `OPTIONAL_PAGES` in [hidden-pages.ts](../webapp/lib/app/hidden-pages.ts); to make another page optional, add it there. [HiddenPagesContext.tsx](../webapp/contexts/HiddenPagesContext.tsx) saves the choices in `dashboard_state.data.prefs.hiddenPages`, with a copy in `localStorage` so the menu is right from the first paint. A hidden page keeps its data and still opens by link or menu search, with a notice offering to show it again. Hiding FIRE Planner also removes its Dashboard card.
 
 ---
 

@@ -308,6 +308,8 @@ export type DashboardPrefs = {
   firePlanner?: Record<string, unknown>;
   /** This Month Cashflow lists — see lib/cash-plan/plan.ts. */
   cashPlan?: Record<string, unknown>;
+  /** Pages taken out of the menu — see lib/app/hidden-pages.ts. */
+  hiddenPages?: string[];
 };
 
 export type DashboardState = {

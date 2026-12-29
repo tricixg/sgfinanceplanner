@@ -336,6 +336,7 @@ ILPs stay on **Investment**.
 **You’ll see:**
 
 - Salary, commission, salary credit day
+- **Customise your app** — switches to hide pages you don’t use (FIRE Planner, BTO Planner, Miles Tracker, Poker tracker, Benefits, On-call tracker, Content). Changes save straight away and follow you to your other devices. Nothing is deleted: your data still counts wherever it’s used, and **Find a page** still finds a hidden page
 - **Partner** — invite by email to share household savings
 - Sign out
 

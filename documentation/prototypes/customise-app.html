@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customise your app prototype</title>
+<meta name="claude:search" content="Interactive prototype of a Customise section on the Me page of a personal finance planner. Flip switches to hide optional pages such as Poker tracker or BTO Planner and watch the side menu update, with undo, search and a dashboard preview. Cream and green app mock-up with desktop and phone views.">
+<style>
+/* Tokens mirror webapp/app/globals.css. The app is light only, so this is too. */
+:root{--ink:#11201a;--paper:#f4f1e8;--card:#fffdf6;--moss:#2f5d3a;--sand:#d8cfb4;--rust:#b5482e;--gold:#c08a2e;--line:#dcd4bd;--muted:#6f6853;
+--gold-soft:#fbf6e8;--line-soft:rgba(220,212,189,.6);--fill:rgba(17,32,26,.05);--fill-strong:rgba(17,32,26,.09);--accent-soft:rgba(47,93,58,.11);
+--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+--shadow-1:0 1px 2px rgba(17,32,26,.04),0 2px 10px rgba(17,32,26,.035);--shadow-3:0 12px 32px rgba(17,32,26,.14),0 32px 72px rgba(17,32,26,.16);--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+[hidden]{display:none!important}
+body{color-scheme:light;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--ink);color:var(--ink);font:15px/1.45 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--moss)}
+:focus-visible{outline:2px solid var(--moss);outline-offset:2px;border-radius:6px}
+.icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* Prototype strip: not part of the app */
+.strip{flex:none;display:flex;align-items:center;gap:6px;padding:4px 14px;color:var(--paper);font-size:13px}
+.strip p{flex:1}
+.strip button{min-height:44px;padding:0 12px;border:0;background:none;color:var(--paper);font-weight:600;border-radius:10px}
+.strip button[aria-pressed=true]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+.strip :focus-visible{outline-color:var(--paper);outline-offset:-4px}
+@media(max-width:940px){.view{display:none}}
+
+/* App frame: its own width decides the layout, as the viewport does in the app */
+.stage{flex:1;min-height:0;display:flex;justify-content:center}
+.frame{container-type:inline-size;position:relative;width:100%;height:100%;background:var(--paper);overflow:hidden}
+.phone .stage{padding:6px 0 18px}
+.phone .frame{width:390px;max-height:844px;margin-block:auto;border-radius:34px}
+.app{position:relative;height:100%;display:grid;grid-template-columns:256px minmax(0,1fr)}
+.side{height:100%;overflow-y:auto;padding:22px 12px 24px;border-right:1px solid var(--line-soft);background:color-mix(in srgb,var(--sand) 16%,var(--paper));scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.brand{padding:2px 12px 16px}
+.brand small{color:var(--rust);font-size:12px;font-weight:600}
+.brand b{display:block;font:600 20px/1.15 var(--display);letter-spacing:-.015em;margin-top:3px}
+input[type=search]{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px;margin-bottom:14px}
+.grp{margin-bottom:14px}
+.grp h2{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 12px}
+.tab{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:7px 12px;border:0;border-radius:10px;background:none;text-align:left;font-size:14px;font-weight:500;line-height:1.25;transition:background .18s var(--ease)}
+.tab .icon{color:var(--muted)}
+.tab:hover{background:var(--fill)}
+.tab.on{background:var(--accent-soft);color:var(--moss);font-weight:600}
+.tab.on .icon{color:var(--moss)}
+.tab span{flex:1}
+.tab em{font-style:normal;font-size:12px;color:var(--muted);font-weight:500}
+.tab.in{animation:in .5s var(--ease)}
+@keyframes in{from{opacity:0;background:var(--accent-soft)}40%{background:var(--accent-soft)}}
+.none{padding:6px 12px;font-size:13px;color:var(--muted)}
+.scrim,.top,.bar{display:none}
+.main{height:100%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.content{max-width:900px;margin:0 auto;padding:36px 40px 90px}
+.head{margin-bottom:24px}
+h1{font:600 34px/1.1 var(--display);letter-spacing:-.02em}
+.head p{margin-top:8px;max-width:62ch;color:var(--muted)}
+.sec{display:flex;align-items:center;gap:12px;margin:32px 0 14px}
+.sec:first-child{margin-top:0}
+.sec h2{flex:1;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.card{background:var(--card);border:1px solid var(--line-soft);border-radius:18px;box-shadow:var(--shadow-1);padding:20px;margin-bottom:16px}
+.card h3{font-size:16px;font-weight:600}
+.note{font-size:13px;color:var(--muted)}
+.mini{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
+.mini:last-child{border:0}
+.mini span{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 16px;border:0;border-radius:10px;background:var(--ink);color:var(--card);font-size:14px;font-weight:600}
+.btn.ghost{background:var(--fill);color:var(--ink)}
+.btn.ghost:hover{background:var(--fill-strong)}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* New: the Customise card */
+.pages{padding:6px 20px 14px}
+.pages h3{font-size:13px;color:var(--muted);padding:14px 0 4px}
+.row{display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 0;border-bottom:1px solid var(--line-soft);cursor:pointer}
+.tile{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:11px;background:var(--accent-soft);color:var(--moss);transition:.18s var(--ease)}
+.tx{flex:1}
+.tx b{display:block;font-weight:600}
+.tx small{display:block;font-size:13px;line-height:1.35;color:var(--muted)}
+.row.off .tile{background:var(--fill);color:var(--muted)}
+.row.off b{color:var(--muted)}
+.row input{appearance:none;-webkit-appearance:none;position:relative;width:48px;height:29px;flex:none;border-radius:99px;background:#8d8671;cursor:pointer;transition:background .18s var(--ease)}
+.row input::after{content:"";position:absolute;top:3px;left:3px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(17,32,26,.3);transition:transform .18s var(--ease)}
+.row input:checked{background:var(--moss)}
+.row input:checked::after{transform:translateX(19px)}
+.row input:focus-visible{border-radius:99px}
+.pages>.note{padding-top:14px}
+
+.callout{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;border-radius:10px;background:var(--gold-soft);border:1px solid var(--line);padding:12px 16px;margin-bottom:16px;font-size:14px}
+.callout p{flex:1 1 220px}
+.blank{text-align:center;color:var(--muted);padding:44px 20px}
+.blank .icon{width:28px;height:28px;margin-bottom:8px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kpi b{display:block;font-size:24px;font-weight:600;letter-spacing:-.02em}
+.link{display:flex;align-items:center;gap:14px;width:100%;text-align:left}
+.link i{font-style:normal;font-size:13px;font-weight:600;color:var(--moss)}
+.toast{position:absolute;z-index:50;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 28px);padding:4px 6px 4px 18px;border-radius:14px;background:var(--ink);color:var(--card);font-size:14px;box-shadow:var(--shadow-3)}
+.toast button{min-height:44px;padding:0 14px;border:0;background:none;color:#a9d3b1;font-weight:600}
+
+@container(max-width:899px){
+.app{display:block}
+.main{height:calc(100% - 58px)}
+.content{padding:4px 20px 40px}
+h1{font-size:28px}.head{margin-bottom:18px}.head p{font-size:14px;margin-top:6px}
+.top{display:flex;align-items:center;position:sticky;top:0;z-index:5;min-height:52px;padding:0 10px;background:var(--paper)}
+.top b{flex:1;text-align:center;font-size:17px;padding-right:44px;opacity:0;transition:opacity .2s}
+.top.s{border-bottom:1px solid var(--line-soft)}.top.s b{opacity:1}
+.top button{display:grid;place-items:center;width:44px;height:44px;border:0;background:none}
+.side{position:absolute;inset:0 auto 0 0;z-index:40;width:min(304px,86%);border:0;border-radius:0 18px 18px 0;background:var(--paper);visibility:hidden;transform:translateX(-102%);transition:transform .28s var(--ease),visibility .28s}
+.open .side{visibility:visible;transform:none;box-shadow:var(--shadow-3)}
+.open .scrim{display:block;position:absolute;inset:0;z-index:30;width:100%;border:0;background:rgba(17,32,26,.38)}
+.tab{min-height:44px;font-size:15px}
+.bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:absolute;inset:auto 0 0;z-index:25;height:58px;padding:4px 6px;background:var(--card);border-top:1px solid var(--line-soft)}
+.bar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:var(--muted);font-size:11px;font-weight:500}
+.bar .icon{width:22px;height:22px}
+.bar .on{color:var(--moss);font-weight:600}
+.toast{bottom:70px}
+.pages{padding-inline:16px}
+.kpi{gap:8px}.kpi b{font-size:17px}.kpi .card{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="strip">
+  <p>Prototype with sample data</p>
+  <span class="view"><button id="desk" aria-pressed="true">Desktop</button><button id="phone" aria-pressed="false">Phone</button></span>
+  <button id="reset">Start over</button>
+</div>
+<div class="stage"><div class="frame"><div class="app" id="app">
+  <button class="scrim" id="scrim" aria-label="Close menu"></button>
+  <aside class="side" id="side" aria-label="Main navigation">
+    <div class="brand"><small>Personal Finance · Singapore</small><b>Financial Dashboard</b></div>
+    <input type="search" id="q" placeholder="Find a page" aria-label="Find a page" autocomplete="off">
+    <nav id="nav"></nav>
+  </aside>
+  <main class="main" id="main">
+    <div class="top" id="top"><button id="menu" aria-label="Open menu"></button><b id="ttl" aria-hidden="true"></b></div>
+    <div class="content" id="content"></div>
+  </main>
+  <nav class="bar" id="bar" aria-label="Primary"></nav>
+  <div class="toast" id="toast" role="status" hidden><span id="msg"></span><button id="undo">Undo</button></div>
+</div></div></div>
+<script>
+{
+// Copied from webapp/lib/nav-config.ts, components/ui/Icon.tsx and lib/ui/emoji.ts
+const NAV=[
+ {
+  "category": "Overview",
+  "tabs": [
+   {
+    "id": "dashboard",
+    "label": "Dashboard",
+    "href": "/dashboard",
+    "icon": "home",
+    "summary": "Income, spending and cash flow at a glance."
+   },
+   {
+    "id": "health",
+    "label": "Financial Health",
+    "href": "/financial-health",
+    "icon": "pulse",
+    "summary": "Net worth, resilience, commitments and progress towards your goals."
+   },
+   {
+    "id": "thisMonth",
+    "label": "This Month",
+    "href": "/this-month",
+    "icon": "calendar",
+    "summary": "Monthly calendar, statement totals, and upcoming events."
+   },
+   {
+    "id": "thisMonthCashflow",
+    "label": "This Month Cashflow",
+    "href": "/this-month-cashflow",
+    "icon": "flow",
+    "summary": "What's left after this month's bills, carried into next month's pay."
+   }
+  ]
+ },
+ {
+  "category": "Planning",
+  "tabs": [
+   {
+    "id": "budget",
+    "label": "Budget",
+    "href": "/budget",
+    "icon": "wallet",
+    "summary": "Take-home pay vs budget categories; loans and insurance auto-linked from other tabs."
+   },
+   {
+    "id": "pastCashflow",
+    "label": "Past Cashflow",
+    "href": "/past-cashflow",
+    "icon": "bars",
+    "summary": "Five-month spending and income trends by category, card, and account."
+   },
+   {
+    "id": "savings",
+    "label": "Savings & Goals",
+    "href": "/savings",
+    "icon": "target",
+    "summary": "Personal and shared savings accounts, goals, and progress (separate from budget)."
+   },
+   {
+    "id": "now",
+    "label": "5-Month Cashflow",
+    "href": "/now",
+    "icon": "trend",
+    "summary": "Five-month income vs fixed spend, loans, insurance, and where surplus goes."
+   },
+   {
+    "id": "year",
+    "label": "5-Year Projection",
+    "href": "/year",
+    "icon": "growth",
+    "summary": "Wealth growth scenarios using budget, CPF, and investment assumptions."
+   },
+   {
+    "id": "fire",
+    "label": "FIRE Planner",
+    "href": "/fire",
+    "icon": "flame",
+    "summary": "When you could retire early: FIRE number, CPF and SRS, and the bridge to CPF LIFE."
+   },
+   {
+    "id": "bto",
+    "label": "BTO Planner",
+    "href": "/bto",
+    "icon": "building",
+    "summary": "Purchase price, grants, loan, downpayment, and cash needed for your flat."
+   }
+  ]
+ },
+ {
+  "category": "Tracking",
+  "tabs": [
+   {
+    "id": "expenses",
+    "label": "Expenses",
+    "href": "/expenses",
+    "icon": "receipt",
+    "summary": "Log spending and track each budget category for the month."
+   },
+   {
+    "id": "recurring",
+    "label": "Recurring",
+    "href": "/recurring",
+    "icon": "repeat",
+    "summary": "Monthly debt, insurance, ILP, and subscription payments — mark paid and track pay-from account."
+   },
+   {
+    "id": "transactions",
+    "label": "Transaction history",
+    "href": "/transactions",
+    "icon": "list",
+    "summary": "Unified savings, budget, and expense transaction history."
+   },
+   {
+    "id": "travel",
+    "label": "Travel",
+    "href": "/travel",
+    "icon": "plane",
+    "summary": "Trip budgets and actual travel spending by category."
+   },
+   {
+    "id": "miles",
+    "label": "Miles Tracker",
+    "href": "/miles",
+    "icon": "star",
+    "summary": "KrisFlyer miles and card points by expiry: when to convert each card and when to redeem."
+   },
+   {
+    "id": "poker",
+    "label": "Poker tracker",
+    "href": "/poker",
+    "icon": "spade",
+    "summary": "Log buy-ins, cash-outs, and session P/L — private to you."
+   },
+   {
+    "id": "benefits",
+    "label": "Benefits",
+    "href": "/benefits",
+    "icon": "gift",
+    "summary": "Work/insurance benefit limits — dental, specialist medical, WFH allowance — with per-cycle or one-time utilization tracking."
+   },
+   {
+    "id": "oncall",
+    "label": "On-call tracker",
+    "href": "/oncall",
+    "icon": "clock",
+    "summary": "On-call days, extra take-home and CPF — record payslip payments into On-call allowance income."
+   },
+   {
+    "id": "content",
+    "label": "Content",
+    "href": "/content",
+    "icon": "video",
+    "summary": "Brand jobs from brief to payout, and your weekly Shopee commission."
+   },
+   {
+    "id": "tax",
+    "label": "Income Tax",
+    "href": "/tax",
+    "icon": "tax",
+    "summary": "Notice of assessment for each Year of Assessment — income, reliefs, tax payable and the GIRO instalment plan."
+   }
+  ]
+ },
+ {
+  "category": "Accounts",
+  "tabs": [
+   {
+    "id": "cashAccounts",
+    "label": "Cash Accounts",
+    "href": "/cash-accounts",
+    "icon": "bank",
+    "summary": "Net worth breakdown and personal bank accounts, e-wallets, and cash jars."
+   },
+   {
+    "id": "cards",
+    "label": "Credit Cards",
+    "href": "/cards",
+    "icon": "card",
+    "summary": "Singapore card catalog, rewards snapshot, and spend advisor for which card to use."
+   },
+   {
+    "id": "wealth",
+    "label": "Investment",
+    "href": "/wealth",
+    "icon": "pie",
+    "summary": "Holdings with live prices and P&L, plus Manulife-style ILP policies."
+   },
+   {
+    "id": "insurance",
+    "label": "Insurance",
+    "href": "/insurance",
+    "icon": "umbrella",
+    "summary": "Your policies, what they cover, premiums, and upcoming renewals."
+   },
+   {
+    "id": "cpf",
+    "label": "CPF Outlook",
+    "href": "/cpf",
+    "icon": "shield",
+    "summary": "OA, SA, and MediSave balances for BTO planning, net worth, and long-term projections."
+   },
+   {
+    "id": "debt",
+    "label": "Debts & Loans",
+    "href": "/debt",
+    "icon": "coins",
+    "summary": "Instalment plans and card balances — feeds cashflow, calendar, and burn-down charts."
+   }
+  ]
+ },
+ {
+  "category": "Configuration",
+  "tabs": [
+   {
+    "id": "me",
+    "label": "Me",
+    "href": "/me",
+    "icon": "user",
+    "summary": "Salary, partner linking, and account settings."
+   }
+  ]
+ }
+];
+const ICON={
+ "home": "<path d=\"M4 10.5 12 4l8 6.5\" /><path d=\"M6 9.5V19a1 1 0 0 0 1 1h3.5v-5h3v5H17a1 1 0 0 0 1-1V9.5\" />",
+ "pulse": "<path d=\"M3 12h4l2.5-6 4 12 2.5-6H21\" />",
+ "calendar": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2.5\" /><path d=\"M4 10h16M8.5 3v4M15.5 3v4\" />",
+ "flow": "<path d=\"M4 8h13M14 5l3 3-3 3\" /><path d=\"M20 16H7M10 13l-3 3 3 3\" />",
+ "wallet": "<path d=\"M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3\" /><rect x=\"4\" y=\"8\" width=\"16\" height=\"11\" rx=\"2.5\" /><path d=\"M16 13.5h.01\" />",
+ "bars": "<path d=\"M5 20V11M10 20V5M15 20v-7M20 20V9\" />",
+ "target": "<circle cx=\"12\" cy=\"12\" r=\"8\" /><circle cx=\"12\" cy=\"12\" r=\"4\" /><path d=\"M12 12h.01\" />",
+ "trend": "<path d=\"M4 17l5-5 3.5 3.5L20 8\" /><path d=\"M15 8h5v5\" />",
+ "growth": "<path d=\"M4 20h16\" /><path d=\"M6 16c3 0 4-9 12-10\" /><path d=\"M14.5 5.5 18 6l-.8 3.4\" />",
+ "flame": "<path d=\"M12 21c3.6 0 6-2.5 6-6 0-3.2-2.2-5.6-3.7-7.4-.5 1.9-1.5 3-2.6 3.6C12 8.4 11 5.6 8.8 3.5 8.9 6.6 6 9.4 6 14.6 6 18.4 8.4 21 12 21Z\" /><path d=\"M12 21c-1.5 0-2.6-1.1-2.6-2.7 0-1.8 1.4-2.8 2.1-4.3.9 1 3.1 2.5 3.1 4.3 0 1.6-1.1 2.7-2.6 2.7Z\" />",
+ "building": "<rect x=\"5\" y=\"4\" width=\"14\" height=\"16\" rx=\"1.5\" /><path d=\"M9 8h1.5M13.5 8H15M9 12h1.5M13.5 12H15M10.5 20v-4h3v4\" />",
+ "receipt": "<path d=\"M6 3.5h12V20l-2.5-1.5L13 20l-2-1.5L8.5 20 6 18.5Z\" /><path d=\"M9 8.5h6M9 12h6\" />",
+ "repeat": "<path d=\"M17 3.5 20 6.5l-3 3\" /><path d=\"M4 11.5v-1a4 4 0 0 1 4-4h12\" /><path d=\"M7 20.5l-3-3 3-3\" /><path d=\"M20 12.5v1a4 4 0 0 1-4 4H4\" />",
+ "list": "<path d=\"M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01\" />",
+ "plane": "<path d=\"M10 13.5 3.5 11l1-2 6.5 1 4.5-5.2a1.9 1.9 0 0 1 3 2.2L14.5 12l1 6.5-2 1-2.5-6Zm0 0-3 3\" />",
+ "star": "<path d=\"m12 4 2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8Z\" />",
+ "spade": "<path d=\"M12 3.5C9 7 5 9.5 5 13a3.5 3.5 0 0 0 7 .6 3.5 3.5 0 0 0 7-.6c0-3.5-4-6-7-9.5Z\" /><path d=\"M12 13.5V20M9.5 20h5\" />",
+ "gift": "<rect x=\"4\" y=\"9\" width=\"16\" height=\"4\" rx=\"1\" /><path d=\"M5.5 13v6a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-6M12 9v11\" /><path d=\"M12 9c-1.5-4-6-4.5-6-2s3 2 6 2Zm0 0c1.5-4 6-4.5 6-2s-3 2-6 2Z\" />",
+ "clock": "<circle cx=\"12\" cy=\"12\" r=\"8.5\" /><path d=\"M12 7.5V12l3 2\" />",
+ "video": "<rect x=\"3.5\" y=\"6\" width=\"12\" height=\"12\" rx=\"2.5\" /><path d=\"m15.5 10.5 5-2.5v8l-5-2.5\" />",
+ "tax": "<rect x=\"4.5\" y=\"4.5\" width=\"15\" height=\"15\" rx=\"3\" /><path d=\"M9 15l6-6M9.5 9.5h.01M14.5 14.5h.01\" />",
+ "bank": "<path d=\"M4 9.5 12 4.5l8 5\" /><path d=\"M5 20h14M6.5 10v7M10.5 10v7M13.5 10v7M17.5 10v7M4.5 17h15\" />",
+ "card": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12.5\" rx=\"2.5\" /><path d=\"M3.5 10.5h17M7 14.5h3\" />",
+ "pie": "<path d=\"M12 4a8 8 0 1 0 8 8h-8Z\" /><path d=\"M15 3.8A8 8 0 0 1 20.2 9H15Z\" />",
+ "umbrella": "<path d=\"M3.5 12.5a8.5 8.5 0 0 1 17 0z\" /><path d=\"M12 2.5V4M12 12.5v6a2 2 0 0 0 4 0\" />",
+ "shield": "<path d=\"M12 3.5 5 6v5.5c0 4.3 3 7.3 7 9 4-1.7 7-4.7 7-9V6Z\" /><path d=\"m9.5 12 2 2 3.5-4\" />",
+ "coins": "<ellipse cx=\"10\" cy=\"8\" rx=\"5.5\" ry=\"3\" /><path d=\"M4.5 8v4c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3V8\" /><path d=\"M8.5 15v2c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-4c0-1.3-1.5-2.4-3.6-2.8\" />",
+ "user": "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\" /><path d=\"M5 19.5c.8-3.2 3.6-5 7-5s6.2 1.8 7 5\" />",
+ "menu": "<path d=\"M4.5 7.5h15M4.5 12h15M4.5 16.5h15\" />",
+ "more": "<rect x=\"4.5\" y=\"4.5\" width=\"6\" height=\"6\" rx=\"1.5\" /><rect x=\"13.5\" y=\"4.5\" width=\"6\" height=\"6\" rx=\"1.5\" /><rect x=\"4.5\" y=\"13.5\" width=\"6\" height=\"6\" rx=\"1.5\" /><rect x=\"13.5\" y=\"13.5\" width=\"6\" height=\"6\" rx=\"1.5\" />"
+};
+const EMOJI={
+ "dashboard": "👋",
+ "health": "💪",
+ "thisMonth": "📅",
+ "thisMonthCashflow": "💸",
+ "budget": "💰",
+ "pastCashflow": "📊",
+ "savings": "🎯",
+ "now": "📈",
+ "year": "🔮",
+ "fire": "🔥",
+ "bto": "🏠",
+ "expenses": "🧾",
+ "recurring": "🔁",
+ "transactions": "📜",
+ "travel": "✈️",
+ "miles": "🌏",
+ "poker": "🃏",
+ "benefits": "🎁",
+ "oncall": "📟",
+ "content": "🎬",
+ "tax": "🏛️",
+ "cashAccounts": "🏦",
+ "cards": "💳",
+ "wealth": "🌱",
+ "insurance": "☂️",
+ "cpf": "🏖️",
+ "debt": "⛓️",
+ "me": "🙂"
+};
+
+// The optional pages: a short description, and what to say once the page is hidden.
+const OPT={
+  fire:["When you could retire early","Hidden, along with its Dashboard card"],
+  bto:["Flat price, grants, loan and cash needed","Hidden. Payments still count in CPF Outlook"],
+  miles:["KrisFlyer miles and card points by expiry","Hidden. Your data is kept"],
+  poker:["Buy-ins, cash-outs and session results","Hidden. Your sessions are kept"],
+  benefits:["Dental, medical and allowance limits","Hidden. Your claims are kept"],
+  oncall:["On-call days and extra pay","Hidden. Pay already recorded still counts as income"],
+  content:["Brand jobs and Shopee commission","Hidden. Your jobs and payouts are kept"],
+};
+const $=id=>document.getElementById(id);
+const ic=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TABS=NAV.flatMap(g=>g.tabs), tab=id=>TABS.find(t=>t.id===id);
+const KEY="proto:hidden-pages";
+let hidden=new Set(), page="me", undoTo=null, timer=0;
+try{hidden=new Set(JSON.parse(localStorage.getItem(KEY)||"[]").filter(id=>OPT[id]))}catch{}
+
+const item=(t,extra="",cls="")=>`<button class="tab ${t.id===page?"on":""} ${cls}" data-go="${t.id}" ${t.id===page?'aria-current="page"':""}>${ic(t.icon)}<span>${t.label}</span>${extra}</button>`;
+const group=(name,html)=>`<div class="grp"><h2>${name}</h2>${html}</div>`;
+
+function drawNav(fresh=[]){
+  const q=$("q").value.trim().toLowerCase();
+  const hit=f=>TABS.filter(t=>t[f].toLowerCase().includes(q));
+  const found=q?(hit("label").length?hit("label"):hit("summary")):TABS;
+  let html=NAV.map(g=>{
+    const ts=g.tabs.filter(t=>found.includes(t)&&!hidden.has(t.id));
+    return ts.length?group(g.category,ts.map(t=>item(t,"",fresh.includes(t.id)?"in":"")).join("")):"";
+  }).join("");
+  if(q){
+    const off=found.filter(t=>hidden.has(t.id));
+    if(off.length)html+=group("Hidden pages",off.map(t=>item(t,"<em>Hidden</em>")).join(""));
+    if(!html)html=`<p class="none">No pages match “${esc($("q").value.trim())}”.</p>`;
+  }
+  $("nav").innerHTML=html;
+  const prim=[["dashboard","Dashboard"],["health","Health"],["expenses","Expenses"],["transactions","Activity"]];
+  $("bar").innerHTML=prim.map(([id,l])=>`<button data-go="${id}" class="${id===page?"on":""}">${ic(tab(id).icon)}<span>${l}</span></button>`).join("")
+    +`<button data-more class="${prim.some(p=>p[0]===page)?"":"on"}">${ic("more")}<span>More</span></button>`;
+}
+
+const row=id=>{const on=!hidden.has(id),t=tab(id);return `<label class="row ${on?"":"off"}"><span class="tile">${ic(t.icon)}</span><span class="tx"><b id="n-${id}">${t.label}</b><small id="d-${id}">${OPT[id][on?0:1]}</small></span><input type="checkbox" role="switch" id="sw-${id}" aria-labelledby="n-${id}" aria-describedby="d-${id}" ${on?"checked":""}></label>`};
+const mini=(k,v)=>`<div class="mini"><span>${k}</span><b>${v}</b></div>`;
+
+const VIEW={
+  me:()=>`
+    <div class="sec"><h2>Salary</h2><button class="btn ghost" disabled>Edit</button></div>
+    <div class="card">${mini("Monthly gross salary","S$6,200.00")}${mini("Salary credit day","25")}${mini("Date of birth","1996-04-12")}</div>
+    <div class="sec" id="customise"><h2>Customise your app</h2><button class="btn ghost" id="all">Show all</button></div>
+    <p class="note" style="margin:-6px 0 14px">Turn off pages you don’t use to take them out of the menu. Nothing is deleted, and you can turn them back on here any time.</p>
+    <div class="card pages">
+      ${NAV.map(g=>{const ids=g.tabs.map(t=>t.id).filter(id=>OPT[id]);return ids.length?`<h3>${g.category}</h3>${ids.map(row).join("")}`:""}).join("")}
+      <p class="note"><span id="count"></span> Everyday pages such as Budget, Expenses and Credit Cards always stay in the menu.</p>
+    </div>
+    <div class="sec"><h2>Settings</h2></div>
+    <div class="card"><h3>Partner, Telegram, Apple Pay and account</h3><p class="note">These cards stay as they are today.</p></div>`,
+  dashboard:()=>`
+    <div class="kpi">${[["Income","S$6,200"],["Spending","S$3,480"],["Net","S$2,720"]].map(([k,v])=>`<div class="card"><span class="note">${k}</span><b>${v}</b></div>`).join("")}</div>
+    ${hidden.has("fire")?"":`<button class="card link" data-go="fire"><span class="tile">${ic("flame")}</span><span class="tx"><b>FIRE Planner</b><small>Your plan: retire at 50, Regular (comfortable budget) FIRE, CPF LIFE from 65.</small></span><i>Open</i></button>`}
+    <div class="card blank">${ic("bars")}<p>The rest of the Dashboard is unchanged.</p></div>`,
+};
+function draw(){
+  const t=tab(page);
+  $("ttl").textContent=t.label;
+  const body=VIEW[page]?VIEW[page]():`${hidden.has(page)?`<div class="callout"><p><b>${t.label} is hidden from your menu.</b> You can still use it from here.</p><button class="btn" id="show">Show in menu</button></div>`:""}<div class="card blank">${ic(t.icon)}<p>The ${t.label} page is unchanged, so it isn’t drawn in this prototype.</p></div>`;
+  $("content").innerHTML=`<header class="head"><h1><span aria-hidden="true">${EMOJI[page]}</span> ${t.label}</h1><p>${page==="me"?"Salary, partner linking, app pages and account settings.":t.summary}</p></header>${body}`;
+  sync();
+}
+function sync(){
+  if(page!=="me")return;
+  const n=Object.keys(OPT).length;
+  $("count").textContent=hidden.size?`${n-hidden.size} of ${n} optional pages shown.`:`All ${n} optional pages shown.`;
+  $("all").disabled=!hidden.size;
+  for(const id in OPT){
+    const on=!hidden.has(id),s=$("sw-"+id);
+    s.checked=on; s.closest(".row").classList.toggle("off",!on);
+    $("d-"+id).textContent=OPT[id][on?0:1];
+  }
+}
+function toast(m,prev){
+  clearTimeout(timer); undoTo=prev; $("msg").textContent=m; $("undo").hidden=!prev; $("toast").hidden=false;
+  timer=setTimeout(()=>$("toast").hidden=true,6000);
+}
+function set(next,m){
+  const prev=hidden; hidden=next;
+  try{localStorage.setItem(KEY,JSON.stringify([...hidden]))}catch{}
+  drawNav([...prev].filter(id=>!hidden.has(id)));
+  if(page==="me")sync(); else draw();
+  if(m)toast(m,prev); else $("toast").hidden=true;
+}
+function toggle(id,on){
+  const n=new Set(hidden); on?n.delete(id):n.add(id);
+  set(n,on?`${tab(id).label} is back in your menu`:`${tab(id).label} hidden from your menu`);
+}
+const drawer=o=>{if(o)$("toast").hidden=true;$("app").classList.toggle("open",o);if(!o)$("q").blur()};
+function go(id){page=id;$("toast").hidden=true;$("q").value="";drawer(false);drawNav();draw();$("main").scrollTop=0}
+// Open with the new section in view when it would start below the fold.
+const reveal=()=>{const m=$("main"),c=$("customise");if(c.getBoundingClientRect().bottom+320>m.getBoundingClientRect().bottom)m.scrollTop+=c.getBoundingClientRect().top-m.getBoundingClientRect().top-64};
+
+$("menu").innerHTML=ic("menu");
+$("menu").onclick=()=>drawer(true);
+$("scrim").onclick=()=>drawer(false);
+$("q").oninput=()=>drawNav();
+$("undo").onclick=()=>undoTo&&set(undoTo);
+$("reset").onclick=()=>{set(new Set());go("me");reveal()};
+$("main").onscroll=()=>$("top").classList.toggle("s",$("main").scrollTop>40);
+for(const v of ["desk","phone"])$(v).onclick=()=>{document.body.classList.toggle("phone",v==="phone");$("desk").ariaPressed=v==="desk";$("phone").ariaPressed=v==="phone";drawer(false);if(page==="me")reveal()};
+addEventListener("resize",()=>{if(innerWidth<=940&&document.body.classList.contains("phone"))$("desk").click()});
+addEventListener("keydown",e=>{if(e.key==="Escape"){if($("q").value){$("q").value="";drawNav()}else drawer(false)}});
+$("app").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b)return;
+  if(b.dataset.go)go(b.dataset.go);
+  else if("more" in b.dataset)drawer(true);
+  else if(b.id==="all")set(new Set(),"All pages are back in your menu");
+  else if(b.id==="show")toggle(page,true);
+});
+$("app").addEventListener("change",e=>{if(e.target.id.startsWith("sw-"))toggle(e.target.id.slice(3),e.target.checked)});
+drawNav();draw();reveal();
+}
+</script>
+</body>
+</html>
