@@ -40,7 +40,7 @@ export const DEFAULT_CATEGORY_EMOJI = "🏷️";
 const CATEGORY_RULES: [RegExp, string][] = [
   [/\b(grocer|supermarket|fairprice|ntuc|sheng siong)/i, "🛒"],
   [/\b(coffee|kopi|cafe|café|bubble tea|bbt)\b/i, "☕"],
-  [/\b(food|dining|eat|meal|lunch|dinner|breakfast|hawker|restaurant|makan)/i, "🍜"],
+  [/\b(food|dining|eat|meal|lunch|dinner|breakfast|hawker|restaurant|makan)/i, "🍛"],
   [/\b(taxi|grab|gojek|cab)\b/i, "🚕"],
   [/\b(car|petrol|parking|erp|fuel)\b/i, "🚗"],
   [/\b(transport|mrt|bus|commut|ez-?link|simplygo)/i, "🚇"],

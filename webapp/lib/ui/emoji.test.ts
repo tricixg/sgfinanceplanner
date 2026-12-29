@@ -8,7 +8,7 @@ import {
 
 describe("categoryEmoji", () => {
   it.each([
-    ["Food & dining", "🍜"],
+    ["Food & dining", "🍛"],
     ["Transport", "🚇"],
     ["Groceries", "🛒"],
     ["Household", "🏠"],
