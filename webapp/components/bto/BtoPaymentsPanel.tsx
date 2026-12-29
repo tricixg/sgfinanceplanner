@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
 import { useState } from "react";
 import { BtoLogPaymentForm, BTO_STAGE_ITEMS } from "@/components/bto/BtoLogPaymentForm";
 import { CpfEntryEditModal } from "@/components/cpf/CpfEntryEditModal";
@@ -276,10 +277,13 @@ export function BtoPaymentsPanel({
       </div>
       <div className="card table-scroll">
         {rows.length === 0 ? (
-          <p style={{ color: "var(--muted)", fontStyle: "italic" }}>
-            No BTO payments logged yet. Start with your option fee, then log each downpayment, stamp
-            duty and legal fee as CPF deducts it.
-          </p>
+          <EmptyState
+            emoji="🏠"
+            title="No BTO payments logged yet"
+          >
+            Start with your option fee, then log each downpayment, stamp duty and legal fee as CPF
+            deducts it.
+          </EmptyState>
         ) : (
           <table style={{ minWidth: "36rem" }}>
             <thead>

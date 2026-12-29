@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
+import { Tip } from "@/components/ui/Tip";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { useMemo, useState } from "react";
 import type { BenefitClaim, BenefitClaimVia, BenefitInput, BenefitUsage } from "@/lib/benefits/types";
@@ -677,8 +679,7 @@ export function TabBenefits({ enabled }: Props) {
           }
         />
       ) : null}
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Add any benefit — dental, specialist medical, WFH allowance, a monthly Communication
         allowance, and so on. Give it a cycle length in months (1 for monthly, 12 for annual,
         24 for every 2 years, …) or leave it blank for a one-time allowance that never resets.
@@ -689,7 +690,7 @@ export function TabBenefits({ enabled }: Props) {
         usage&quot; below for claims that don&apos;t go through reimbursement (e.g. paid
         directly to the clinic). Use Edit to change the order or archive a benefit you no longer
         use: it keeps its history but moves out of the main list and the claim pickers.
-      </div>
+      </Tip>
 
       <div className="section-head">
         <h2>Benefits</h2>
@@ -746,7 +747,17 @@ export function TabBenefits({ enabled }: Props) {
             </div>
           </>
         ) : benefitsApi.benefits.length === 0 ? (
-          <p className="note">No benefits yet. Click Edit to add dental, medical, WFH, etc.</p>
+          <EmptyState
+            emoji="🎁"
+            title="No benefits yet"
+            action={
+              <button type="button" className="btn sm" onClick={startEdit} disabled={!benefitsApi.configured}>
+                Add a benefit
+              </button>
+            }
+          >
+            Add dental, medical or WFH allowances so none of them go unused.
+          </EmptyState>
         ) : (
           <>
             {activeBenefits.length ? (

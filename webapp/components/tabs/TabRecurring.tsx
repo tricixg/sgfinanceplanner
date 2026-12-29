@@ -1,5 +1,8 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
+import { MonthNav } from "@/components/ui/MonthNav";
+import { Tip } from "@/components/ui/Tip";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   RecordRecurringPaymentForm,
@@ -17,7 +20,7 @@ import {
 } from "@/lib/finance/budget";
 import { addMonthsYm } from "@/lib/finance/calendar";
 import { budgetLinesForMonth } from "@/lib/finance/budget";
-import { currentYm, fmt2, formatMonthLabel } from "@/lib/finance/helpers";
+import { currentYm, fmt2 } from "@/lib/finance/helpers";
 import { COMPUTED_ILP_LABEL } from "@/lib/finance/ilp";
 import { DecimalInput } from "@/components/DecimalInput";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
@@ -510,35 +513,14 @@ export function TabRecurring({ enabled, onReload }: Props) {
         <h2>Recurring payments</h2>
       </div>
 
-      <div className="callout tip">
+      <Tip>
         Set <b>Due day</b> and <b>Pay from</b> when editing loans (Debts &amp; Loans), insurance (ME),
         or ILP (Investment). ILP premiums are listed under <b>Recurring Invest</b>. Add other recurring
         items in the tables below and record those payments there. Income tax GIRO instalments come
         from the <b>Income Tax</b> page.
-      </div>
+      </Tip>
 
-      <div className="toolbar" style={{ marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
-        <button
-          type="button"
-          className="btn ghost sm"
-          onClick={() => setViewYm(addMonthsYm(viewYm, -1))}
-        >
-          ← Prev
-        </button>
-        <span style={{ fontWeight: 600 }}>{formatMonthLabel(viewYm)}</span>
-        <button
-          type="button"
-          className="btn ghost sm"
-          onClick={() => setViewYm(addMonthsYm(viewYm, 1))}
-        >
-          Next →
-        </button>
-        {viewYm !== todayYm ? (
-          <button type="button" className="btn ghost sm" onClick={() => setViewYm(todayYm)}>
-            This month
-          </button>
-        ) : null}
-      </div>
+      <MonthNav ym={viewYm} todayYm={todayYm} onChange={setViewYm} />
 
       <div className="grid g3" style={{ marginBottom: 16 }}>
         <div className="stat accent">
@@ -807,7 +789,19 @@ export function TabRecurring({ enabled, onReload }: Props) {
           </div>
         </div>
       ) : activeSubscriptions.length === 0 && archivedSubscriptions.length === 0 ? (
-        <p className="note">No other recurring items yet. Click Edit to add Netflix, gym, etc.</p>
+        <div className="card">
+          <EmptyState
+            emoji="🔁"
+            title="No other recurring items yet"
+            action={
+              <button type="button" className="btn sm" onClick={startEditSubs} disabled={!listsLoaded}>
+                Add an item
+              </button>
+            }
+          >
+            Add Netflix, the gym or anything else you pay for regularly.
+          </EmptyState>
+        </div>
       ) : (
         <>
           {activeSubscriptions.length > 0 ? (
@@ -1153,7 +1147,19 @@ export function TabRecurring({ enabled, onReload }: Props) {
       ) : activeInvestments.length === 0 &&
         archivedInvestments.length === 0 &&
         ilpPaymentRows.length === 0 ? (
-        <p className="note">No recurring invest items yet. Click Edit to add one.</p>
+        <div className="card">
+          <EmptyState
+            emoji="📈"
+            title="No recurring investments yet"
+            action={
+              <button type="button" className="btn sm" onClick={startEditInvest} disabled={!listsLoaded}>
+                Add an investment
+              </button>
+            }
+          >
+            Add the amounts you invest every month to track them with your bills.
+          </EmptyState>
+        </div>
       ) : (
         <>
           {activeInvestments.length > 0 || ilpPaymentRows.length > 0 ? (
@@ -1473,7 +1479,19 @@ export function TabRecurring({ enabled, onReload }: Props) {
           </div>
         </div>
       ) : activeBnplPlans.length === 0 && completedBnplPlans.length === 0 ? (
-        <p className="note">No Buy Now Pay Later plans yet. Click Edit to add one.</p>
+        <div className="card">
+          <EmptyState
+            emoji="🛍️"
+            title="No Buy Now Pay Later plans"
+            action={
+              <button type="button" className="btn sm" onClick={startEditBnpl} disabled={!listsLoaded}>
+                Add a plan
+              </button>
+            }
+          >
+            Add a plan to see what is still due each month.
+          </EmptyState>
+        </div>
       ) : (
         <>
           {activeBnplPlans.length > 0 ? (

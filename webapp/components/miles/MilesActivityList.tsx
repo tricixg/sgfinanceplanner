@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
 import { useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { MilesAction } from "@/lib/miles/ledger";
@@ -23,7 +24,12 @@ export function MilesActivityList({ activity, mutate, disabled }: Props) {
 
   if (!activity.length) {
     return (
-      <p className="note">No conversions or redemptions yet. Use the Conversion or Redemption tab above to log one.</p>
+      <EmptyState
+        emoji="🌏"
+        title="No conversions or redemptions yet"
+      >
+        Use the Conversion or Redemption tab above to log one.
+      </EmptyState>
     );
   }
 

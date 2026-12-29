@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/components/ui/Tip";
 import { useMemo, useState } from "react";
 import type { BtoLoanType, BtoOAGrowthMode, BtoPlannerPrefs, DashboardState } from "@/lib/types";
 import {
@@ -389,13 +390,13 @@ export function TabBTO({ state: S, setState }: Props) {
         </div>
       </div>
 
-      <div className="callout tip">
+      <Tip title="How these figures are worked out">
         Grants are credited to CPF OA before AFL and go toward the downpayment; they don&apos;t
         reduce the loan or BSD. Projected OA starts from your balance ({fmt(S.oa)}) and your
         partner&apos;s{partnerOALive != null ? ` (${fmt(partnerOALive)}, live)` : ""}, growing as set
         in Edit. OA earns 2.5% a year, worked out monthly on the lowest balance and credited each
         December, so interest earned since January can&apos;t be used for a bill paid before then.
-      </div>
+      </Tip>
 
       <div className="grid g4" style={{ marginBottom: 24 }}>
         <div className="stat">

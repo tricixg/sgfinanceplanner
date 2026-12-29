@@ -34,18 +34,27 @@ export function SkeletonLines({ lines = 3, label = "Loading" }: { lines?: number
 
 export function EmptyState({
   icon = "inbox",
+  emoji,
   title,
   children,
   action,
 }: {
   icon?: IconName;
+  /** Shown instead of the line icon. */
+  emoji?: string;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className="empty">
-      <Icon name={icon} />
+      {emoji ? (
+        <span className="empty-emoji" aria-hidden="true">
+          {emoji}
+        </span>
+      ) : (
+        <Icon name={icon} />
+      )}
       <strong>{title}</strong>
       {children ? <span>{children}</span> : null}
       {action}

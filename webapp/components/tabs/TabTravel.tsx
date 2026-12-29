@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -255,7 +256,12 @@ export function TabTravel({ enabled }: Props) {
               <span className="note">By spend</span>
             </div>
             {places.length === 0 ? (
-              <p className="note">No places yet.</p>
+              <EmptyState
+                emoji="🗺️"
+                title="No places yet"
+              >
+                Places you visit this year will show up here.
+              </EmptyState>
             ) : (
               <div className="rank">
                 {[...places]

@@ -1,5 +1,6 @@
 "use client";
 
+import { CategoryName } from "@/components/ui/CategoryName";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CardHeader } from "@/components/ui/CardHeader";
@@ -73,7 +74,7 @@ export function BudgetCard({ ym, todayYmd }: Props) {
       <div className="card">
         <CardHeader title={title} />
         <EmptyState
-          icon="wallet"
+          emoji="💰"
           title="No budget set"
           action={
             <Link href="/budget" className="link-more">
@@ -110,14 +111,23 @@ export function BudgetCard({ ym, todayYmd }: Props) {
     (c) => c.allocated > 0 && c.spent > c.allocated
   ).length;
 
+  const status =
+    overCount > 0
+      ? { emoji: "🚨", text: `${overCount} ${overCount === 1 ? "category" : "categories"} over budget` }
+      : tone === "over"
+        ? { emoji: "🚨", text: "Over budget overall" }
+        : tone === "warn"
+          ? { emoji: "⚠️", text: "Spending faster than the month is passing" }
+          : { emoji: "✅", text: "All categories within budget" };
+
   return (
     <div className="card">
       <CardHeader
         title={title}
         subtitle={
-          overCount > 0
-            ? `${overCount} ${overCount === 1 ? "category" : "categories"} over budget`
-            : "All categories within budget"
+          <>
+            <span aria-hidden="true">{status.emoji}</span> {status.text}
+          </>
         }
         href="/expenses"
         linkLabel="Expenses"
@@ -148,7 +158,9 @@ export function BudgetCard({ ym, todayYmd }: Props) {
               <div
                 style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 6 }}
               >
-                <span className="list-row-title">{c.category}</span>
+                <span className="list-row-title">
+                  <CategoryName name={c.category} />
+                </span>
                 <span className="card-sub" style={{ margin: 0, whiteSpace: "nowrap" }}>
                   <span className={c.used > 1 ? "neg" : undefined} style={{ fontWeight: 600 }}>
                     {fmt(c.spent)}

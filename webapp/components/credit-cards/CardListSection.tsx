@@ -1,19 +1,30 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
 import type { CreditCard } from "@/lib/types";
 import { rewardTagClass } from "@/components/credit-cards/card-ui";
 
 type Props = {
   cards: CreditCard[];
+  onAdd: () => void;
+  addDisabled?: boolean;
 };
 
-export function CardListSection({ cards }: Props) {
+export function CardListSection({ cards, onAdd, addDisabled }: Props) {
   return (
     <div className="card table-scroll">
       {cards.length === 0 ? (
-        <p style={{ color: "var(--muted)", fontStyle: "italic" }}>
-          No credit cards configured. Click Edit to add one.
-        </p>
+        <EmptyState
+          emoji="💳"
+          title="No credit cards yet"
+          action={
+            <button type="button" className="btn sm" onClick={onAdd} disabled={addDisabled}>
+              Add a card
+            </button>
+          }
+        >
+          Add your cards to track statements, due dates and rewards in one place.
+        </EmptyState>
       ) : (
         <table>
           <thead>

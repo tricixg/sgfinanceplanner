@@ -1,5 +1,6 @@
 "use client";
 
+import { MonthNav } from "@/components/ui/MonthNav";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchJson } from "@/lib/fetch-json";
 import type {
@@ -220,32 +221,7 @@ export function TabThisMonth({ state: S }: Props) {
       </div>
 
       <div className="card">
-        <div className="cal-nav cal-nav--in-card">
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => setViewYm((v) => addMonthsYm(v, -1))}
-          >
-            Prev
-          </button>
-          <h2>{formatMonthLabel(viewYm)}</h2>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => setViewYm((v) => addMonthsYm(v, 1))}
-          >
-            Next
-          </button>
-          {viewYm !== todayYm && (
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => setViewYm(todayYm)}
-            >
-              Today
-            </button>
-          )}
-        </div>
+        <MonthNav ym={viewYm} todayYm={todayYm} onChange={setViewYm} />
         <div className="cal-weekdays">
           {WEEKDAYS.map((d) => (
             <span key={d}>{d}</span>

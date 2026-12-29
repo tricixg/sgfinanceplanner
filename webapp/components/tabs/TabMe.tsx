@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/States";
+import { Tip } from "@/components/ui/Tip";
 import { canReplaceLocalState } from "@/lib/me/local-data-actions";
 import { useContext, useEffect, useState } from "react";
 import type { DashboardState, InsurancePolicy } from "@/lib/types";
@@ -233,14 +235,13 @@ export function TabMe({
 
   return (
     <section className="panel on">
-      <div className="callout tip">
-        <span className="ico">Tip</span>
+      <Tip>
         Your salary and non-ILP insurance live here. When signed in, savings balances are on{" "}
         <b>Savings &amp; Goals</b>; legacy accounts below still apply if you use browser-only mode.
         Insurance premiums total <b>{fmt(insuranceTotal)}/mo</b> and flow to <b>Budget</b>. CPF is on{" "}
         <b>CPF Outlook</b>; ILP is on <b>Investment</b>. Click <b>Edit</b> on Salary to change
         take-home inputs; insurance auto-saves when edited.
-      </div>
+      </Tip>
 
       <div className="section-head">
         <h2>Salary</h2>
@@ -442,9 +443,17 @@ export function TabMe({
             </div>
           </>
         ) : S.insurancePolicies.length === 0 ? (
-          <p style={{ color: "var(--muted)", fontStyle: "italic" }}>
-            No policies yet. Click <b>Edit</b> to add cover.
-          </p>
+          <EmptyState
+            emoji="☂️"
+            title="No policies yet"
+            action={
+              <button type="button" className="btn sm" onClick={startInsuranceEdit} disabled={Boolean(profileLoadError)}>
+                Add a policy
+              </button>
+            }
+          >
+            Add term life, personal accident or other cover to count the premiums in your budget.
+          </EmptyState>
         ) : (
           <div className="table-scroll">
             <table>

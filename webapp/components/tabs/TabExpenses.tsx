@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
+import { EmptyState } from "@/components/ui/States";
+import { MonthNav } from "@/components/ui/MonthNav";
 import { useCallback, useEffect, useState } from "react";
 import { CategoryBudgetCard } from "@/components/expenses/CategoryBudgetCard";
 import { ZeroBudgetCategoryList } from "@/components/expenses/ZeroBudgetCategoryList";
 import { fetchJson } from "@/lib/fetch-json";
 import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { BudgetExpenseSummary } from "@/lib/expenses/budget-summary";
-import { addMonthsYm } from "@/lib/finance/calendar";
-import { currentYm, fmt2, formatMonthLabel } from "@/lib/finance/helpers";
+import { currentYm, fmt2 } from "@/lib/finance/helpers";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
 import { useSubmitKey } from "@/hooks/useSubmitKey";
@@ -121,28 +123,7 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
 
   return (
     <section className="panel on">
-      <div className="cal-nav cal-nav--in-card" style={{ marginBottom: 16 }}>
-        <button
-          type="button"
-          className="btn ghost sm"
-          onClick={() => setViewYm((v) => addMonthsYm(v, -1))}
-        >
-          Prev
-        </button>
-        <h2>{formatMonthLabel(viewYm)}</h2>
-        <button
-          type="button"
-          className="btn ghost sm"
-          onClick={() => setViewYm((v) => addMonthsYm(v, 1))}
-        >
-          Next
-        </button>
-        {viewYm !== todayYm ? (
-          <button type="button" className="btn ghost sm" onClick={() => setViewYm(todayYm)}>
-            This month
-          </button>
-        ) : null}
-      </div>
+      <MonthNav ym={viewYm} todayYm={todayYm} onChange={setViewYm} />
 
       {loading && !summary ? (
         <p className="loading">Loading expense summary…</p>
@@ -169,9 +150,17 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
 
           {summary.categories.length === 0 && summary.zeroAllocated.length === 0 ? (
             <div className="card">
-              <p className="note">
-                No budget categories yet. Add fixed or spend categories on the Budget tab first.
-              </p>
+              <EmptyState
+                emoji="🧾"
+                title="No budget categories yet"
+                action={
+                  <Link href="/budget" className="btn sm">
+                    Set up a budget
+                  </Link>
+                }
+              >
+                Expenses are logged against your budget. Add a few categories first, then come back here.
+              </EmptyState>
             </div>
           ) : null}
 
