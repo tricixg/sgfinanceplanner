@@ -438,8 +438,6 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
 
       {statementsEnabled && <CardRewardCaps />}
 
-      {statementsEnabled && <CardAnnualFees />}
-
       <div className="section-head">
         <h2>Card configuration</h2>
         {editing ? (
@@ -578,6 +576,8 @@ export function TabCards({ state: S, setState, cardsApi }: Props) {
         recommendation={recommendation}
         onSuggest={runAdvisor}
       />
+
+      {statementsEnabled && <CardAnnualFees />}
 
       {payStatement && (
         <CardPaymentModal

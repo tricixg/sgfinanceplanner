@@ -363,7 +363,7 @@ export function CardAnnualFees() {
       ) : cards === null ? (
         <p className="note">Loading annual fees…</p>
       ) : cards.length === 0 ? (
-        <p className="note">Add a card below to track its annual fee.</p>
+        <p className="note">Add a card above to track its annual fee.</p>
       ) : (
         <>
           <p className="note" style={{ marginBottom: 8 }}>
