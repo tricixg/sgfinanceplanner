@@ -31,6 +31,7 @@ import {
   formatMonthLabel,
 } from "@/lib/finance/helpers";
 import { useDomainEvent } from "@/hooks/useDomainEvent";
+import { annualFeeEvents, type FeeCard } from "@/lib/cards/annual-fee";
 
 type Props = {
   state: DashboardState;
@@ -47,6 +48,8 @@ export function TabThisMonth({ state: S }: Props) {
     CardStatementAmountEntry[] | null
   >(null);
   const [calendarCards, setCalendarCards] = useState<CalendarCardSchedule[]>([]);
+  const [feeCards, setFeeCards] = useState<FeeCard[]>([]);
+  const [feesFailed, setFeesFailed] = useState(false);
   const todayYm = currentYm();
   const todayDay = new Date().getDate();
 
@@ -138,6 +141,27 @@ export function TabThisMonth({ state: S }: Props) {
     };
   }, []);
 
+  const loadAnnualFees = useCallback(async () => {
+    try {
+      const { res, data } = await fetchJson<{ cards?: FeeCard[]; error?: string }>(
+        "/api/credit-cards/annual-fees",
+        { credentials: "include" }
+      );
+      if (!res.ok) throw new Error(data.error ?? "Failed to load annual fees");
+      setFeeCards(data.cards ?? []);
+      setFeesFailed(false);
+    } catch (e) {
+      console.error("[TabThisMonth] annual fees load failed", e);
+      setFeesFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAnnualFees();
+  }, [loadAnnualFees]);
+
+  useDomainEvent("cards:changed", () => void loadAnnualFees());
+
   useDomainEvent(
     ["expense:changed", "cards:changed"],
     () => {
@@ -162,16 +186,19 @@ export function TabThisMonth({ state: S }: Props) {
 
   const events = useMemo(
     () =>
-      getCalendarEvents(
-        S,
-        viewYm,
-        subscriptions,
-        cardCycles,
-        statementEntries ?? [],
-        calendarCards,
-        investments
-      ),
-    [S, viewYm, subscriptions, cardCycles, statementEntries, calendarCards, investments]
+      [
+        ...getCalendarEvents(
+          S,
+          viewYm,
+          subscriptions,
+          cardCycles,
+          statementEntries ?? [],
+          calendarCards,
+          investments
+        ),
+        ...annualFeeEvents(feeCards, viewYm),
+      ].sort((a, b) => a.day - b.day),
+    [S, viewYm, subscriptions, cardCycles, statementEntries, calendarCards, investments, feeCards]
   );
   const grid = useMemo(
     () => attachEventsToGrid(buildMonthGrid(viewYm), events),
@@ -262,10 +289,19 @@ export function TabThisMonth({ state: S }: Props) {
           <span><i style={{ background: "rgba(181,72,46,.2)" }} />Payment due</span>
           <span><i style={{ background: "rgba(61,107,142,.2)" }} />Loan ends</span>
           <span><i style={{ background: "rgba(90,70,120,.25)" }} />Recurring due</span>
+          <span><i style={{ background: "rgba(150,60,110,.25)" }} />Annual fee</span>
         </div>
       </div>
 
       <h2>Upcoming in {formatMonthLabel(viewYm)}</h2>
+      {feesFailed ? (
+        <p className="note" role="alert">
+          Card annual fees couldn&apos;t be loaded, so they may be missing here.{" "}
+          <button type="button" className="btn ghost sm" onClick={() => void loadAnnualFees()}>
+            Retry
+          </button>
+        </p>
+      ) : null}
       <div className="card">
         {events.length === 0 ? (
           <p style={{ color: "var(--muted)", fontStyle: "italic" }}>

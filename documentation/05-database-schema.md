@@ -110,6 +110,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 109 | `109_miles_conversion_fee_expense.sql` | `miles_activity.fee_expense_id`; `miles_convert_with_fee` logs a conversion and its fee expense (with the card ledger row) in one transaction; `miles_undo_activity` removes that expense too |
 | 110 | `110_insurance_policy_details.sql` | `insurance_policies`: policy number, type, dates, billing frequency and amount, known price change, `instalment_loan_id` (card plan paying the premium) and `benefits` |
 | 111 | `111_insurance_paid_before.sql` | `insurance_policies.paid_before_amount`: premiums paid before the policy was added to the app |
+| 112 | `112_card_annual_fees.sql` | `credit_cards.annual_fee`, `approved_on`, `annual_fee_date_estimated`; `card_annual_fees`: the result of each year's fee per card, and the reminders sent |
 
 ---
 

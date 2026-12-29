@@ -23,6 +23,15 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   "This payment has already been undone. Refresh to see the latest.",
   "Request key already used for another statement",
   "Invalid paymentTransactionId",
+  // lib/cards/annual-fee.ts — card annual fees; app/api/cron/annual-fees.
+  "Enter the fee as an amount of 0 or more",
+  "Enter a valid approval date",
+  "The approval date can't be in the future",
+  "Enter the approval date; the fee falls on its anniversary",
+  "Unknown fee year",
+  "Choose waived, paid or card cancelled",
+  "Enter the amount paid as 0 or more",
+  "Annual fee reminders finished with failures",
   // lib/content/load.ts — content tracker.
   "Enter a name for this job",
   "Unknown stage",

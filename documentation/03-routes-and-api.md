@@ -134,6 +134,9 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | DELETE | `/api/credit-cards/statements/[id]/pay` | same | `undoCardStatementPayment` |
 | GET | `/api/credit-cards/calendar` | `app/api/credit-cards/calendar/route.ts` | Calendar amounts for This Month |
 | GET | `/api/credit-cards/reward-caps` | `app/api/credit-cards/reward-caps/route.ts` | `loadCardCaps` |
+| GET | `/api/credit-cards/annual-fees` | `app/api/credit-cards/annual-fees/route.ts` | `loadFeeCardsByUser`; also `telegramLinked` |
+| PATCH | `/api/credit-cards/annual-fees/[cardId]` | `app/api/credit-cards/annual-fees/[cardId]/route.ts` | Fee and approval date: `{ annualFee, approvedOn, estimated }` |
+| PUT | `/api/credit-cards/annual-fees/[cardId]` | same | One year's result: `{ cycleNo, status, amount?, waiverMethod?, note? }`; `status: null` clears it |
 
 ### Investments
 

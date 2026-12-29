@@ -298,14 +298,14 @@ Each month's instalment appears on **Recurring** in the **Income Tax** table, wh
 
 ### Credit Cards (`/cards`)
 
-**Purpose:** Card portfolio, SG rewards catalog advisor, statement cycles, tracked vs actual spend, payments.
+**Purpose:** Card portfolio, SG rewards catalog advisor, statement cycles, tracked vs actual spend, payments, annual fee dates and results.
 
 | Layer | Location |
 |-------|----------|
 | UI | [webapp/components/tabs/TabCards.tsx](../webapp/components/tabs/TabCards.tsx) |
 | APIs | `/api/credit-cards`, `/api/credit-cards/statements`, statement pay/undo |
 | lib | [webapp/lib/credit-cards/](../webapp/lib/credit-cards/), [webapp/lib/cards/](../webapp/lib/cards/), [webapp/lib/finance/card-rewards.ts](../webapp/lib/finance/card-rewards.ts) |
-| Tables | `credit_cards`, `card_statements`, `financial_accounts` |
+| Tables | `credit_cards`, `card_statements`, `card_annual_fees`, `financial_accounts` |
 
 See [07-credit-cards-and-statements.md](./07-credit-cards-and-statements.md).
 

@@ -25,6 +25,10 @@
     {
       "path": "/api/cron/month-end",
       "schedule": "30 15 28-31 * *"
+    },
+    {
+      "path": "/api/cron/annual-fees",
+      "schedule": "0 1 * * *"
     }
   ]
 }

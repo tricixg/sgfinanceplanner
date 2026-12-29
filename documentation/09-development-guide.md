@@ -29,8 +29,8 @@ Full user-facing steps: [webapp/README.md](../webapp/README.md).
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes (cloud mode) | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Anon key for client + RLS |
 | `NEXT_PUBLIC_SITE_URL` | Production | Magic link redirect base |
-| `SUPABASE_SERVICE_ROLE_KEY` | Optional (required for the month-end job) | Admin routes, dev bypass, `/api/cron/month-end` |
-| `CRON_SECRET` | Required for the month-end job | Random secret; Vercel Cron sends it as `Authorization: Bearer …`. Unset = the job refuses to run. Also guards `POST /api/ops/alert-test` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Optional (required for the month-end job) | Admin routes, dev bypass, `/api/cron/month-end`, `/api/cron/annual-fees` |
+| `CRON_SECRET` | Required for the scheduled jobs | Random secret; Vercel Cron sends it as `Authorization: Bearer …`. Unset = the job refuses to run. Also guards `POST /api/ops/alert-test` |
 | `ALERT_TELEGRAM_CHAT_ID` | Optional (turns alerts on) | Telegram chat that receives server-error alerts through the app's bot (needs `TELEGRAM_BOT_TOKEN`). See [Error tracking](#error-tracking) |
 | `MONTH_END_HEARTBEAT_URL` | Optional | https ping URL from a cron-monitoring service; the month-end job pings it each run and `<url>/fail` on failure. See [Month-end job](#month-end-job) |
 | `NEXT_PUBLIC_APP_TITLE` etc. | Optional | Branding ([config.ts](../webapp/lib/config.ts)) |
@@ -267,3 +267,15 @@ Vercel Hobby cron fires within the scheduled hour, which still falls on the last
 
 - If any user fails, the job answers **500** (`ok: false`, with the counts) instead of 200, so Vercel's cron log shows the run as failed, and it writes a `server_error` line (scope `cron/month-end`), which sends a Telegram alert when alerts are on.
 - **Missed runs:** set `MONTH_END_HEARTBEAT_URL` to a ping URL from a cron-monitoring service. Every authorised run pings it, including the 28th–30th when the job only skips, and a failed run pings `<url>/fail` instead. In the service, set the expected schedule to `30 15 28-31 * *` (UTC) with a grace period of about an hour (Hobby cron can fire late within the hour). If Vercel Cron stops firing, or `CRON_SECRET` is missing or wrong, no ping arrives and the service alerts you. The URL must be https; it is never logged. Healthchecks.io ping URLs accept `/fail`; check your service's docs for its failure signal.
+
+## Annual fee reminders
+
+`vercel.json` runs `/api/cron/annual-fees` daily at 01:00 UTC (9am Singapore; Hobby cron can fire up to an hour late).
+For every user with a linked Telegram account it sends one message covering the [card fees](./07-credit-cards-and-statements.md#annual-fees-migration-112)
+that need a heads-up or a statement check that day ([lib/jobs/annual-fees.ts](../webapp/lib/jobs/annual-fees.ts)).
+
+- **Needs** `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` and `TELEGRAM_BOT_TOKEN`; without one of them it answers 503 and sends nothing.
+- **Once each:** a reminder is marked as sent (`heads_up_sent_at`, `check_sent_at`) before it goes out, so running the job twice is safe. If sending fails the mark is taken back and the next day's run tries again. A missed day is caught up the same way.
+- **Failures:** answers 500 and writes a `server_error` line (scope `cron/annual-fees`), which sends an alert when alerts are on. Someone who has blocked the bot is counted in `blockedUsers`, not as a failure.
+- **Missed runs aren't monitored:** `MONTH_END_HEARTBEAT_URL` covers the month-end job only.
+- **To test:** `curl -H "Authorization: Bearer $CRON_SECRET" "https://<app>/api/cron/annual-fees"`. This sends any reminders that are really due.

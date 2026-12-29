@@ -56,6 +56,8 @@ export type CardCatalogEntry = {
   headline: string;
   rules: CardRewardRule[];
   caps?: CardCapProgram;
+  /** Yearly fee incl. GST (0 = none) and how to get it waived. Omit when not checked. */
+  annualFee?: { amount: number; waiver?: string };
   notes?: string;
 };
 
@@ -86,6 +88,11 @@ const CATALOG: CardCatalogEntry[] = [
     name: "DBS Altitude Visa",
     rewardType: "miles",
     headline: "Up to 3 mpd on travel; 2 mpd overseas",
+    annualFee: {
+      amount: 196.2,
+      waiver:
+        "Ask for a waiver in digibank or by phone. DBS lists no points waiver for this card.",
+    },
     rules: [
       r("travel", "3 mpd (online flight/hotel)", { milesPerDollar: 3 }),
       r("foreign", "2 mpd overseas", { milesPerDollar: 2 }),
@@ -116,6 +123,11 @@ const CATALOG: CardCatalogEntry[] = [
     name: "DBS Live Fresh",
     rewardType: "cashback",
     headline: "6% on shopping & transport with $800/mo spend; 0.3% other",
+    annualFee: {
+      amount: 196.2,
+      waiver:
+        "Ask for a waiver in digibank or by phone. DBS also lists a waiver for 7,200 DBS Points, from one month before the fee is due.",
+    },
     rules: [
       r("online", "6% shopping (online & in-store)", {
         cashbackPct: 6,
@@ -143,6 +155,11 @@ const CATALOG: CardCatalogEntry[] = [
     name: "DBS Woman's World Mastercard",
     rewardType: "miles",
     headline: "4 mpd on online spend (DBS Points → miles)",
+    annualFee: {
+      amount: 196.2,
+      waiver:
+        "Ask for a waiver in digibank or by phone, or use 7,200 DBS Points, from one month before the fee is due.",
+    },
     rules: [
       r("online", "4 mpd online (local & FCY online)", {
         milesPerDollar: 4,
@@ -177,6 +194,11 @@ const CATALOG: CardCatalogEntry[] = [
     name: "UOB Preferred Visa",
     rewardType: "miles",
     headline: "4 mpd on online & mobile contactless ($600/mo cap each)",
+    annualFee: {
+      amount: 196.2,
+      waiver:
+        "Use UNI$6,500 for a full waiver (UNI$3,250 for half), or ask UOB.",
+    },
     rules: [
       r("online", "4 mpd selected online spend", {
         milesPerDollar: 4,
@@ -204,6 +226,7 @@ const CATALOG: CardCatalogEntry[] = [
     name: "Singtel-UOB Card",
     rewardType: "cashback",
     headline: "12% Singtel bills; 10% online & mobile contactless ($800 min spend)",
+    annualFee: { amount: 0 },
     rules: [
       r("online", "10% local online", {
         cashbackPct: 10,
@@ -446,6 +469,7 @@ const CATALOG: CardCatalogEntry[] = [
     name: "Mari Credit Card",
     rewardType: "cashback",
     headline: "1.5% unlimited cashback",
+    annualFee: { amount: 0 },
     rules: [r("general", "1.5% all spend", { cashbackPct: 1.5 })],
   },
   {
@@ -469,6 +493,11 @@ const CATALOG: CardCatalogEntry[] = [
     name: "GXS Credit Card",
     rewardType: "cashback",
     headline: "1.75% unlimited local + Singtel; 3%+ on Grab (GrabCoins)",
+    annualFee: {
+      amount: 196.2,
+      waiver:
+        "GXS publishes no waiver rule; ask before the fee is due.",
+    },
     rules: [
       r("general", "1.75% local non-Grab spend", {
         cashbackPct: 1.75,

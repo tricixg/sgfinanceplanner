@@ -15,7 +15,7 @@ import { clampDay, effectiveCalendarDay, formatMonthLabel } from "./helpers";
 
 export type { CardCalendarCycle } from "@/lib/finance/calendar-cards";
 
-export type CalendarEventType = "salary" | "statement" | "payment" | "loan_end" | "recurring";
+export type CalendarEventType = "salary" | "statement" | "payment" | "loan_end" | "recurring" | "annual_fee";
 
 export type CalendarEvent = {
   day: number;
