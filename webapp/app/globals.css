@@ -5362,7 +5362,7 @@ a.metric:hover .metric-label {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 12px;
-  align-items: baseline;
+  align-items: center;
 }
 .rank-name {
   display: flex;
@@ -5372,7 +5372,7 @@ a.metric:hover .metric-label {
   font-size: 14px;
   font-weight: 500;
 }
-.rank-name span:last-child {
+.rank-name > span:last-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9350,7 +9350,6 @@ button.cash-plan-sign {
   font-size: 0.85em;
 }
 .cat-emoji {
-  display: inline-block;
   margin-right: 0.4em;
 }
 .tip {
