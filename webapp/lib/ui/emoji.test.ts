@@ -13,7 +13,8 @@ describe("categoryEmoji", () => {
     ["Groceries", "🛒"],
     ["Household", "🏠"],
     ["Family allowance", "👪"],
-    ["Living & variable spend", "🛍️"],
+    ["Living & variable spend", "🧺"],
+    ["Shopping", "🛍️"],
     ["Healthcare", "🩺"],
     ["Emergency / cash savings", "🪙"],
   ])("matches %s", (name, emoji) => {
