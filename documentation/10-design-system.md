@@ -68,7 +68,7 @@ React primitives in `components/ui/`:
 | `Delta` | Signed percentage with arrow, coloured by whether the change is favourable |
 | `ProgressBar` | Budget / goal progress with default, warn and over tones |
 | `MonthNav` | ‹ Month › header for single-month pages |
-| `Tip` | Page help folded to one line; keep warnings and assumptions as an open `.callout` |
+| `Tip` | Page help or assumptions folded to one line; keep warnings as an open `.callout` |
 | `CategoryName` | Category name with a matching emoji from [`lib/ui/emoji.ts`](../webapp/lib/ui/emoji.ts); the stored name is untouched |
 | `Skeleton`, `SkeletonLines`, `EmptyState`, `ErrorState` | Loading, empty and error states |
 

@@ -179,8 +179,7 @@ export function TabYear({ state: S, savings, openCycles }: Props) {
         <ChartBox type="bar" data={chartData} options={chartOpts} tall />
       </div>
 
-      <div className="callout tip">
-        <span className="ico">Assumptions</span>
+      <Tip title="Projection assumptions">
         “Now” matches your net worth on Cash Accounts (CPF, investments, funds,
         cash, less margin, instalment, personal and balance-transfer loans and
         card balances). Each month, take-home pay is reduced by budget spend,
@@ -188,7 +187,7 @@ export function TabYear({ state: S, savings, openCycles }: Props) {
         Instalment and personal loans are paid down by their monthly amount;
         balance-transfer loans and card balances are held flat. Insurance
         premiums stay constant. Income tax is not modelled.
-      </div>
+      </Tip>
 
       <CpfAssumptions state={S} />
 

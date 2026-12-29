@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Tip } from "@/components/ui/Tip";
 import type { DashboardState } from "@/lib/types";
 import { cpfAgeForMonth, cpfBandForAge, CPF_MAX_MODELLED_AGE } from "@/lib/finance/cpf";
 import { currentYm } from "@/lib/finance/helpers";
@@ -11,8 +12,7 @@ export function CpfAssumptions({ state: S }: { state: Pick<DashboardState, "date
   const band = cpfBandForAge(age);
   const a = band.allocation;
   return (
-    <div className="callout tip">
-      <span className="ico">Assumptions</span>
+    <Tip title={age == null ? "CPF assumptions · date of birth not set" : "CPF assumptions"}>
       {age == null ? (
         <>
           Date of birth not set, so the “under 35” CPF rates are assumed.{" "}
@@ -33,6 +33,6 @@ export function CpfAssumptions({ state: S }: { state: Pick<DashboardState, "date
       CPF Board’s 2026 rates; age {CPF_MAX_MODELLED_AGE} and over uses the 60–64 row, the
       1 Jan 2027 increase for ages 55–65 is not modelled, and the $8,000 monthly wage ceiling
       applies. Bonuses (additional wages) and income tax are not modelled.
-    </div>
+    </Tip>
   );
 }
