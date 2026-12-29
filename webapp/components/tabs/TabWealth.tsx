@@ -29,6 +29,7 @@ import { ChartBox } from "@/components/ChartBox";
 import { DecimalInput } from "@/components/DecimalInput";
 import { AppDataContext } from "@/contexts/app-data-contexts";
 import { removedIds } from "@/lib/sync/explicit-delete";
+import { usePremiumsPaid } from "@/hooks/usePremiumsPaid";
 import { useDomainLoadError } from "@/hooks/useDomainLoadError";
 import { RecurringScheduleFields } from "@/components/recurring/RecurringScheduleFields";
 import { useLiveQuotes } from "@/hooks/useLiveQuotes";
@@ -102,6 +103,7 @@ export function TabWealth({
   savingsGoals = [],
 }: Props) {
   const appData = useContext(AppDataContext);
+  const { paid: premiumsPaidById } = usePremiumsPaid();
   const holdingsLoadError = useDomainLoadError("holdings").error;
   const fundsLoadError = useDomainLoadError("funds").error;
   const profileLoadError = useDomainLoadError("profile").error;
@@ -984,8 +986,9 @@ export function TabWealth({
               <tbody>
                 {S.ilpPolicies.map((p, i) => {
                   const lock = lockInStatus(p);
-                  const profit = ilpProfit(p);
-                  const premiumsPaid = estimatedPremiumsPaid(p);
+                  const history = p.id ? premiumsPaidById?.[p.id]?.total : undefined;
+                  const profit = ilpProfit(p, undefined, history);
+                  const premiumsPaid = history ?? estimatedPremiumsPaid(p);
                   return (
                     <tr key={i}>
                       <td>{p.insurer || "—"}</td>

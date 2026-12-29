@@ -148,6 +148,8 @@ const ROUTE_DOMAINS: Readonly<Record<string, readonly DataDomain[]>> = {
   "/wealth": ["prefs", "profile", "loans", "otherLoans", "budget", "cards", "holdings", "snapshots"],
   "/cpf": ["profile", "cards", "cpfContributions", "cpfTransactions"],
   "/debt": ["profile", "loans", "otherLoans", "cards"],
+  // Loans for the instalment plan a premium is paid through.
+  "/insurance": ["profile", "loans"],
   "/me": ["prefs", "profile", "loans", "otherLoans", "budget", "cards", "holdings", "snapshots"],
 };
 
@@ -185,6 +187,7 @@ const ROUTE_LAZY: Readonly<Record<string, readonly LazyDomain[]>> = {
   "/bto": ["household"],
   "/me": ["household", ...SAVINGS_SET],
   "/debt": ["financialAccounts"],
+  "/insurance": ["financialAccounts"],
   "/miles": ["miles"],
 };
 

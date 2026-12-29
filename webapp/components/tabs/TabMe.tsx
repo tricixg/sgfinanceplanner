@@ -1,23 +1,16 @@
 "use client";
 
-import { EmptyState } from "@/components/ui/States";
 import { Tip } from "@/components/ui/Tip";
 import { canReplaceLocalState } from "@/lib/me/local-data-actions";
+import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
-import type { DashboardState, InsurancePolicy } from "@/lib/types";
+import type { DashboardState } from "@/lib/types";
 import { AppDataContext } from "@/contexts/app-data-contexts";
-import {
-  computedInsuranceMonthly,
-  defaultInsurancePolicy,
-} from "@/lib/finance";
-import { fmt, fmt2 } from "@/lib/finance/helpers";
+import { fmt2 } from "@/lib/finance/helpers";
 import { sgtTodayYmd } from "@/lib/time/sgt";
-import { removedIds } from "@/lib/sync/explicit-delete";
-import { useDomainLoadError } from "@/hooks/useDomainLoadError";
 import { PartnerCard } from "@/components/PartnerCard";
 import { ApplePayCard } from "@/components/integrations/ApplePayCard";
 import { TelegramLinkCard } from "@/components/integrations/TelegramLinkCard";
-import { RecurringScheduleFields } from "@/components/recurring/RecurringScheduleFields";
 import type { useHousehold } from "@/hooks/useHousehold";
 import { DecimalInput } from "@/components/DecimalInput";
 import { IncomeSourcesCard } from "@/components/income/IncomeSourcesCard";
@@ -49,17 +42,11 @@ export function TabMe({
   authEnabled = false,
 }: Props) {
   const appData = useContext(AppDataContext);
-  const [editingInsurance, setEditingInsurance] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordMsg, setPasswordMsg] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
-  const [savingInsurance, setSavingInsurance] = useState(false);
-  const [insuranceDraft, setInsuranceDraft] = useState(S.insurancePolicies);
-  /** The list as it was when editing started: only rows removed from it are deleted. */
-  const [insuranceAtEditStart, setInsuranceAtEditStart] = useState(S.insurancePolicies);
-  const profileLoadError = useDomainLoadError("profile").error;
   const [signingOut, setSigningOut] = useState(false);
   const [editingSalary, setEditingSalary] = useState(false);
   const [savingSalary, setSavingSalary] = useState(false);
@@ -68,12 +55,6 @@ export function TabMe({
     salaryCreditDay: S.salaryCreditDay,
     dateOfBirth: S.dateOfBirth ?? "",
   });
-  const insurancePolicies = editingInsurance ? insuranceDraft : S.insurancePolicies;
-  const insuranceTotal = computedInsuranceMonthly({
-    ...S,
-    insurancePolicies,
-  });
-
   useEffect(() => {
     if (!editingSalary) {
       setSalaryDraft({
@@ -148,52 +129,6 @@ export function TabMe({
     }
   };
 
-  const startInsuranceEdit = () => {
-    setInsuranceDraft(structuredClone(S.insurancePolicies));
-    setInsuranceAtEditStart(S.insurancePolicies);
-    setEditingInsurance(true);
-    console.info("[TabMe] insurance edit on");
-  };
-
-  const saveInsurance = async () => {
-    setSavingInsurance(true);
-    try {
-      if (appData?.configured) {
-        await appData.saveProfilePolicies({
-          insurancePolicies: insuranceDraft,
-          deletedInsuranceIds: removedIds(insuranceAtEditStart, insuranceDraft, (p) => p.id),
-        });
-      } else {
-        setState((prev) => ({ ...prev, insurancePolicies: insuranceDraft }));
-      }
-      setEditingInsurance(false);
-      console.info("[TabMe] insurance saved", { count: insuranceDraft.length });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Failed to save insurance";
-      onSaveError?.(msg);
-      console.error("[TabMe] insurance save failed", e);
-    } finally {
-      setSavingInsurance(false);
-    }
-  };
-
-  const updatePolicy = (i: number, patchPolicy: Partial<InsurancePolicy>) => {
-    setInsuranceDraft((prev) =>
-      prev.map((p, j) => (j === i ? { ...p, ...patchPolicy } : p))
-    );
-    console.info("[TabMe] updated insurance draft", i, patchPolicy);
-  };
-
-  const addPolicy = () => {
-    setInsuranceDraft((prev) => [...prev, defaultInsurancePolicy()]);
-    console.info("[TabMe] added insurance policy to draft");
-  };
-
-  const removePolicy = (i: number) => {
-    setInsuranceDraft((prev) => prev.filter((_, j) => j !== i));
-    console.info("[TabMe] removed insurance policy from draft", i);
-  };
-
   const savePassword = async () => {
     if (newPassword.length < 8) {
       setPasswordMsg("Password must be at least 8 characters.");
@@ -236,11 +171,11 @@ export function TabMe({
   return (
     <section className="panel on">
       <Tip>
-        Your salary and non-ILP insurance live here. When signed in, savings balances are on{" "}
+        Your salary lives here. When signed in, savings balances are on{" "}
         <b>Savings &amp; Goals</b>; legacy accounts below still apply if you use browser-only mode.
-        Insurance premiums total <b>{fmt(insuranceTotal)}/mo</b> and flow to <b>Budget</b>. CPF is on{" "}
-        <b>CPF Outlook</b>; ILP is on <b>Investment</b>. Click <b>Edit</b> on Salary to change
-        take-home inputs; insurance auto-saves when edited.
+        Policies and premiums are on <Link href="/insurance">Insurance</Link>, CPF is on{" "}
+        <b>CPF Outlook</b>, and ILP is on <b>Investment</b>. Click <b>Edit</b> on Salary to change
+        take-home inputs.
       </Tip>
 
       <div className="section-head">
@@ -348,146 +283,6 @@ export function TabMe({
       </div>
 
       <IncomeSourcesCard authEnabled={authEnabled} />
-
-      <div className="section-head">
-        <h2>Insurance (non-ILP)</h2>
-        {editingInsurance ? (
-          <button
-            type="button"
-            className="btn sm"
-            disabled={savingInsurance}
-            onClick={() => void saveInsurance()}
-          >
-            {savingInsurance ? "Saving…" : "Save"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={startInsuranceEdit}
-            disabled={Boolean(profileLoadError)}
-          >
-            Edit
-          </button>
-        )}
-      </div>
-      <div className="card">
-        {editingInsurance ? (
-          <>
-            {insurancePolicies.length === 0 ? (
-              <p style={{ color: "var(--muted)", fontStyle: "italic", marginBottom: 12 }}>
-                No policies yet. Add term life, PA, CI, or other non-ILP cover.
-              </p>
-            ) : (
-              <>
-                <div className="table-scroll">
-                <div className="editrow head insurance">
-                  <span>Plan</span>
-                  <span>Insurer</span>
-                  <span>Premium / mo</span>
-                  <span>Notes</span>
-                  <span>Due</span>
-                  <span>Pay from</span>
-                  <span></span>
-                </div>
-                {insurancePolicies.map((p, i) => (
-                  <div className="editrow insurance" key={i}>
-                    <input
-                      type="text"
-                      value={p.name}
-                      placeholder="e.g. ECI"
-                      onChange={(e) => updatePolicy(i, { name: e.target.value })}
-                    />
-                    <input
-                      type="text"
-                      value={p.insurer}
-                      placeholder="Insurer"
-                      onChange={(e) => updatePolicy(i, { insurer: e.target.value })}
-                    />
-                    <DecimalInput
-                      value={p.monthlyPremium}
-                      step={0.01}
-                      onChange={(v) => updatePolicy(i, { monthlyPremium: v })}
-                    />
-                    <input
-                      type="text"
-                      value={p.notes}
-                      placeholder="Optional"
-                      onChange={(e) => updatePolicy(i, { notes: e.target.value })}
-                    />
-                    <RecurringScheduleFields
-                      inline
-                      deductionDay={p.deductionDay}
-                      defaultFinancialAccountId={p.defaultFinancialAccountId}
-                      onDeductionDayChange={(day) => updatePolicy(i, { deductionDay: day })}
-                      onAccountChange={(id) =>
-                        updatePolicy(i, { defaultFinancialAccountId: id })
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="btn del sm"
-                      onClick={() => removePolicy(i)}
-                    >
-                      del
-                    </button>
-                  </div>
-                ))}
-                </div>
-              </>
-            )}
-            <div className="toolbar">
-              <button type="button" className="btn ghost sm" onClick={addPolicy}>
-                + Add policy
-              </button>
-            </div>
-          </>
-        ) : S.insurancePolicies.length === 0 ? (
-          <EmptyState
-            emoji="☂️"
-            title="No policies yet"
-            action={
-              <button type="button" className="btn sm" onClick={startInsuranceEdit} disabled={Boolean(profileLoadError)}>
-                Add a policy
-              </button>
-            }
-          >
-            Add term life, personal accident or other cover to count the premiums in your budget.
-          </EmptyState>
-        ) : (
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Plan</th>
-                  <th>Insurer</th>
-                  <th className="num">Premium / mo</th>
-                  <th>Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {S.insurancePolicies.map((p, i) => (
-                  <tr key={i}>
-                    <td>{p.name || "—"}</td>
-                    <td>{p.insurer || "—"}</td>
-                    <td className="num">{fmt2(p.monthlyPremium)}</td>
-                    <td>{p.notes || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div className="minirow tot" style={{ marginTop: 12 }}>
-          <span className="k">Total insurance / mo</span>
-          <span className="v">{fmt2(insuranceTotal)}</span>
-          {!editingInsurance && (
-            <span className="note" style={{ gridColumn: "1 / -1", marginTop: 4 }}>
-              Flows to Budget &amp; Savings · click Edit to change
-            </span>
-          )}
-        </div>
-      </div>
 
       <h2>Settings</h2>
       {household ? (

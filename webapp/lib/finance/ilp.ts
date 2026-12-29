@@ -46,8 +46,13 @@ export function estimatedNetPremiumsPaid(
   return Math.max(0, gross - bonus);
 }
 
-export function ilpProfit(policy: IlpPolicy, asOfYm?: string): number {
-  return policy.accountValue - estimatedNetPremiumsPaid(policy, asOfYm);
+/** `premiumsPaid` is the total from the payment history; without it the months are counted. */
+export function ilpProfit(policy: IlpPolicy, asOfYm?: string, premiumsPaid?: number): number {
+  const net =
+    premiumsPaid === undefined
+      ? estimatedNetPremiumsPaid(policy, asOfYm)
+      : Math.max(0, premiumsPaid - (policy.initialBonus ?? 0));
+  return policy.accountValue - net;
 }
 
 export function ilpTotalValue(S: DashboardState): number {

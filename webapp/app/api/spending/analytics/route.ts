@@ -1,3 +1,4 @@
+import { currentCategoryLabel } from "@/lib/finance/insurance";
 import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
@@ -128,7 +129,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     id: String(row.id),
     amount: Number(row.amount ?? 0),
     spentAt: String(row.spent_at ?? "").slice(0, 10),
-    category: String(row.category ?? ""),
+    category: currentCategoryLabel(String(row.category ?? "")),
     budgetLineId: row.budget_line_id ? String(row.budget_line_id) : null,
     financialAccountId: row.financial_account_id
       ? String(row.financial_account_id)

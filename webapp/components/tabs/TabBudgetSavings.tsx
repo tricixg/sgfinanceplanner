@@ -648,12 +648,12 @@ export function TabBudgetSavings({
           <>
             Click <b>Edit</b> to change categories. Savings accounts and goals live on{" "}
             <b>Savings &amp; Goals</b>. Loans, insurance, and ILP premiums are auto from{" "}
-            <b>Debts &amp; Loans</b>, <b>ME</b>, and <b>Investment</b>.
+            <b>Debts &amp; Loans</b>, <b>Insurance</b>, and <b>Investment</b>.
           </>
         ) : (
           <>
             Past months are read-only. You can edit the current month and next month. Loans,
-            insurance, and ILP premiums are auto from <b>Debts &amp; Loans</b>, <b>ME</b>, and{" "}
+            insurance, and ILP premiums are auto from <b>Debts &amp; Loans</b>, <b>Insurance</b>, and{" "}
             <b>Investment</b>.
           </>
         )}

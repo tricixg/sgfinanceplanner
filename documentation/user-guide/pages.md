@@ -295,6 +295,25 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 
 ---
 
+### Insurance
+
+**Purpose:** Your **policies** (non-ILP), what they cover, and when premiums are due.
+
+**You’ll see:**
+
+- The monthly amount Budget counts, total premiums a year, and the next premium
+- Cover for death, disability, critical illness and accident. Don't add these up: one policy can pay several from the same sum
+- **Paid so far** — payments you recorded, plus every due date before you added the policy, counted as paid at the current premium. If you paid a different amount back then, enter it as *Paid before using this app*
+- A card per policy, with a **Check** label when something needs doing (a payment not recorded, a yearly premium due within 60 days, a finished instalment plan, a price change)
+
+**Yearly premium split into card instalments (e.g. a PPP):** add the plan under **Debts & Loans**, then pick it under *Paid through an instalment plan?* on the policy. Budget counts the instalments and not the premium, so it isn't counted twice. Link the new plan after each renewal.
+
+**Yearly premium paid in one go:** Budget sets aside a share each month; **Recurring** and the calendar show the full bill in the month it's due.
+
+ILPs stay on **Investment**.
+
+---
+
 ### Debts & Loans
 
 **Purpose:** **Instalment loans** (often tied to a card) and **other loans** (personal, balance transfer).
@@ -317,13 +336,12 @@ What each page is for, in sidebar order. Page names match the sidebar labels.
 **You’ll see:**
 
 - Salary, commission, salary credit day
-- Insurance policies (non-ILP) and premiums
 - **Partner** — invite by email to share household savings
 - Sign out
 
 The Me page has no **Reset all to zero**, **Add dummy data**, **Import JSON** or **Export dashboard JSON** buttons: they only changed what was on screen (nothing was saved) and could lead to real data being overwritten by a later edit.
 
-**Typical use:** Set up once; revisit when salary or insurance changes; invite partner; backups of your saved data are handled by Supabase (see `documentation/05-database-schema.md`), not by this page.
+**Typical use:** Set up once; revisit when salary changes; invite partner; backups of your saved data are handled by Supabase (see `documentation/05-database-schema.md`), not by this page.
 
 ---
 

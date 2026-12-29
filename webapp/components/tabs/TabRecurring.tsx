@@ -514,7 +514,8 @@ export function TabRecurring({ enabled, onReload }: Props) {
       </div>
 
       <Tip>
-        Set <b>Due day</b> and <b>Pay from</b> when editing loans (Debts &amp; Loans), insurance (ME),
+        Set <b>Due day</b> and <b>Pay from</b> when editing loans (Debts &amp; Loans), insurance
+        (Insurance),
         or ILP (Investment). ILP premiums are listed under <b>Recurring Invest</b>. Add other recurring
         items in the tables below and record those payments there. Income tax GIRO instalments come
         from the <b>Income Tax</b> page.
@@ -576,7 +577,7 @@ export function TabRecurring({ enabled, onReload }: Props) {
             <tbody>
               {renderRecurringRows(
                 recurringPaymentRows,
-                "No debt or insurance items yet. Configure those on Debts & Loans or ME."
+                "No debt or insurance items yet. Configure those on Debts & Loans or Insurance."
               )}
             </tbody>
           </table>

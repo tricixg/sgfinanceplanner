@@ -1065,10 +1065,6 @@ tfoot td {
 .holdings-summary .stat {
   margin: 0;
 }
-.editrow.insurance {
-  grid-template-columns: 1fr 0.85fr 0.75fr 0.9fr 0.55fr 0.85fr auto;
-  min-width: 820px;
-}
 .editrow.accounts {
   grid-template-columns: 1.3fr 0.85fr 1fr auto;
   min-width: 640px;
@@ -1641,6 +1637,80 @@ tr.computed-row td {
 }
 .ilp-edit-grid label.full {
   grid-column: 1 / -1;
+}
+.ilp-edit-grid .full {
+  grid-column: 1 / -1;
+}
+.insurance-page p.note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.insurance-form .recurring-schedule-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.insurance-policies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 0 16px;
+  align-items: start;
+}
+.insurance-editing {
+  grid-column: 1 / -1;
+}
+.insurance-policy .section-head {
+  margin-top: 0;
+  justify-content: space-between;
+}
+.insurance-policy .section-head h3,
+.insurance-policy .section-head p.note {
+  margin: 0;
+}
+.insurance-policy .btn {
+  margin-top: 12px;
+}
+.insurance-alert {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--gold-soft);
+  font-size: 13px;
+}
+.insurance-benefit-label {
+  display: block;
+  margin: 0;
+}
+.insurance-benefit-edit {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.insurance-form-end {
+  margin-top: 14px;
+}
+.insurance-ended {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.insurance-ended input {
+  min-height: 0;
+}
+.insurance-problem {
+  color: var(--rust);
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .insurance-form .ilp-edit-grid {
+    grid-template-columns: 1fr;
+  }
+  .insurance-benefit-edit {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .ilp-edit-grid input,
 .ilp-edit-grid select {
