@@ -10,6 +10,8 @@
 export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   // supabase/migrations/097 and lib/expenses/expense-write.ts — expense edits.
   "Amount must be a number above 0",
+  // app/api/transactions/[recordType]/[id] — card row edits.
+  "Amount can't be less than what has already been reimbursed",
   "Can't change the amount of a loan, BNPL or fund payment. Delete it and record it again.",
   "This payment is linked to more than one cash entry. Delete it and record it again.",
   // supabase/migrations/096 and lib/credit-cards/card-statements/pay.ts — card payments.

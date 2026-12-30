@@ -11,6 +11,9 @@ export type ReimbursementSourceMeta = {
 
 const NOTE_MAX = 80;
 
+/** Start of every note formatReimbursementNote writes. */
+export const AUTO_REIMBURSEMENT_NOTE_PREFIX = "Reimb · ";
+
 function idTail(id: string): string {
   const compact = id.replace(/-/g, "");
   return compact.slice(-4).toLowerCase() || id.slice(-4);
@@ -29,5 +32,5 @@ export function formatReimbursementNote(source: ReimbursementSourceMeta): string
   const amount = fmt2(Math.abs(source.amount));
   const note = clipNote(source.note);
   const when = formatTransactionWhen(source.whenIso);
-  return `Reimb · ${tail} · ${amount} · ${note} · ${when}`;
+  return `${AUTO_REIMBURSEMENT_NOTE_PREFIX}${tail} · ${amount} · ${note} · ${when}`;
 }

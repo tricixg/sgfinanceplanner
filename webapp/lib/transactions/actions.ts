@@ -266,9 +266,7 @@ export async function reimburseTransactionWithLedger(
   const account = await loadFinancialAccount(supabase, userId, financialAccountId);
   if (!account) throw new Error("Invalid account");
 
-  if (recordType === "expense" || recordType === "budget") {
-    await applyReimbursementBudgetImpact(supabase, userId, recordType, id, amount);
-  }
+  await applyReimbursementBudgetImpact(supabase, userId, recordType, id, amount);
 
   const nowIso = new Date().toISOString();
   const note =

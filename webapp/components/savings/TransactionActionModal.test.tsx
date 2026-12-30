@@ -79,6 +79,7 @@ function view(patch: Partial<UnifiedTransaction>) {
     recordType: "expense",
     transactionType: "expense",
     amount: -10,
+    reimbursedAmount: 0,
     note: "",
     category: "Household",
     spentAt: "2026-06-10",
@@ -141,7 +142,6 @@ describe("TransactionActionModal details and editing", () => {
     view({ note: "Lunch" });
     await click("Edit");
     expect(button("Edit")).toBeUndefined();
-    expect(button("Reimburse")!.disabled).toBe(true);
     await type("Note", "Dinner");
     await click("Save");
     expect(patchBody().note).toBe("Dinner");
@@ -190,7 +190,7 @@ describe("TransactionActionModal details and editing", () => {
     await type("Amount", "25");
     await click("Save");
     expect(host.querySelector(".tx-details-amount")!.textContent).toContain("25.00");
-    expect(field("Reimburse amount")!.value).toBe("25");
+    expect(field("Reimburse amount")!.value).toBe("25.00");
   });
 
   it("shows and saves a savings record in Singapore time", async () => {

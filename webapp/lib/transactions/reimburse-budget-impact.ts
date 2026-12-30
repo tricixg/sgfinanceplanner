@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getBudgetTransactionById } from "@/lib/budget/transactions";
+import { getSavingsTransactionById } from "@/lib/savings/ledger";
 import { mapExpense } from "@/lib/savings/db-mappers";
 import { assertReimbursementAllowed } from "@/lib/transactions/reimburse-totals";
 
@@ -62,5 +63,15 @@ export async function applyReimbursementBudgetImpact(
     return;
   }
 
-  console.info("[reimburse-budget] savings row — no budget cap", { id });
+  const row = await getSavingsTransactionById(supabase, userId, id);
+  if (!row) throw new Error("Not found");
+  await assertReimbursementAllowed(
+    supabase,
+    userId,
+    "savings",
+    id,
+    Math.abs(row.amount),
+    reimburseAmount
+  );
+  console.info("[reimburse-budget] savings row reimbursement allowed", { id });
 }

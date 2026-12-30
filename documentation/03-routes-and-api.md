@@ -178,7 +178,8 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | POST | `/api/transactions` | same | **410** — CSV import disabled |
 | PATCH | `/api/transactions/[recordType]/[id]` | `app/api/transactions/[recordType]/[id]/route.ts` | `recordType`: `expense` \| `savings` \| `budget` |
 | DELETE | `/api/transactions/[recordType]/[id]` | same | `lib/transactions/actions` |
-| POST | `/api/transactions/[recordType]/[id]/reimburse` | `.../reimburse/route.ts` | Reimbursement ledger |
+| POST | `/api/transactions/[recordType]/[id]/reimburse` | `.../reimburse/route.ts` | Reimbursement ledger; refused above what is left of the transaction |
+| GET | `/api/transactions/[recordType]/[id]/reimbursements` | `.../reimbursements/route.ts` | Reimbursement history of one transaction, newest first |
 
 **GET /api/transactions** query params (common): `source` (`all` \| `savings` \| `budget` \| `expense`), `limit`, `offset`, `dateFrom`, `dateTo`, `accountId`, `poolId`, `financialAccountId`, `kind`, `transactionType`.
 

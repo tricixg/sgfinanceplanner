@@ -163,12 +163,13 @@ function roundCents(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** Looks up the linked reimbursement total for a row (expense records, and budget rows that are themselves expense/subscription spend). */
+/** Looks up the linked reimbursement total for a row (expense records, cash account rows, and budget rows that are themselves expense/subscription spend). */
 export function reimbursedAmountForUnified(
   tx: Pick<UnifiedTransaction, "recordType" | "id" | "transactionType">,
   totals: ReimbursementTotalsBySource
 ): number {
   if (tx.recordType === "expense") return totals.expense.get(tx.id) ?? 0;
+  if (tx.recordType === "savings") return totals.savings?.get(tx.id) ?? 0;
   if (
     tx.recordType === "budget" &&
     (tx.transactionType === "expense" || tx.transactionType === "subscription")
@@ -225,7 +226,7 @@ export async function listUnifiedTransactions(
   const fetchExpenses = includeExpenses;
 
   const window = offset + limit;
-  const needsReimbursements = fetchExpenses || fetchBudget;
+  const needsReimbursements = fetchExpenses || fetchBudget || fetchSavings;
 
   // The filtered total doesn't depend on the page, so it is asked for at the same time (PERF-06).
   const sumsPromise: Promise<[number, number, number]> | null = unifiedListHasFilters(opts)
