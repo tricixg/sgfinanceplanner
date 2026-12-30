@@ -12,6 +12,7 @@ import { DailyCashflowCalendar } from "@/components/cashflow/DailyCashflowCalend
 import { IncomeKpiStrip } from "@/components/income/IncomeKpiStrip";
 import { IncomeMonthlyTable } from "@/components/income/IncomeMonthlyTable";
 import { IncomeCategoryChart } from "@/components/income/IncomeCategoryChart";
+import { IncomeMonthCompareChart } from "@/components/income/IncomeMonthCompareChart";
 import { IncomeStackedBarChart } from "@/components/income/IncomeStackedBarChart";
 import { InterestEarnedCard } from "@/components/income/InterestEarnedCard";
 import { IncludeCheckbox } from "@/components/IncludeCheckbox";
@@ -226,6 +227,7 @@ export function TabPastCashflow({ enabled }: Props) {
           <IncomeKpiStrip analytics={activeIncomeAnalytics} />
           <IncomeMonthlyTable analytics={activeIncomeAnalytics} />
           <IncomeCategoryChart analytics={activeIncomeAnalytics} />
+          <IncomeMonthCompareChart includeReimbursements={includeReimbursements} />
           <IncomeStackedBarChart
             title="Income by account (5 months)"
             monthly={activeIncomeAnalytics.monthly}

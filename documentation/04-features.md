@@ -52,9 +52,11 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 
 **Daily calendar:** each day of the chosen month shows its income and expenses in whole dollars, with exact month totals below. It uses the same rows as the monthly tables, so it follows the page's View (discretionary or all spending) and "Include reimbursements" settings. A day opens its transactions.
 
+**Monthly comparison:** Spending by category and Income by category each show one month's total per category, with a marker for the month before, and step month by month. Both use the shared `MonthCompareChart`.
+
 | Layer | Location |
 |-------|----------|
-| UI | [TabPastCashflow.tsx](../webapp/components/tabs/TabPastCashflow.tsx), [DailyCashflowCalendar.tsx](../webapp/components/cashflow/DailyCashflowCalendar.tsx) |
+| UI | [TabPastCashflow.tsx](../webapp/components/tabs/TabPastCashflow.tsx), [DailyCashflowCalendar.tsx](../webapp/components/cashflow/DailyCashflowCalendar.tsx), [MonthCompareChart.tsx](../webapp/components/cashflow/MonthCompareChart.tsx) |
 | APIs | `/api/spending/analytics`, `/api/income/analytics` (`daily` holds the per-day totals) |
 | lib | [webapp/lib/spending/analytics.ts](../webapp/lib/spending/analytics.ts), [webapp/lib/income/analytics.ts](../webapp/lib/income/analytics.ts) |
 
