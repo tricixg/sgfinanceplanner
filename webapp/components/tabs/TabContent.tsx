@@ -10,12 +10,14 @@ import { ContentPayoutForm } from "@/components/content/ContentPayoutForm";
 import { ContentPayoutsTable } from "@/components/content/ContentPayoutsTable";
 import { ShopeeCommission } from "@/components/content/ShopeeCommission";
 import { ContentTimeline } from "@/components/content/ContentTimeline";
+import { IncomeCategorySetup } from "@/components/income/IncomeCategorySetup";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ErrorState, SkeletonLines } from "@/components/ui/States";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useContent } from "@/hooks/useContent";
 import { useIncomeCategories } from "@/hooks/useIncomeCategories";
 import {
+  findContentIncomeCategory,
   fmtFeeTotal,
   jobStatus,
   listJobs,
@@ -42,7 +44,8 @@ type View = "board" | "list" | "timeline";
 export function TabContent({ enabled }: Props) {
   const content = useContent(enabled);
   const { accounts: allAccounts } = useAccounts();
-  const { categories } = useIncomeCategories(enabled);
+  const income = useIncomeCategories(enabled);
+  const { categories } = income;
   const accounts = useMemo(() => allAccounts.filter((a) => !a.hidden), [allAccounts]);
 
   const [area, setArea] = useState<Area>("overview");
@@ -89,6 +92,23 @@ export function TabContent({ enabled }: Props) {
       <section className="panel on">
         <SkeletonLines lines={6} label="Loading content jobs" />
       </section>
+    );
+  }
+
+  // Nothing recorded and no category to file payouts under: set that up first.
+  const unused = !jobs.length && !payouts.length && !content.commissions.length;
+  if (unused && income.loading) {
+    return (
+      <section className="panel on">
+        <SkeletonLines lines={6} label="Loading content jobs" />
+      </section>
+    );
+  }
+  if (unused && income.configured && !findContentIncomeCategory(categories)) {
+    return (
+      <IncomeCategorySetup name="Content Creation" title="Track your content income" income={income}>
+        Brand payouts and Shopee commission are recorded as income under their own category. Add it to start.
+      </IncomeCategorySetup>
     );
   }
 

@@ -45,7 +45,7 @@ export type TaxAssessment = {
   paymentMethod: TaxPaymentMethod;
   deductionDay: number | null;
   defaultFinancialAccountId: string | null;
-  /** Budget category payments are logged under (e.g. "Tax"). */
+  /** Budget category payments are logged under (e.g. "Tax & Misc Fees"). */
   budgetCategory: string;
   notes: string;
   instalments: TaxInstalment[];

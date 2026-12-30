@@ -4,17 +4,18 @@ import { useMemo, useState } from "react";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useIncomeCategories } from "@/hooks/useIncomeCategories";
 import { useOncall } from "@/hooks/useOncall";
+import { IncomeCategorySetup } from "@/components/income/IncomeCategorySetup";
 import { OncallLogTable } from "@/components/oncall/OncallLogTable";
 import { OncallPaymentForm } from "@/components/oncall/OncallPaymentForm";
 import { OncallPaymentsTable } from "@/components/oncall/OncallPaymentsTable";
 import { OncallSettingsPanel } from "@/components/oncall/OncallSettingsPanel";
 import { OncallSummary } from "@/components/oncall/OncallSummary";
 import { fmt2 } from "@/lib/finance/helpers";
-import { paidDaysByEntry, owedDays, summarizeOncall, type OncallScope } from "@/lib/oncall/calc";
+import { findOncallIncomeCategory, paidDaysByEntry, owedDays, summarizeOncall, type OncallScope } from "@/lib/oncall/calc";
 import { fmtSalaryMonth, plural } from "@/lib/oncall/format";
 import type { OncallPayment, OncallPaymentInput } from "@/lib/oncall/types";
 import { sgtTodayYmd } from "@/lib/time/sgt";
-import { ErrorState } from "@/components/ui/States";
+import { ErrorState, SkeletonLines } from "@/components/ui/States";
 
 type Props = { enabled: boolean };
 
@@ -23,7 +24,8 @@ type Msg = { text: string; kind?: "err" | "warn" };
 export function TabOncall({ enabled }: Props) {
   const oncall = useOncall(enabled);
   const { accounts: allAccounts } = useAccounts();
-  const { categories } = useIncomeCategories(enabled);
+  const income = useIncomeCategories(enabled);
+  const { categories } = income;
   const accounts = useMemo(() => allAccounts.filter((a) => !a.hidden), [allAccounts]);
 
   const [scope, setScope] = useState<OncallScope>("ytd");
@@ -84,6 +86,23 @@ export function TabOncall({ enabled }: Props) {
     );
   }
 
+  // Nothing recorded and no category to file payments under: set that up first.
+  const unused = !oncall.entries.length && !oncall.payments.length;
+  if (unused && (oncall.loading || income.loading)) {
+    return (
+      <section className="panel on">
+        <SkeletonLines lines={6} label="Loading on-call days" />
+      </section>
+    );
+  }
+  if (unused && income.configured && !findOncallIncomeCategory(categories)) {
+    return (
+      <IncomeCategorySetup name="On-call allowance" title="Track your on-call pay" income={income}>
+        On-call payments are recorded as income under their own category. Add it to start.
+      </IncomeCategorySetup>
+    );
+  }
+
   return (
     <section className="panel on oncall-page">
       <div className="oncall-top">
@@ -101,8 +120,6 @@ export function TabOncall({ enabled }: Props) {
           }}
         />
       </div>
-
-      {oncall.loading && !oncall.entries.length ? <p className="note">Loading…</p> : null}
 
       <OncallSummary summary={summary} scope={scope} year={year} onScope={setScope} />
 

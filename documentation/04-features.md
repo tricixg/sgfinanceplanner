@@ -87,6 +87,7 @@ Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in
 - A month nobody has saved **inherits** the latest earlier snapshot (or the earliest one if none is earlier). Saving creates that month's own snapshot and leaves other months untouched.
 - Each saved month also records the **gross monthly salary** at save time (`budget_months.monthly_salary`); take-home for a month is derived from it, so past months show the income they were planned with. Months without a snapshot inherit the latest earlier salary.
 - Categories keep one id in `budget_lines`; name and type are global, amount/order/presence are per month (`budget_months`, `budget_line_months`).
+- A user with no saved budget gets the default categories at $0 on first load ([webapp/lib/budget/seed.ts](../webapp/lib/budget/seed.ts)). Travel and Tax & Misc Fees are among them because trips, balance transfer charges and income tax file spending under those names. Categories removed later are not added back, except Travel, which opening Travel restores.
 - Pure logic: [webapp/lib/budget/monthly.ts](../webapp/lib/budget/monthly.ts) (resolver, editable window) and [webapp/lib/budget/save-plan.ts](../webapp/lib/budget/save-plan.ts) (save planner).
 - Expenses, the Dashboard budget card, Past Cashflow variance, the Now table, the 5-year projection and the Telegram bot all use the budget that applies to the month in question.
 
@@ -237,6 +238,8 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 
 **Purpose:** Log on-call stretches (from/to dates, daily rate) and see extra take-home and employee/employer CPF, YTD or lifetime. Payslip payments are recorded against stretches, including part of a stretch (e.g. 3 of 5 days), with the rest left as awaiting payment. A payment adds a deposit to the chosen cash account under your existing On-call allowance income category (picked by name; any category can be chosen), or, when marked "already deposited", only marks the days as paid.
 
+**First use:** with nothing recorded and no matching income category, the page shows only a button that adds **On-call allowance** ([IncomeCategorySetup.tsx](../webapp/components/income/IncomeCategorySetup.tsx)).
+
 | Layer | Location |
 |-------|----------|
 | UI | [TabOncall.tsx](../webapp/components/tabs/TabOncall.tsx), [components/oncall/](../webapp/components/oncall/) |
@@ -258,6 +261,8 @@ A **payout** is SGD received and can cover several jobs. Recording one always ad
 
 **Shopee commission** (third view): one row per weekly affiliate bill, Monday to Sunday, with a chart by week or month. Logging a week adds its deposit in the same step: pick the date, account and income category (Content Creation by default). Choose "Not paid yet" for a week Shopee has only billed, then record its payment later. One deposit can cover several weeks. Commission is kept apart from job pay: when Shopee pays both on one bill, the job part is recorded as a job payout and only the rest is logged here.
 
+**First use:** with nothing recorded and no matching income category, the page shows only a button that adds **Content Creation** ([IncomeCategorySetup.tsx](../webapp/components/income/IncomeCategorySetup.tsx)).
+
 | Layer | Location |
 |-------|----------|
 | UI | [TabContent.tsx](../webapp/components/tabs/TabContent.tsx), [components/content/](../webapp/components/content/) |
@@ -271,7 +276,7 @@ A **payout** is SGD received and can cover several jobs. Recording one always ad
 
 **Purpose:** One record per Year of Assessment, laid out like the IRAS notice: income lines, deductions (expenses, donations, reliefs), chargeable income, the resident tax computation (YA 2017–2023 and YA 2024+ rates; shown as an estimate next to the notice's figure), rebate and tax payable with its due date. The payment plan is GIRO instalments (built by splitting the tax evenly with the last instalment taking the rounding difference, e.g. 11 × 60.45 + 57.42, then editable) or one payment. The plan table shows amount, paid, balance and status per month.
 
-Each month's instalment appears on **Recurring** in the **Income Tax** table, where it is recorded like other recurring payments: an ordinary expense in the YA's budget category (e.g. "Tax"), paid from the chosen account, linked by `expenses.tax_instalment_id`. Undo deletes that expense. **Mark paid** instead marks an instalment paid without any transaction (for payments made before using the app); Undo clears the mark. Deleting a YA keeps its payment expenses (unlinked).
+Each month's instalment appears on **Recurring** in the **Income Tax** table, where it is recorded like other recurring payments: an ordinary expense in the YA's budget category ("Tax & Misc Fees" by default), paid from the chosen account, linked by `expenses.tax_instalment_id`. Undo deletes that expense. **Mark paid** instead marks an instalment paid without any transaction (for payments made before using the app); Undo clears the mark. Deleting a YA keeps its payment expenses (unlinked).
 
 **Estimate YA N** (next to "+ Year of Assessment"; N = this year + 1) estimates next year's tax from income recorded in the app for the income year (calendar N − 1). Income categories are ticked as taxable in the panel (saved to `income_categories.taxable`); their deposits for the year are added up, leaving out reimbursement-linked deposits. Per category, "Take-home" adds back employee CPF (deposits are pay after CPF; CPF is only due on the first $102,000 a year) and "Full year" scales up from the months recorded (off by default once income not in the app is entered). Income not in the app (e.g. payslips from before using the app) is saved per income year in `tax_income_extras` as gross pay plus employee CPF; it adds to income and its CPF to CPF relief without moving any balance. Deductions: earned income relief and the employee CPF rate by age (date of birth on Me), CPF relief equal to the CPF added back, and donations/other reliefs carried over from the latest YA; reliefs are capped at $80,000. YA 2024+ resident rates; no rebate is assumed unless entered. "Save as YA N" stores the estimate as a YA with no payment plan, to update from the notice.
 

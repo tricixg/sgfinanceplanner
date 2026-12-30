@@ -2,6 +2,7 @@ import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { loadBudgetData, saveBudgetMonth } from "@/lib/budget/load";
+import { seedDefaultBudget } from "@/lib/budget/seed";
 import { isBudgetMonthEditable, isYm, resolveBudgetMonth, type BudgetMonthMap } from "@/lib/budget/monthly";
 import { currentYm } from "@/lib/finance/helpers";
 import { loadComputedMonths } from "@/lib/budget/computed-months-load";
@@ -39,10 +40,22 @@ export const GET = withRequestId(async function GET() {
   if ("response" in auth) return auth.response;
   try {
     const supabase = await createAuthedSupabaseClient();
-    const [data, computed] = await Promise.all([
+    const [loaded, computed] = await Promise.all([
       loadBudgetData(supabase, auth.user.id),
       loadComputedMonths(supabase, auth.user.id),
     ]);
+    let data = loaded;
+    // Non-fatal: the budget page still offers to set the categories up.
+    try {
+      if (await seedDefaultBudget(supabase, auth.user.id, currentYm(), loaded)) {
+        data = await loadBudgetData(supabase, auth.user.id);
+      }
+    } catch (e) {
+      console.error("[api/budget-lines] adding default categories failed", {
+        userId: auth.user.id,
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
     return NextResponse.json(payload(data, computed));
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Failed to load budget";

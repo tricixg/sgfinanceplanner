@@ -1,6 +1,8 @@
 import type { BudgetItem, DashboardState } from "@/lib/types";
 import { resolveBudgetMonth } from "@/lib/budget/monthly";
 import type { SavingsGoal, SavingsSnapshot } from "@/lib/savings/types";
+import { BT_FEE_EXPENSE_CATEGORY } from "@/lib/other-loans/types";
+import { TRAVEL_CATEGORY } from "@/lib/travel/notes";
 import { effectiveMonthlySave } from "./savings-totals";
 import { resolveDashboardCash } from "./wealth";
 import { isInsuranceBudgetCategory } from "./insurance";
@@ -42,6 +44,9 @@ export function defaultBudgetTemplate(): BudgetItem[] {
     { cat: "Family allowance", amt: 0, type: "fixed" },
     { cat: "Household", amt: 0, type: "fixed" },
     { cat: "Living & variable spend", amt: 0, type: "spend" },
+    // Features file spending under these two by name (trips; balance transfer charges and tax).
+    { cat: TRAVEL_CATEGORY, amt: 0, type: "spend" },
+    { cat: BT_FEE_EXPENSE_CATEGORY, amt: 0, type: "spend" },
     { cat: "Investing", amt: 0, type: "invest" },
   ];
 }

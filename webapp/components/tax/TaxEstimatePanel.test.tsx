@@ -50,7 +50,7 @@ describe("TaxEstimatePanel", () => {
         <TaxEstimatePanel
           yearOfAssessment={2027}
           dateOfBirth="1996-01-01"
-          latest={null}
+          latest={null} budgetCategories={[]}
           exists={false}
           saving={false}
           onSaveDraft={() => {}}
@@ -95,7 +95,7 @@ describe("TaxEstimatePanel", () => {
         <TaxEstimatePanel
           yearOfAssessment={2027}
           dateOfBirth="2002-05-03"
-          latest={null}
+          latest={null} budgetCategories={[]}
           exists={false}
           saving={false}
           onSaveDraft={() => {}}
@@ -148,7 +148,7 @@ describe("TaxEstimatePanel", () => {
       root.render(
         <TaxEstimatePanel
           yearOfAssessment={2027}
-          latest={null}
+          latest={null} budgetCategories={[]}
           exists={false}
           saving={false}
           onSaveDraft={() => {}}
