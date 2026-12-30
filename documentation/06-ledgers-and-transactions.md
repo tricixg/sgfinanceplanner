@@ -108,7 +108,8 @@ flowchart LR
 |--------|-------|-----|
 | Update | `PATCH /api/transactions/[recordType]/[id]` | Per-type update |
 | Delete | `DELETE ...` | [webapp/lib/transactions/actions.ts](../webapp/lib/transactions/actions.ts) — ledger-aware |
-| Reimburse | `POST .../reimburse` | Creates offsetting ledger with `source_record_*` (025) |
+| Reimburse | `POST .../reimburse` | Creates offsetting ledger with `source_record_*` (025). Reimbursements of one transaction can't add up to more than its value |
+| Reimbursement history | `GET .../reimbursements` | [reimbursement-history.ts](../webapp/lib/transactions/reimbursement-history.ts) — shown in the transaction and travel expense popups by `ReimbursementSection`, which hides its form once fully reimbursed |
 
 Deleting a **savings** row that paid a card statement may sync statement state via [webapp/lib/credit-cards/card-statements/pay.ts](../webapp/lib/credit-cards/card-statements/pay.ts) (`syncStatementAfterPaymentTransactionDelete`).
 

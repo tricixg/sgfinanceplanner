@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { UnifiedTransaction } from "@/lib/transactions/types";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
@@ -15,7 +15,7 @@ import { DecimalTextInput } from "@/components/DecimalInput";
 import { fmtCardDate } from "@/components/credit-cards/card-ui";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import type { DomainEventName } from "@/lib/events/domain-events";
-import { useSubmitKey } from "@/hooks/useSubmitKey";
+import { ReimbursementSection } from "@/components/transactions/ReimbursementSection";
 
 /** System categories curated as reimbursement-worthy; any custom category the
  * user adds themselves (via Income Sources) also qualifies automatically —
@@ -65,12 +65,6 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
   const [date, setDate] = useState(toDateInput(tx));
   const [time, setTime] = useState(toTimeInput(tx));
   const [amount, setAmount] = useState(String(Math.abs(tx.amount || 0)));
-  const [reimburseAmount, setReimburseAmount] = useState(
-    String(Math.abs(tx.amount || 0))
-  );
-  const [financialAccountId, setFinancialAccountId] = useState(
-    tx.financialAccountId ?? ""
-  );
   const [paymentChannel, setPaymentChannel] = useState(tx.paymentChannel ?? null);
   const [reimburseCategoryId, setReimburseCategoryId] = useState("");
   const [benefitId, setBenefitId] = useState("");
@@ -79,7 +73,6 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [msg, setMsg] = useState("");
-  const reimburseLock = useRef(false);
 
   const route = `/api/transactions/${tx.recordType}/${tx.id}`;
   const canEditAmount = tx.recordType === "budget";
@@ -88,7 +81,8 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
     tx.recordType === "expense" &&
     accounts.find((a) => a.id === tx.financialAccountId)?.accountType === "credit_card";
   const canEditTime = true;
-  const canReimburse = true;
+  // Income on a card is not something to be paid back for (the API refuses it too).
+  const canReimburse = tx.transactionType !== "income";
 
   const accountOptions = useMemo(() => accounts, [accounts]);
   const reimburseCategoryOptions = useMemo(
@@ -176,58 +170,18 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
     }
   };
 
-  const reimburseKey = useSubmitKey();
-  const reimburse = async () => {
-    if (reimburseLock.current || busy) {
-      console.info("[TransactionActionModal] reimburse skipped — already in flight");
-      return;
-    }
-    reimburseLock.current = true;
-    setBusy(true);
-    setMsg("");
-    try {
-      if (
-        selectedStatement &&
-        Number(reimburseAmount || 0) > selectedStatement.outstandingBalance + 0.01
-      ) {
-        throw new Error(
-          `Amount exceeds statement outstanding (${fmt2(selectedStatement.outstandingBalance)})`
-        );
-      }
-      const payload = {
-        amount: Number(reimburseAmount || 0),
-        financialAccountId: financialAccountId || undefined,
-        incomeCategoryId: reimburseCategoryId || undefined,
-        benefitId: benefitId || undefined,
-        benefitClaimDate: benefitId ? benefitClaimDate || undefined : undefined,
-        statementId: statementId || undefined,
-      };
-      const { res, data } = await fetchJson<{ error?: string }>(
-        `${route}/reimburse`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          // Same key when this reimbursement is re-submitted (retry after a timeout).
-          body: JSON.stringify({ ...payload, clientRequestId: reimburseKey.keyFor(payload) }),
-        }
-      );
-      if (!res.ok) throw new Error(data.error ?? "Reimburse failed");
-      reimburseKey.reset();
-      console.info("[TransactionActionModal] reimburse ok", { id: tx.id });
-      onClose();
-      dispatchDomainEvent(eventsForTransactionChange(tx.recordType));
-      if (benefitId) dispatchDomainEvent("benefits:changed");
-      if (statementId) dispatchDomainEvent("cards:changed");
-      onSaved("Reimbursement recorded");
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Reimburse failed";
-      console.warn("[TransactionActionModal] reimburse failed", { id: tx.id, message });
-      setMsg(message);
-    } finally {
-      reimburseLock.current = false;
-      setBusy(false);
-    }
+  const validateReimbursement = (value: number) =>
+    selectedStatement && value > selectedStatement.outstandingBalance + 0.01
+      ? `Amount exceeds statement outstanding (${fmt2(selectedStatement.outstandingBalance)})`
+      : null;
+
+  const onReimbursed = () => {
+    dispatchDomainEvent(eventsForTransactionChange(tx.recordType));
+    if (benefitId) dispatchDomainEvent("benefits:changed");
+    if (statementId) dispatchDomainEvent("cards:changed");
+    // The next reimbursement is a new claim; don't carry these over to it.
+    setBenefitId("");
+    setStatementId("");
   };
 
   const remove = async () => {
@@ -292,93 +246,88 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
               <DecimalTextInput value={amount} onChange={setAmount} />
             </label>
           ) : null}
-          {canReimburse ? (
-            <>
-              <hr />
+        </fieldset>
+        {canReimburse ? (
+          <ReimbursementSection
+            recordType={tx.recordType}
+            id={tx.id}
+            amount={Math.abs(tx.amount || 0)}
+            initialReimbursed={tx.reimbursedAmount}
+            accounts={accountOptions}
+            initialAccountId={tx.financialAccountId ?? ""}
+            busy={busy}
+            onBusyChange={setBusy}
+            extraPayload={{
+              incomeCategoryId: reimburseCategoryId || undefined,
+              benefitId: benefitId || undefined,
+              benefitClaimDate: benefitId ? benefitClaimDate || undefined : undefined,
+              statementId: statementId || undefined,
+            }}
+            validate={validateReimbursement}
+            onRecorded={onReimbursed}
+          >
+            {reimburseCategoryOptions.length ? (
               <label>
-                Reimburse amount
-                <DecimalTextInput
-                  value={reimburseAmount}
-                  onChange={setReimburseAmount}
-                />
-              </label>
-              <label>
-                Credit account
+                Reimburse category
                 <select
-                  value={financialAccountId}
-                  onChange={(e) => setFinancialAccountId(e.target.value)}
+                  value={reimburseCategoryId}
+                  onChange={(e) => setReimburseCategoryId(e.target.value)}
                 >
-                  <option value="">Default original account</option>
-                  {accountOptions.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
+                  {reimburseCategoryOptions.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
                     </option>
                   ))}
                 </select>
               </label>
-              {reimburseCategoryOptions.length ? (
-                <label>
-                  Reimburse category
-                  <select
-                    value={reimburseCategoryId}
-                    onChange={(e) => setReimburseCategoryId(e.target.value)}
-                  >
-                    {reimburseCategoryOptions.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              {benefitOptions.length ? (
-                <label>
-                  Apply to benefit
-                  <select
-                    value={benefitId}
-                    onChange={(e) => setBenefitId(e.target.value)}
-                  >
-                    <option value="">— None —</option>
-                    {benefitOptions.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name} ({b.remaining == null ? "no limit" : `${fmt2(b.remaining)} left`})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-              {benefitId ? (
-                <label>
-                  Claim date (counts toward the benefit&apos;s cycle)
-                  <input
-                    type="date"
-                    value={benefitClaimDate}
-                    onChange={(e) => setBenefitClaimDate(e.target.value)}
-                  />
-                </label>
-              ) : null}
-              {statementOptions.length || statementsLoading ? (
-                <label>
-                  Apply to statement
-                  <select
-                    value={statementId}
-                    onChange={(e) => setStatementId(e.target.value)}
-                    disabled={statementsLoading && !statementOptions.length}
-                  >
-                    <option value="">
-                      {statementsLoading && !statementOptions.length ? "Loading…" : "— None —"}
+            ) : null}
+            {benefitOptions.length ? (
+              <label>
+                Apply to benefit
+                <select
+                  value={benefitId}
+                  onChange={(e) => setBenefitId(e.target.value)}
+                >
+                  <option value="">— None —</option>
+                  {benefitOptions.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.remaining == null ? "no limit" : `${fmt2(b.remaining)} left`})
                     </option>
-                    {statementOptions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.cardName} · stmt {fmtCardDate(s.statementCloseDate)} · outstanding {fmt2(s.outstandingBalance)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-            </>
-          ) : null}
-        </fieldset>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {benefitId ? (
+              <label>
+                Claim date (counts toward the benefit&apos;s cycle)
+                <input
+                  type="date"
+                  value={benefitClaimDate}
+                  onChange={(e) => setBenefitClaimDate(e.target.value)}
+                />
+              </label>
+            ) : null}
+            {statementOptions.length || statementsLoading ? (
+              <label>
+                Apply to statement
+                <select
+                  value={statementId}
+                  onChange={(e) => setStatementId(e.target.value)}
+                  disabled={statementsLoading && !statementOptions.length}
+                >
+                  <option value="">
+                    {statementsLoading && !statementOptions.length ? "Loading…" : "— None —"}
+                  </option>
+                  {statementOptions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.cardName} · stmt {fmtCardDate(s.statementCloseDate)} · outstanding {fmt2(s.outstandingBalance)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </ReimbursementSection>
+        ) : null}
         {msg ? <p className="note" style={{ color: "var(--rust)" }}>{msg}</p> : null}
         <div className="toolbar">
           <button type="button" className="btn ghost sm" onClick={onClose} disabled={busy}>
@@ -386,9 +335,6 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
           </button>
           <button type="button" className="btn del sm" onClick={() => setConfirmingDelete(true)} disabled={busy}>
             Delete
-          </button>
-          <button type="button" className="btn ghost sm" onClick={() => void reimburse()} disabled={busy}>
-            {busy ? "Working…" : "Reimburse"}
           </button>
           <button type="button" className="btn sm" onClick={() => void saveEdit()} disabled={busy}>
             Save

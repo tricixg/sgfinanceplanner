@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import { DecimalTextInput } from "@/components/DecimalInput";
 import {
@@ -13,7 +13,7 @@ import { fmt2 } from "@/lib/finance/helpers";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import { formatTravelSpentAtDisplay } from "@/lib/travel/expense-input";
 import type { TravelCompanion, TravelExpenseRow } from "@/lib/travel/types";
-import { useSubmitKey } from "@/hooks/useSubmitKey";
+import { ReimbursementSection } from "@/components/transactions/ReimbursementSection";
 
 type Props = {
   tripId: string;
@@ -21,6 +21,8 @@ type Props = {
   companions: TravelCompanion[];
   subCategories: string[];
   onClose: () => void;
+  /** Something was saved while the popup stays open: reload the list behind it. */
+  onChanged: () => void;
   onSaved: (msg: string) => void;
 };
 
@@ -63,6 +65,7 @@ export function TravelExpenseActionModal({
   companions,
   subCategories,
   onClose,
+  onChanged,
   onSaved,
 }: Props) {
   const { accounts } = useFinancialAccounts();
@@ -82,14 +85,9 @@ export function TravelExpenseActionModal({
   const [selectedCompanionIds, setSelectedCompanionIds] = useState(
     initialSplit.selectedCompanionIds
   );
-  const [reimburseAmount, setReimburseAmount] = useState(String(expense.amount));
-  const [reimburseAccountId, setReimburseAccountId] = useState(
-    expense.financialAccountId ?? ""
-  );
   const [busy, setBusy] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [msg, setMsg] = useState("");
-  const reimburseLock = useRef(false);
 
   const onSplitEnabledChange = (enabled: boolean) => {
     setSplitEnabled(enabled);
@@ -159,50 +157,9 @@ export function TravelExpenseActionModal({
     }
   };
 
-  const reimburseKey = useSubmitKey();
-  const reimburse = async () => {
-    if (reimburseLock.current || busy) {
-      console.info("[TravelExpenseActionModal] reimburse skipped — already in flight");
-      return;
-    }
-    reimburseLock.current = true;
-    setBusy(true);
-    setMsg("");
-    try {
-      const reimbursePayload = {
-        amount: Number(reimburseAmount || 0),
-        financialAccountId: reimburseAccountId || undefined,
-      };
-      const { res, data } = await fetchJson<{ error?: string }>(
-        `${txRoute}/reimburse`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          // Same key when this reimbursement is re-submitted (retry after a timeout).
-          body: JSON.stringify({
-            ...reimbursePayload,
-            clientRequestId: reimburseKey.keyFor(reimbursePayload),
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(data.error ?? "Reimburse failed");
-      reimburseKey.reset();
-      console.info("[TravelExpenseActionModal] reimburse ok", { expenseId: expense.id });
-      onClose();
-      dispatchDomainEvent(["expense:changed", "accounts:changed", "savings:changed"]);
-      onSaved("Reimbursement recorded");
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Reimburse failed";
-      console.warn("[TravelExpenseActionModal] reimburse failed", {
-        expenseId: expense.id,
-        message,
-      });
-      setMsg(message);
-    } finally {
-      reimburseLock.current = false;
-      setBusy(false);
-    }
+  const onReimbursed = () => {
+    dispatchDomainEvent(["expense:changed", "accounts:changed", "savings:changed"]);
+    onChanged();
   };
 
   const remove = async () => {
@@ -295,26 +252,18 @@ export function TravelExpenseActionModal({
             selectedCompanionIds={selectedCompanionIds}
             onSelectedCompanionIdsChange={setSelectedCompanionIds}
           />
-          <hr />
-          <label>
-            Reimburse amount
-            <DecimalTextInput value={reimburseAmount} onChange={setReimburseAmount} />
-          </label>
-          <label>
-            Credit account
-            <select
-              value={reimburseAccountId}
-              onChange={(e) => setReimburseAccountId(e.target.value)}
-            >
-              <option value="">Default original account</option>
-              {accountOptions.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
         </fieldset>
+        <ReimbursementSection
+          recordType="expense"
+          id={expense.id}
+          amount={expense.amount}
+          initialReimbursed={expense.reimbursedAmount}
+          accounts={accountOptions}
+          initialAccountId={expense.financialAccountId ?? ""}
+          busy={busy}
+          onBusyChange={setBusy}
+          onRecorded={onReimbursed}
+        />
         {msg ? (
           <p className="note" style={{ color: "var(--rust)" }}>
             {msg}
@@ -331,14 +280,6 @@ export function TravelExpenseActionModal({
             disabled={busy}
           >
             Delete
-          </button>
-          <button
-            type="button"
-            className="btn ghost sm"
-            onClick={() => void reimburse()}
-            disabled={busy}
-          >
-            {busy ? "Working…" : "Reimburse"}
           </button>
           <button type="button" className="btn sm" onClick={() => void saveEdit()} disabled={busy}>
             Save

@@ -16,6 +16,7 @@ import {
   updateExpenseWithLedger,
   type ExpenseEditPatch,
 } from "@/lib/expenses/expense-write";
+import { loadReimbursementHistory } from "@/lib/transactions/reimbursement-history";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 type Params = { params: Promise<{ recordType: string; id: string }> };
@@ -119,6 +120,21 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
     if (error) return apiError("api/transactions/[recordType]/[id]", error);
     if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json({ item: data });
+  }
+
+  if (typeof body.amount === "number") {
+    try {
+      const history = await loadReimbursementHistory(supabase, user.id, "budget", id);
+      const reimbursed = history.reduce((sum, r) => sum + r.amount, 0);
+      if (reimbursed > Math.abs(body.amount) + 0.001) {
+        return NextResponse.json(
+          { error: "Amount can't be less than what has already been reimbursed" },
+          { status: 400 }
+        );
+      }
+    } catch (e) {
+      return apiError("api/transactions/[recordType]/[id]", e, { fallback: "Failed to save" });
+    }
   }
 
   const item = await updateBudgetTransaction(supabase, user.id, id, {

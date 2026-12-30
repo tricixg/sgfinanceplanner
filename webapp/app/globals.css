@@ -6005,6 +6005,102 @@ details > summary {
   margin-top: 4px;
   color: var(--ink);
 }
+/* Reimbursement part of a transaction popup */
+.reimb {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.reimb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.reimb-head h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.reimb-progress {
+  margin-top: 12px;
+}
+.reimb-figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.reimb-figures strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.reimb-subhead {
+  margin: 16px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.reimb-history {
+  list-style: none;
+}
+.reimb-history .list-row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.reimb-msg {
+  margin-top: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.reimb-msg.good {
+  color: var(--moss);
+}
+.reimb-msg.bad,
+.reimb-hint.bad {
+  color: var(--rust);
+}
+.modal-panel .reimb-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: start;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+.modal-panel .reimb-form > label:not([class]) {
+  margin: 0;
+}
+.modal-panel .reimb-form input,
+.modal-panel .reimb-form select {
+  width: 100%;
+  max-width: none;
+}
+.reimb-form input[aria-invalid="true"] {
+  border-color: var(--rust);
+}
+.reimb-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.reimb-submit {
+  margin-top: 14px;
+}
+@media (max-width: 640px) {
+  .modal-panel .reimb-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reimb-submit {
+    width: 100%;
+  }
+}
 .modal-panel h3 {
   font-size: 18px;
 }

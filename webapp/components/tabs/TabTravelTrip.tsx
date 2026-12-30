@@ -1005,6 +1005,7 @@ export function TabTravelTrip({ tripId, enabled }: Props) {
           companions={companions}
           subCategories={budgetSubCategories}
           onClose={() => setSelectedExpense(null)}
+          onChanged={() => void load()}
           onSaved={(m) => {
             setSelectedExpense(null);
             snackbar.show(m);
