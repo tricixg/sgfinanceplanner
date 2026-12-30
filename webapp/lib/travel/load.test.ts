@@ -6,6 +6,7 @@ import {
   loadAllTravelSplits,
   loadSplitsForExpenses,
   pickSplits,
+  renameTripExpenses,
 } from "@/lib/travel/load";
 import { buildTravelTripSummaries } from "@/lib/travel/summary";
 import type { TravelTrip } from "@/lib/travel/types";
@@ -94,5 +95,70 @@ describe("loadAllTravelSplits + pickSplits (PERF-06)", () => {
     expect(timed.depth()).toBe(1);
     expect([...picked.entries()]).toEqual([...byId.entries()]);
     expect(picked.has("e9")).toBe(false);
+  });
+});
+
+describe("renameTripExpenses", () => {
+  const trip = (id: string, name: string, startDate: string, endDate: string): TravelTrip => ({
+    id, userId: "u1", name, country: "Japan", startDate, endDate,
+    status: "planned", sortOrder: 0, flights: [], accommodation: "",
+  });
+  const row = (t: TravelTrip) => ({
+    id: t.id, user_id: "u1", name: t.name, country: t.country, start_date: t.startDate, end_date: t.endDate,
+  });
+  const spend = (id: string, note: string, spent_at: string, category = "Travel") => ({
+    id, user_id: "u1", category, amount: 10, note, spent_at,
+  });
+
+  async function renamed(trips: TravelTrip[], expenses: ReturnType<typeof spend>[]) {
+    const f = createFakeSupabase({ travel_trips: trips.map(row), expenses });
+    await renameTripExpenses(f.client, "u1", trips[0], "Tokyo");
+    return Object.fromEntries(f.table("expenses").map((e) => [e.id, e.note]));
+  }
+
+  it("moves expenses dated before, during and after the trip", async () => {
+    const notes = await renamed(
+      [trip("t1", "Japan", "2027-03-01", "2027-03-08")],
+      [
+        spend("early", "Japan - Flights · SQ 638", "2026-11-20"),
+        spend("during", "Japan - Food", "2027-03-02"),
+        spend("late", "Japan - Misc", "2027-04-01"),
+        spend("other", "Bali - Flights", "2027-03-02"),
+        spend("food", "Japan - Food", "2027-03-02", "Food"),
+      ]
+    );
+    expect(notes).toEqual({
+      early: "Tokyo - Flights · SQ 638",
+      during: "Tokyo - Food",
+      late: "Tokyo - Misc",
+      other: "Bali - Flights",
+      food: "Japan - Food",
+    });
+  });
+
+  it("leaves expenses of another trip with the same name", async () => {
+    const notes = await renamed(
+      [trip("t2", "Japan", "2027-03-01", "2027-03-08"), trip("t1", "Japan", "2026-03-01", "2026-03-08")],
+      [
+        spend("a", "Japan - Flights", "2025-12-01"),
+        spend("b", "Japan - Food", "2026-03-02"),
+        spend("c", "Japan - Flights", "2026-11-20"),
+        spend("d", "Japan - Food", "2027-03-02"),
+      ]
+    );
+    expect(notes).toEqual({
+      a: "Japan - Flights",
+      b: "Japan - Food",
+      c: "Tokyo - Flights",
+      d: "Tokyo - Food",
+    });
+  });
+
+  it("leaves expenses of a trip whose longer name starts the same", async () => {
+    const notes = await renamed(
+      [trip("t1", "Japan", "2027-03-01", "2027-03-08"), trip("t2", "Japan - Spring", "2027-04-01", "2027-04-08")],
+      [spend("a", "Japan - Spring - Flights", "2026-11-20"), spend("b", "Japan - Flights", "2026-11-20")]
+    );
+    expect(notes).toEqual({ a: "Japan - Spring - Flights", b: "Tokyo - Flights" });
   });
 });

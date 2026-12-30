@@ -648,3 +648,56 @@ export function filterExpensesTaggedToTrips(trips: TravelTrip[], expenses: Expen
     trips.some((t) => parseTravelExpenseParts(t.name, e.note) != null)
   );
 }
+
+/**
+ * After a trip is renamed, move its expenses to the new name, whatever their date (flights are
+ * often booked months before the trip). `prev` is the trip as it was before the rename.
+ */
+export async function renameTripExpenses(
+  supabase: SupabaseClient,
+  userId: string,
+  prev: TravelTrip,
+  newName: string
+): Promise<void> {
+  const [expenses, { data, error }] = await Promise.all([
+    listAllTravelExpenses(supabase, userId),
+    supabase.from("travel_trips").select("*").eq("user_id", userId).neq("id", prev.id),
+  ]);
+  if (error) throw new Error(error.message);
+  const others = (data ?? []).map((r) => mapTrip(r));
+
+  const prefixOld = `${prev.name.trim()} - `;
+  const prefixNew = `${newName.trim()} - `;
+  for (const expense of expenses) {
+    const note = expense.note ?? "";
+    if (!note.startsWith(prefixOld) || !belongsToTrip(prev, others, expense)) continue;
+    const { error: renameErr } = await supabase
+      .from("expenses")
+      .update({
+        note: `${prefixNew}${note.slice(prefixOld.length)}`,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", expense.id)
+      .eq("user_id", userId);
+    if (renameErr) throw new Error(renameErr.message);
+  }
+}
+
+/**
+ * Whether an expense tagged with `trip`'s name is really that trip's. Names aren't unique, so
+ * among trips sharing one, an expense goes to the first to end on or after its date (during the
+ * trip, or booked ahead of it), else to the last to end. A longer name that also matches
+ * ("Japan - Spring" vs "Japan") wins outright.
+ */
+function belongsToTrip(trip: TravelTrip, others: TravelTrip[], expense: Expense): boolean {
+  const name = trip.name.trim();
+  const tagged = others.filter((t) => parseTravelExpenseParts(t.name, expense.note) != null);
+  if (tagged.some((t) => t.name.trim().length > name.length)) return false;
+
+  const spent = expense.spentAt.slice(0, 10);
+  const byEnd = [trip, ...tagged.filter((t) => t.name.trim() === name)].sort((a, b) =>
+    a.endDate.localeCompare(b.endDate)
+  );
+  const owner = byEnd.find((t) => t.endDate >= spent) ?? byEnd[byEnd.length - 1];
+  return owner.id === trip.id;
+}
