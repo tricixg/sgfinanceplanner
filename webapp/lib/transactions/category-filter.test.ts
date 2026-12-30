@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { resolveSavingsCategoryFilter } from "@/lib/transactions/category-filter";
+import { loadDistinctTransactionCategories, resolveSavingsCategoryFilter } from "@/lib/transactions/category-filter";
 import { listAllTransactions } from "@/lib/savings/ledger";
 import { EXCLUDED_FROM_BUDGET_LABEL, UNCATEGORIZED_CATEGORY_FILTER } from "@/lib/transactions/types";
 
@@ -119,5 +119,35 @@ describe("listAllTransactions excluded-from-budget query (regression: excluded r
 
     const eqCalls = (builder.eq as ReturnType<typeof vi.fn>).mock.calls;
     expect(eqCalls).toContainEqual(["income_category_id", "cat-reimb"]);
+  });
+});
+
+describe("loadDistinctTransactionCategories", () => {
+  it("offers one insurance option for payments saved under the old and new labels", async () => {
+    const tables: Record<string, unknown[]> = {
+      expenses: [
+        { category: "Insurance premiums (from ME)" },
+        { category: "Insurance premiums" },
+        { category: "Food" },
+      ],
+      income_categories: [{ id: "cat-salary", user_id: "user-1", name: "Salary", slug: "salary" }],
+    };
+    const from = vi.fn((table: string) => {
+      const data = tables[table] ?? [];
+      const builder: Record<string, unknown> = {};
+      for (const method of ["select", "is", "eq", "neq", "gte", "lt", "order", "range"]) {
+        builder[method] = () => builder;
+      }
+      builder.maybeSingle = () => Promise.resolve({ data: null, error: null });
+      builder.then = (ok: (v: ChainResult) => unknown, fail?: (e: unknown) => unknown) =>
+        Promise.resolve({ data, error: null, count: data.length }).then(ok, fail);
+      return builder;
+    });
+    const categories = await loadDistinctTransactionCategories(
+      { from } as unknown as SupabaseClient,
+      "user-1"
+    );
+    expect(categories.filter((c) => c.startsWith("Insurance"))).toEqual(["Insurance premiums"]);
+    expect(categories).toContain("Food");
   });
 });

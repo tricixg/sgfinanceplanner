@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { currentCategoryLabel } from "@/lib/finance/insurance";
 import { findIncomeCategoryByName, loadIncomeCategories } from "@/lib/income/load";
 import { listAllTransactions } from "@/lib/savings/ledger";
 import {
@@ -66,7 +67,8 @@ export async function loadDistinctTransactionCategories(
 
   const categories = new Set<string>();
   for (const row of expenseRows) {
-    const value = String(row.category ?? "").trim();
+    // Same name the list shows, so payments saved under an old label aren't a second option.
+    const value = currentCategoryLabel(String(row.category ?? "").trim());
     if (value) categories.add(value);
   }
   for (const row of budgetRows) {
