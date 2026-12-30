@@ -289,7 +289,7 @@ Per-user UI preferences (plus the historical `_migrated_v2` flag). Not the full 
 | `expense_id` | `savings_transactions`, `budget_transactions` | `expenses.id` — ledger mirror; hidden from unified duplicate streams |
 | `source_record_type` + `source_record_id` | ledger tables | Polymorphic link for reimbursements (025) |
 | `payment_savings_transaction_id` | `card_statements` | Payment withdrawal row |
-| `finance_charge_expense_id` | `other_loans` | One-time BT fee expense |
+| `finance_charge_expense_id` | `other_loans` | One-time BT fee expense, filed under "Tax & Misc Fees" |
 | `savings_transaction_id` | `oncall_payments` | Income deposit the payment created (null if not deposited or deleted in history) |
 
 ---
