@@ -45,7 +45,7 @@ export function RecordRecurringPaymentForm({ row, onSuccess, onCancel }: Props) 
   );
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
-  const fallbackNote = defaultRecurringNote(row.name, spentAt);
+  const fallbackNote = defaultRecurringNote(row.name, spentAt, row.defaultPaymentChannel);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,10 +1,25 @@
 import { formatMonthLabel } from "@/lib/finance/helpers";
+import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 
-/** Note saved when a recurring payment is recorded with the note left blank: item + month paid. */
-export function defaultRecurringNote(name: string, spentAt: string): string {
+/**
+ * Note saved when a recurring payment is recorded with the note left blank: item + month paid.
+ * Singtel bills in arrears, so its note names the month before the payment.
+ */
+export function defaultRecurringNote(
+  name: string,
+  spentAt: string,
+  paymentChannel: PaymentChannel | null = null
+): string {
   const ym = spentAt.slice(0, 7);
-  return /^\d{4}-\d{2}$/.test(ym) ? `${name} · ${formatMonthLabel(ym)}` : name;
+  if (!/^\d{4}-\d{2}$/.test(ym)) return name;
+  if (paymentChannel === "singtel") return `${name} · ${formatMonthLabel(previousYm(ym))} bill`;
+  return `${name} · ${formatMonthLabel(ym)}`;
+}
+
+function previousYm(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
 /** Build YYYY-MM-DD for viewed month from day-of-month, clamped to month length. */
