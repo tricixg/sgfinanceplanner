@@ -126,6 +126,30 @@ export async function loadNextTrip(
   return row ? mapTrip(row) : null;
 }
 
+/**
+ * Another trip of the user already called `name` (ignoring case), or null. Trip expenses are
+ * matched by trip name, so creating or renaming a trip must not reuse one.
+ */
+export async function findTripNamed(
+  supabase: SupabaseClient,
+  userId: string,
+  name: string,
+  exceptTripId?: string
+): Promise<TravelTrip | null> {
+  const { data, error } = await supabase.from("travel_trips").select("*").eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const wanted = name.trim().toLowerCase();
+  const row = (data ?? []).find(
+    (r) => String(r.id) !== exceptTripId && String(r.name ?? "").trim().toLowerCase() === wanted
+  );
+  return row ? mapTrip(row) : null;
+}
+
+/** Shown to the user when a trip name is taken. */
+export function tripNameTakenMessage(taken: TravelTrip): string {
+  return `You already have a trip called "${taken.name}" (${taken.startDate} to ${taken.endDate}). Choose a different name, e.g. add the year.`;
+}
+
 export async function createTrip(
   supabase: SupabaseClient,
   userId: string,
@@ -684,8 +708,8 @@ export async function renameTripExpenses(
 }
 
 /**
- * Whether an expense tagged with `trip`'s name is really that trip's. Names aren't unique, so
- * among trips sharing one, an expense goes to the first to end on or after its date (during the
+ * Whether an expense tagged with `trip`'s name is really that trip's. New names must be unique,
+ * but older trips may share one: among those, an expense goes to the first to end on or after its date (during the
  * trip, or booked ahead of it), else to the last to end. A longer name that also matches
  * ("Japan - Spring" vs "Japan") wins outright.
  */

@@ -2,7 +2,14 @@ import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { sanitizeFlights } from "@/lib/travel/itinerary";
-import { deleteTrip, loadTrip, renameTripExpenses, updateTrip } from "@/lib/travel/load";
+import {
+  deleteTrip,
+  findTripNamed,
+  loadTrip,
+  renameTripExpenses,
+  tripNameTakenMessage,
+  updateTrip,
+} from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
@@ -46,6 +53,11 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
   const supabase = await createAuthedSupabaseClient();
   const prev = await loadTrip(supabase, auth.user.id, id);
   if (!prev) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Only when the name changes, so older trips that share a name can still be edited.
+  if (body.name && body.name.trim() && body.name.trim() !== prev.name) {
+    const taken = await findTripNamed(supabase, auth.user.id, body.name, id);
+    if (taken) return NextResponse.json({ error: tripNameTakenMessage(taken) }, { status: 409 });
+  }
   const item = await updateTrip(supabase, auth.user.id, id, {
     name: body.name,
     country: body.country,

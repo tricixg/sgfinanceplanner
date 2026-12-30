@@ -204,6 +204,8 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 | lib | [webapp/lib/travel/](../webapp/lib/travel/) |
 | Tables | `travel_trips`, `travel_trip_budgets`, `expenses` (via trip API) |
 
+- Trip expenses are matched to a trip by the name at the start of their note, so trip names must be unique (ignoring case): creating or renaming a trip to a name already in use is refused. Renaming moves the trip's expenses to the new name, whatever their date.
+
 ### Miles Tracker (`/miles`)
 
 **Purpose:** KrisFlyer miles and card points (DBS Woman's World, DBS Altitude, UOB UNI$) logged as lots with the month earned and the month they expire. Works out when to convert each card's points (whole 5,000-point blocks, before they expire; DBS points count together across cards, UOB cards share one balance; converted miles get 36 months) and how many miles you could redeem each month.

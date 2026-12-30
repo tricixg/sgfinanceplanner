@@ -7,7 +7,9 @@ import { buildTravelTripSummaries } from "@/lib/travel/summary";
 import {
   createTrip,
   filterExpensesTaggedToTrips,
+  findTripNamed,
   listAllTravelExpenses,
+  tripNameTakenMessage,
   listAllTripBudgets,
   listTripsForYear,
   loadAllTravelSplits,
@@ -103,6 +105,8 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
       return NextResponse.json({ error: "End date must be on/after start date" }, { status: 400 });
     }
     const supabase = await createAuthedSupabaseClient();
+    const taken = await findTripNamed(supabase, userId, name);
+    if (taken) return NextResponse.json({ error: tripNameTakenMessage(taken) }, { status: 409 });
     await ensureTravelBudgetLine(supabase, userId);
     const item = await createTrip(supabase, userId, { name, country, startDate, endDate });
     console.info("[api/travel/trips] created", {
