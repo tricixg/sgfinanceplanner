@@ -6,6 +6,7 @@ import { loadReimbursementTotals } from "@/lib/transactions/reimburse-totals";
 import { DEFAULT_TRAVEL_SUBCATEGORIES } from "@/lib/travel/defaults";
 import { sanitizeFlights } from "@/lib/travel/itinerary";
 import { parseTravelExpenseParts, TRAVEL_CATEGORY } from "@/lib/travel/notes";
+import { assignExpensesToTrips } from "@/lib/travel/trip-link";
 import { mapSplitFromDb, myShareFromSplit } from "@/lib/travel/split";
 import type {
   TravelCompanion,
@@ -73,6 +74,13 @@ function mapBudget(row: Record<string, unknown>): TravelTripBudget {
   };
 }
 
+async function listAllTrips(supabase: SupabaseClient, userId: string): Promise<TravelTrip[]> {
+  const rows = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase.from("travel_trips").select("*").eq("user_id", userId).order("id").range(from, to)
+  );
+  return rows.map((r) => mapTrip(r));
+}
+
 export async function listTripsForYear(
   supabase: SupabaseClient,
   userId: string,
@@ -124,6 +132,26 @@ export async function loadNextTrip(
   if (error) throw new Error(error.message);
   const row = data?.[0];
   return row ? mapTrip(row) : null;
+}
+
+/**
+ * Another trip of the user already called `name` (ignoring case), or null. Notes name
+ * the trip, and unlinked expenses are found by it, so a trip must not reuse one.
+ */
+export async function findTripNamed(
+  supabase: SupabaseClient,
+  userId: string,
+  name: string,
+  exceptTripId?: string
+): Promise<TravelTrip | null> {
+  const wanted = name.trim().toLowerCase();
+  const trips = await listAllTrips(supabase, userId);
+  return trips.find((t) => t.id !== exceptTripId && t.name.trim().toLowerCase() === wanted) ?? null;
+}
+
+/** Shown to the user when a trip name is taken. */
+export function tripNameTakenMessage(taken: TravelTrip): string {
+  return `You already have a trip called "${taken.name}" (${taken.startDate} to ${taken.endDate}). Choose a different name, e.g. add the year.`;
 }
 
 export async function createTrip(
@@ -554,14 +582,16 @@ export async function listTripExpenses(
   userId: string,
   trip: TravelTrip
 ): Promise<TravelExpenseRow[]> {
-  const expenses = (await listAllTravelExpenses(supabase, userId)).reverse();
-
-  const matched: { exp: ReturnType<typeof mapExpense>; parts: NonNullable<ReturnType<typeof parseTravelExpenseParts>> }[] = [];
-  for (const exp of expenses) {
-    const parts = parseTravelExpenseParts(trip.name, exp.note);
-    if (!parts) continue;
-    matched.push({ exp, parts });
-  }
+  const matched = filterExpensesOfTrips([trip], await listAllTravelExpenses(supabase, userId))
+    .reverse()
+    .map((exp) => ({
+      exp,
+      // A linked expense stays in the trip even if its note can't be read.
+      parts: parseTravelExpenseParts(trip.name, exp.note) ?? {
+        subCategory: "Misc",
+        extraNote: exp.note,
+      },
+    }));
 
   const [splitMap, reimbursements] = await Promise.all([
     loadSplitsForExpenses(
@@ -592,7 +622,7 @@ export async function listTripExpenses(
 }
 
 /**
- * All Travel-category expenses tagged (by note prefix) to any of `trips`,
+ * All travel expenses belonging to any of `trips`,
  * regardless of the expense date. A trip's spend often lands outside the
  * trip's own year — e.g. flights for a 2027 trip booked in 2026 — so the
  * overview must not window expenses by the selected year.
@@ -603,19 +633,20 @@ export async function listTravelExpensesForTrips(
   trips: TravelTrip[]
 ): Promise<Expense[]> {
   if (trips.length === 0) return [];
-  return filterExpensesTaggedToTrips(trips, await listAllTravelExpenses(supabase, userId));
+  return filterExpensesOfTrips(trips, await listAllTravelExpenses(supabase, userId));
 }
 
 /**
  * Every travel expense of the user, oldest first: those linked to the Travel budget line,
- * whatever it is called now, and unlinked ones filed under its original name. The query doesn't need the trips,
- * so callers can run it alongside the trip load and then `filterExpensesTaggedToTrips`.
+ * whatever it is called now, and unlinked ones filed under its original name. Each has the
+ * trip it belongs to in `travelTripId`; pick out a set of trips with `filterExpensesOfTrips`.
  */
 export async function listAllTravelExpenses(
   supabase: SupabaseClient,
   userId: string
 ): Promise<Expense[]> {
-  const [linked, named] = await Promise.all([
+  const [trips, linked, named] = await Promise.all([
+    listAllTrips(supabase, userId),
     fetchAllRows<Record<string, unknown>>((from, to) =>
       supabase
         .from("expenses")
@@ -638,13 +669,71 @@ export async function listAllTravelExpenses(
     ),
   ]);
   const byId = new Map([...linked, ...named].map((r) => [String(r.id), mapExpense(r)]));
-  return [...byId.values()].sort(
+  return assignExpensesToTrips(trips, [...byId.values()]).sort(
     (a, b) => a.spentAt.localeCompare(b.spentAt) || a.id.localeCompare(b.id)
   );
 }
 
-export function filterExpensesTaggedToTrips(trips: TravelTrip[], expenses: Expense[]): Expense[] {
-  return expenses.filter((e) =>
-    trips.some((t) => parseTravelExpenseParts(t.name, e.note) != null)
-  );
+export function filterExpensesOfTrips(trips: TravelTrip[], expenses: Expense[]): Expense[] {
+  const ids = new Set(trips.map((t) => t.id));
+  return expenses.filter((e) => e.travelTripId != null && ids.has(e.travelTripId));
+}
+
+/**
+ * Before a trip is renamed, put the new name in its expenses' notes and link any found only by
+ * the old name. `trip` still has the old name: if this fails part-way, renaming again picks up
+ * where it stopped, and the expenses stay in the trip either way.
+ */
+export async function renameTripExpenses(
+  supabase: SupabaseClient,
+  userId: string,
+  trip: TravelTrip,
+  newName: string
+): Promise<void> {
+  const prefixOld = `${trip.name.trim()} - `;
+  const prefixNew = `${newName.trim()} - `;
+  const expenses = filterExpensesOfTrips([trip], await listAllTravelExpenses(supabase, userId));
+  for (const { id, note } of expenses) {
+    if (!note.startsWith(prefixOld)) continue;
+    // "Japan" to "Japan - Spring": done already by an earlier attempt.
+    if (prefixNew.startsWith(prefixOld) && note.startsWith(prefixNew)) continue;
+    const { error } = await supabase
+      .from("expenses")
+      .update({
+        note: `${prefixNew}${note.slice(prefixOld.length)}`,
+        travel_trip_id: trip.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+  }
+}
+
+/**
+ * Before a note edited in Transactions is saved: drop the expense's trip link if the new note
+ * no longer names that trip, so it leaves the trip or moves to the one it names now.
+ */
+export async function unlinkTripIfNoteLeavesIt(
+  supabase: SupabaseClient,
+  userId: string,
+  expenseId: string,
+  newNote: string
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("*")
+    .eq("id", expenseId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data?.travel_trip_id || String(data.note ?? "") === newNote) return;
+  const trip = await loadTrip(supabase, userId, String(data.travel_trip_id));
+  if (trip && parseTravelExpenseParts(trip.name, newNote)) return;
+  const { error: unlinkErr } = await supabase
+    .from("expenses")
+    .update({ travel_trip_id: null })
+    .eq("id", expenseId)
+    .eq("user_id", userId);
+  if (unlinkErr) throw new Error(unlinkErr.message);
 }

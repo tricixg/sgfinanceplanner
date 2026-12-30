@@ -82,6 +82,7 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
     spent_at: spentAt,
     spent_time: spentTime,
     note,
+    travel_trip_id: trip.id,
     updated_at: new Date().toISOString(),
   };
   if (financialAccountId !== undefined) {

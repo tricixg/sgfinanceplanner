@@ -6,8 +6,10 @@ import { formatTravelExpenseNote } from "@/lib/travel/notes";
 import { buildTravelTripSummaries } from "@/lib/travel/summary";
 import {
   createTrip,
-  filterExpensesTaggedToTrips,
+  filterExpensesOfTrips,
+  findTripNamed,
   listAllTravelExpenses,
+  tripNameTakenMessage,
   listAllTripBudgets,
   listTripsForYear,
   loadAllTravelSplits,
@@ -39,10 +41,9 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     }
 
     const supabase = await createAuthedSupabaseClient();
-    // Everything is loaded in one round (PERF-06). Expenses are matched to trips by note
-    // prefix with no date window (a 2027 trip's flights may be dated 2026), and budgets and
-    // splits are picked by trip and expense id, all in memory once the trips are known; the
-    // queries themselves don't need the trips.
+    // Everything is loaded in one round (PERF-06). Expenses belong to a trip
+    // whatever their date (a 2027 trip's flights may be dated 2026); they, budgets
+    // and splits are picked by id in memory once the year's trips are known.
     const p = sgtParts();
     const today = `${p.year}-${p.month}-${p.day}`;
     const [, trips, nextTrip, travelExpenses, allBudgets, allSplits] = await Promise.all([
@@ -54,7 +55,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
       loadAllTravelSplits(supabase, userId),
     ]);
     const tripIds = new Set(trips.map((t) => t.id));
-    const expenses = filterExpensesTaggedToTrips(trips, travelExpenses);
+    const expenses = filterExpensesOfTrips(trips, travelExpenses);
     const budgets = allBudgets.filter((b) => tripIds.has(b.tripId));
     const splitMap = pickSplits(
       allSplits,
@@ -103,6 +104,8 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
       return NextResponse.json({ error: "End date must be on/after start date" }, { status: 400 });
     }
     const supabase = await createAuthedSupabaseClient();
+    const taken = await findTripNamed(supabase, userId, name);
+    if (taken) return NextResponse.json({ error: tripNameTakenMessage(taken) }, { status: 409 });
     await ensureTravelBudgetLine(supabase, userId);
     const item = await createTrip(supabase, userId, { name, country, startDate, endDate });
     console.info("[api/travel/trips] created", {

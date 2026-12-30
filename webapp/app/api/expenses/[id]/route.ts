@@ -12,6 +12,7 @@ import {
 } from "@/lib/expenses/expense-write";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
+import { unlinkTripIfNoteLeavesIt } from "@/lib/travel/load";
 import { withRequestId } from "@/lib/api/with-request-id";
 
 type Params = { params: Promise<{ id: string }> };
@@ -66,6 +67,14 @@ export const PATCH = withRequestId(async function PATCH(req: NextRequest, { para
       const msg = e instanceof Error ? e.message : "Failed to update category";
       console.error("[api/expenses] PATCH budget line relink failed", msg);
       return apiError("api/expenses/[id]", msg, { fallback: "Failed to update category" });
+    }
+  }
+
+  if (patch.note !== undefined) {
+    try {
+      await unlinkTripIfNoteLeavesIt(supabase, user.id, id, patch.note);
+    } catch (e) {
+      return apiError("api/expenses/[id]", e, { fallback: "Failed to update note" });
     }
   }
 

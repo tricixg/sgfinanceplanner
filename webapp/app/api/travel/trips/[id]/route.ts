@@ -2,7 +2,14 @@ import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { sanitizeFlights } from "@/lib/travel/itinerary";
-import { deleteTrip, listAllTravelExpenses, loadTrip, updateTrip } from "@/lib/travel/load";
+import {
+  deleteTrip,
+  findTripNamed,
+  loadTrip,
+  renameTripExpenses,
+  tripNameTakenMessage,
+  updateTrip,
+} from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
@@ -46,6 +53,16 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
   const supabase = await createAuthedSupabaseClient();
   const prev = await loadTrip(supabase, auth.user.id, id);
   if (!prev) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Only when the name changes, so older trips that share a name can still be edited.
+  if (body.name && body.name.trim() && body.name.trim() !== prev.name) {
+    const taken = await findTripNamed(supabase, auth.user.id, body.name, id);
+    if (taken) return NextResponse.json({ error: tripNameTakenMessage(taken) }, { status: 409 });
+    try {
+      await renameTripExpenses(supabase, auth.user.id, prev, body.name);
+    } catch (e) {
+      return apiError("api/travel/trips/[id]", e);
+    }
+  }
   const item = await updateTrip(supabase, auth.user.id, id, {
     name: body.name,
     country: body.country,
@@ -55,24 +72,6 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
     flights: body.flights === undefined ? undefined : sanitizeFlights(body.flights),
     accommodation: typeof body.accommodation === "string" ? body.accommodation : undefined,
   });
-
-  if (body.name && body.name.trim() && body.name.trim() !== prev.name) {
-    const prefixOld = `${prev.name} - `;
-    const prefixNew = `${item.name} - `;
-    const rows = (await listAllTravelExpenses(supabase, auth.user.id)).filter(
-      (e) => e.spentAt.slice(0, 10) >= prev.startDate && e.spentAt.slice(0, 10) <= prev.endDate
-    );
-    for (const row of rows) {
-      const note = row.note ?? "";
-      if (!note.startsWith(prefixOld)) continue;
-      const { error: renameErr } = await supabase
-        .from("expenses")
-        .update({ note: `${prefixNew}${note.slice(prefixOld.length)}`, updated_at: new Date().toISOString() })
-        .eq("id", row.id)
-        .eq("user_id", auth.user.id);
-      if (renameErr) return apiError("api/travel/trips/[id]", renameErr);
-    }
-  }
 
   return NextResponse.json({ item });
 });

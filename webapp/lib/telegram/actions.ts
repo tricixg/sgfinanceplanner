@@ -152,6 +152,7 @@ export async function createTravelExpense(
       user_id: userId,
       amount: input.amount,
       ...travelCategory,
+      travel_trip_id: trip.id,
       spent_at: spentAt,
       spent_time: spentTime,
       note,

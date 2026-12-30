@@ -92,6 +92,7 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
       user_id: auth.user.id,
       amount,
       ...travelCategory,
+      travel_trip_id: trip.id,
       spent_at: spentAt,
       spent_time: spentTime,
       note,
