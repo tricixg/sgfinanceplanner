@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { UnifiedTransaction } from "@/lib/transactions/types";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
@@ -15,6 +15,10 @@ import { DecimalTextInput } from "@/components/DecimalInput";
 import { fmtCardDate } from "@/components/credit-cards/card-ui";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import type { DomainEventName } from "@/lib/events/domain-events";
+import { CategoryName } from "@/components/ui/CategoryName";
+import { PAYMENT_CHANNEL_LABELS } from "@/lib/expenses/payment-channel";
+import { formatTransactionTime } from "@/lib/savings/format-transaction-when";
+import { sgtSpentAtToIso, sgtYmdOfStored } from "@/lib/time/sgt";
 import { useSubmitKey } from "@/hooks/useSubmitKey";
 import { useAppData } from "@/hooks/useAppData";
 import { budgetLinesForMonth } from "@/lib/finance/budget";
@@ -34,17 +38,32 @@ const REIMBURSE_CATEGORY_SLUGS = [
 type Props = {
   tx: UnifiedTransaction;
   onClose: () => void;
+  /** Something was saved: show `msg` and refresh. The popup closes itself when it should. */
   onSaved: (msg: string) => void;
 };
 
 function toDateInput(tx: UnifiedTransaction): string {
-  return tx.spentAt ?? tx.occurredAt?.slice(0, 10) ?? "";
+  return tx.spentAt ?? (tx.occurredAt ? (sgtYmdOfStored(tx.occurredAt) ?? "") : "");
 }
 
 function toTimeInput(tx: UnifiedTransaction): string {
-  const t = tx.spentTime ?? tx.occurredAt?.slice(11, 16) ?? "";
+  const t = tx.spentTime ?? (tx.occurredAt ? formatTransactionTime(tx.occurredAt) : "");
   return t.slice(0, 5);
 }
+
+/** The fields the Edit form can change, as the inputs hold them. */
+function toDetails(tx: UnifiedTransaction) {
+  return {
+    note: tx.note ?? "",
+    category: tx.category ?? "",
+    date: toDateInput(tx),
+    time: toTimeInput(tx),
+    amount: String(Math.abs(tx.amount || 0)),
+    paymentChannel: tx.paymentChannel ?? null,
+  };
+}
+
+type Details = ReturnType<typeof toDetails>;
 
 function eventsForTransactionChange(
   recordType: UnifiedTransaction["recordType"]
@@ -65,18 +84,18 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
   const { benefits } = useBenefits();
   const { statements: outstandingStatements, loading: statementsLoading } =
     useOutstandingCardStatements();
-  const [note, setNote] = useState(tx.note ?? "");
-  const [category, setCategory] = useState(tx.category ?? "");
-  const [date, setDate] = useState(toDateInput(tx));
-  const [time, setTime] = useState(toTimeInput(tx));
-  const [amount, setAmount] = useState(String(Math.abs(tx.amount || 0)));
+  // `saved` is what the details show; `draft` is the open Edit form.
+  const [saved, setSaved] = useState(() => toDetails(tx));
+  const [draft, setDraft] = useState(saved);
+  const [editing, setEditing] = useState(false);
+  const setField = <K extends keyof Details>(key: K, value: Details[K]) =>
+    setDraft((d) => ({ ...d, [key]: value }));
   const [reimburseAmount, setReimburseAmount] = useState(
     String(Math.abs(tx.amount || 0))
   );
   const [financialAccountId, setFinancialAccountId] = useState(
     tx.financialAccountId ?? ""
   );
-  const [paymentChannel, setPaymentChannel] = useState(tx.paymentChannel ?? null);
   const [reimburseCategoryId, setReimburseCategoryId] = useState("");
   const [benefitId, setBenefitId] = useState("");
   const [benefitClaimDate, setBenefitClaimDate] = useState(toDateInput(tx));
@@ -92,7 +111,6 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
   const canEditChannel =
     tx.recordType === "expense" &&
     accounts.find((a) => a.id === tx.financialAccountId)?.accountType === "credit_card";
-  const canEditTime = true;
   const canReimburse = true;
 
   const isIncome = tx.transactionType === "income";
@@ -100,12 +118,12 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
   // month, or income sources for income.
   const allowedCategories = isIncome
     ? incomeCategories.map((c) => c.name)
-    : budgetLinesForMonth(state, date.slice(0, 7))
+    : budgetLinesForMonth(state, draft.date.slice(0, 7))
         .filter((b) => isExpenseBudgetType(b.type))
         .map((b) => b.cat);
   const categoryOptions = transactionCategoryOptions(allowedCategories, [
-    tx.category ?? "",
-    category,
+    saved.category,
+    draft.category,
   ]);
 
   const accountOptions = useMemo(() => accounts, [accounts]);
@@ -155,26 +173,40 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
     }
   }, [statementId, statementOptions]);
 
+  const startEdit = () => {
+    setDraft(saved);
+    setMsg("");
+    setEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setMsg("");
+    setEditing(false);
+  };
+
   const saveEdit = async () => {
+    if ((Object.keys(draft) as (keyof Details)[]).every((k) => draft[k] === saved[k])) {
+      cancelEdit();
+      return;
+    }
     setBusy(true);
     setMsg("");
     try {
+      const { note, category, date, time, amount, paymentChannel } = draft;
       const body: Record<string, unknown> = {
         note,
       };
       if (canEditCategory) body.category = category;
-      if (canEditChannel && paymentChannel !== (tx.paymentChannel ?? null)) {
+      if (canEditChannel && paymentChannel !== saved.paymentChannel) {
         body.paymentChannel = paymentChannel;
       }
       if (canEditAmount) body.amount = Number(amount || 0);
 
       if (tx.recordType === "savings") {
-        if (date) {
-          body.occurredAt = `${date}T${time || "00:00"}:00.000Z`;
-        }
+        if (date) body.occurredAt = sgtSpentAtToIso(date, `${time || "00:00"}:00`);
       } else {
         if (date) body.spentAt = date;
-        if (canEditTime && time) body.spentTime = `${time}:00`;
+        if (time) body.spentTime = `${time}:00`;
       }
 
       const { res, data } = await fetchJson<{ error?: string }>(route, {
@@ -184,9 +216,18 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
         body: JSON.stringify(body),
       });
       if (!res.ok) throw new Error(data.error ?? "Failed to save");
+      // A cleared date or time isn't sent, so the stored one still stands.
+      setSaved({
+        ...draft,
+        amount: String(Number(amount || 0)),
+        date: date || saved.date,
+        time: time || (tx.recordType === "savings" && date ? "00:00" : saved.time),
+      });
+      // Follow a corrected amount unless a reimburse amount was already typed.
+      setReimburseAmount((v) => (v === saved.amount ? String(Number(amount || 0)) : v));
+      setEditing(false);
       dispatchDomainEvent(eventsForTransactionChange(tx.recordType));
       onSaved("Transaction updated");
-      onClose();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Save failed");
     } finally {
@@ -268,57 +309,127 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
     }
   };
 
+  const detailRows: [string, ReactNode][] = [
+    ["Note", saved.note],
+    [
+      "Category",
+      saved.category ? (
+        <CategoryName name={saved.category} />
+      ) : canEditCategory ? (
+        "Uncategorized"
+      ) : null,
+    ],
+    ...(canEditChannel
+      ? [
+          [
+            "Payment type",
+            saved.paymentChannel ? PAYMENT_CHANNEL_LABELS[saved.paymentChannel] : "Not set",
+          ] as [string, ReactNode],
+        ]
+      : []),
+    ["Date", saved.date ? fmtCardDate(saved.date) : null],
+    ["Time", saved.time],
+    ["Account", tx.accountName],
+  ];
+  // Beside the button that failed: Save is at the top, the other actions at the bottom.
+  const errorNote = msg ? (
+    <p className="note" role="alert" style={{ color: "var(--rust)" }}>
+      {msg}
+    </p>
+  ) : null;
+
   return (
     <>
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="card modal-panel" style={{ maxWidth: 680 }}>
-        <h3>Manage transaction</h3>
-        <p className="note">
-          {tx.date} {tx.time || "—"} · {tx.typeLabel} · {fmtSigned2(tx.amount)}
+        <div className="modal-header tx-details-head">
+          <h3>{editing ? "Edit transaction" : "Transaction details"}</h3>
+          {editing ? (
+            <button type="button" className="btn sm" onClick={() => void saveEdit()} disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+          ) : (
+            <button type="button" className="btn ghost sm" onClick={startEdit} disabled={busy}>
+              Edit
+            </button>
+          )}
+        </div>
+        <p className="tx-details-amount">
+          {fmtSigned2(tx.amount < 0 ? -Number(saved.amount) : Number(saved.amount))}{" "}
+          <span className="tag">{tx.typeLabel}</span>
         </p>
+        {editing ? errorNote : null}
+        {editing ? null : (
+          <dl className="tx-details">
+            {detailRows.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value || "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <fieldset disabled={busy} style={{ border: 0, margin: 0, padding: 0 }}>
-          <label>
-            Note
-            <input value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-          {canEditCategory ? (
-            <label>
-              Category
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Uncategorized</option>
-                {categoryOptions.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.known || isIncome || !allowedCategories.length
-                      ? c.value
-                      : `${c.value} (not in budget)`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {canEditChannel ? (
-            <label>
-              Payment type (for reward caps)
-              <PaymentChannelSelect value={paymentChannel} onChange={setPaymentChannel} />
-            </label>
-          ) : null}
-          <label>
-            Date
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <label>
-            Time
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </label>
-          {canEditAmount ? (
-            <label>
-              Amount
-              <DecimalTextInput value={amount} onChange={setAmount} />
-            </label>
+          {editing ? (
+            <>
+              <label>
+                Note
+                <input value={draft.note} onChange={(e) => setField("note", e.target.value)} />
+              </label>
+              {canEditCategory ? (
+                <label>
+                  Category
+                  <select
+                    value={draft.category}
+                    onChange={(e) => setField("category", e.target.value)}
+                  >
+                    <option value="">Uncategorized</option>
+                    {categoryOptions.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.known || isIncome || !allowedCategories.length
+                          ? c.value
+                          : `${c.value} (not in budget)`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {canEditChannel ? (
+                <label>
+                  Payment type (for reward caps)
+                  <PaymentChannelSelect
+                    value={draft.paymentChannel}
+                    onChange={(v) => setField("paymentChannel", v)}
+                  />
+                </label>
+              ) : null}
+              <label>
+                Date
+                <input
+                  type="date"
+                  value={draft.date}
+                  onChange={(e) => setField("date", e.target.value)}
+                />
+              </label>
+              <label>
+                Time
+                <input
+                  type="time"
+                  value={draft.time}
+                  onChange={(e) => setField("time", e.target.value)}
+                />
+              </label>
+              {canEditAmount ? (
+                <label>
+                  Amount
+                  <DecimalTextInput value={draft.amount} onChange={(v) => setField("amount", v)} />
+                </label>
+              ) : null}
+            </>
           ) : null}
           {canReimburse ? (
             <>
-              <hr />
+              <hr className="tx-details-rule" />
               <label>
                 Reimburse amount
                 <DecimalTextInput
@@ -403,19 +514,16 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
             </>
           ) : null}
         </fieldset>
-        {msg ? <p className="note" style={{ color: "var(--rust)" }}>{msg}</p> : null}
+        {editing ? null : errorNote}
         <div className="toolbar">
-          <button type="button" className="btn ghost sm" onClick={onClose} disabled={busy}>
-            Close
+          <button type="button" className="btn ghost sm" onClick={editing ? cancelEdit : onClose} disabled={busy}>
+            Cancel
           </button>
           <button type="button" className="btn del sm" onClick={() => setConfirmingDelete(true)} disabled={busy}>
             Delete
           </button>
-          <button type="button" className="btn ghost sm" onClick={() => void reimburse()} disabled={busy}>
-            {busy ? "Working…" : "Reimburse"}
-          </button>
-          <button type="button" className="btn sm" onClick={() => void saveEdit()} disabled={busy}>
-            Save
+          <button type="button" className="btn ghost sm" onClick={() => void reimburse()} disabled={busy || editing}>
+            {busy && !editing ? "Working…" : "Reimburse"}
           </button>
         </div>
       </div>

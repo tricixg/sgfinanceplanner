@@ -9671,3 +9671,52 @@ input[type="checkbox"].switch:disabled {
     transition: none;
   }
 }
+
+/* Transaction popup: details shown as text until Edit is pressed */
+.tx-details-head {
+  align-items: center;
+}
+.tx-details-head h3 {
+  margin: 0;
+}
+.tx-details-amount {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.tx-details-amount .tag {
+  letter-spacing: 0;
+}
+.tx-details-rule {
+  margin: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.tx-details {
+  margin: 8px 0 0;
+}
+.tx-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.tx-details > div:last-child {
+  border-bottom: none;
+}
+.tx-details dt {
+  flex: none;
+  font-size: 14px;
+  color: var(--muted);
+}
+.tx-details dd {
+  min-width: 0;
+  text-align: right;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
