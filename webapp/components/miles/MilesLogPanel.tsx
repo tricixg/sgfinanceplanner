@@ -271,14 +271,19 @@ function EarnedForm({ lots, now, mutate, disabled }: Props) {
 const NO_EXPENSE = "none";
 
 /** Category to start the fee on: one for fees, else travel, else none picked. */
-function defaultFeeCategory(categories: string[]): string {
-  return categories.find((c) => /\bfees?\b/i.test(c)) ?? categories.find((c) => /travel/i.test(c)) ?? "";
+function defaultFeeCategory(lines: BudgetItem[]): string {
+  const line =
+    lines.find((l) => l.systemKey === "tax_misc") ??
+    lines.find((l) => /\bfees?\b/i.test(l.cat)) ??
+    lines.find((l) => l.systemKey === "travel" || /travel/i.test(l.cat));
+  return line?.cat ?? "";
 }
 
 function ConvertForm({ lots, now, mutate, disabled, budget }: Props & { budget: BudgetItem[] }) {
   const { accounts } = useFinancialAccounts();
   const cards = accounts.filter((a) => a.accountType === "credit_card");
-  const categories = [...new Set(budget.filter((b) => isExpenseBudgetType(b.type)).map((b) => b.cat))];
+  const spendLines = budget.filter((b) => isExpenseBudgetType(b.type));
+  const categories = [...new Set(spendLines.map((b) => b.cat))];
   const [cardId, setCardId] = useState("");
   // null = untouched, so these follow the programme, budget and month picked.
   const [feeText, setFeeText] = useState<string | null>(null);
@@ -303,7 +308,7 @@ function ConvertForm({ lots, now, mutate, disabled, budget }: Props & { budget: 
   const logFee = cardId !== NO_EXPENSE;
   const feeValue = feeText ?? rule.fee.toFixed(2);
   const fee = Number(feeValue);
-  const category = categoryPick ?? defaultFeeCategory(categories);
+  const category = categoryPick ?? defaultFeeCategory(spendLines);
   const chargedOn = chargedPick ?? (m === now ? sgtTodayYmd() : `${monthToInput(m)}-${lastDayOf(m)}`);
 
   const submit = async (e: FormEvent) => {

@@ -213,8 +213,13 @@ export type BnplPlan = {
   createdAt?: string;
 };
 
+/** Budget lines the app files spending under itself (`budget_lines.system_key`). */
+export type BudgetSystemKey = "travel" | "tax_misc";
+
 export type BudgetItem = {
   id?: string;
+  /** Set by the server on the app's own lines; survives a rename. Not sent with a save. */
+  systemKey?: BudgetSystemKey;
   cat: string;
   amt: number;
   type: "fixed" | "spend" | "save" | "invest";

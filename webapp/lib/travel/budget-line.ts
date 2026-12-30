@@ -1,11 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeCategoryKey } from "@/lib/expenses/budget-match";
 import type { BudgetItem } from "@/lib/types";
+import { SYSTEM_LINE_NAMES, systemKeyForName } from "@/lib/budget/system-lines";
 import { loadBudgetData } from "@/lib/budget/load";
 import { resolveBudgetMonth } from "@/lib/budget/monthly";
 import { currentYm } from "@/lib/finance/helpers";
 
-export const TRAVEL_BUDGET_CATEGORY = "Travel";
+export const TRAVEL_BUDGET_CATEGORY = SYSTEM_LINE_NAMES.travel;
+
+const UNIQUE_VIOLATION = "23505";
 
 export function hasTravelBudgetLine(lines: BudgetItem[]): boolean {
   return lines.some(
@@ -32,11 +35,22 @@ export async function ensureTravelBudgetLine(
   userId: string
 ): Promise<void> {
   const { catalog, months } = await loadBudgetData(supabase, userId);
-  const travelKey = normalizeCategoryKey(TRAVEL_BUDGET_CATEGORY);
+  let travelId = catalog.find((row) => row.systemKey === "travel")?.id;
 
-  let travelId = catalog.find(
-    (row) => row.lineType === "spend" && normalizeCategoryKey(row.category) === travelKey
-  )?.id;
+  if (!travelId) {
+    const named = catalog.find(
+      (row) => row.lineType === "spend" && systemKeyForName(row.category, row.lineType) === "travel"
+    );
+    if (named) {
+      const { error } = await supabase
+        .from("budget_lines")
+        .update({ system_key: "travel" })
+        .eq("id", named.id)
+        .eq("user_id", userId);
+      if (error && error.code !== UNIQUE_VIOLATION) throw new Error(error.message);
+      travelId = named.id;
+    }
+  }
 
   if (!travelId) {
     const maxSort = catalog.reduce((max, row) => Math.max(max, row.sortOrder), -1);
@@ -47,9 +61,12 @@ export async function ensureTravelBudgetLine(
         category: TRAVEL_BUDGET_CATEGORY,
         line_type: "spend",
         sort_order: maxSort + 1,
+        system_key: "travel",
       })
       .select("id")
       .single();
+    // Another request added it first, and puts it in the budget too.
+    if (insErr?.code === UNIQUE_VIOLATION) return;
     if (insErr) throw new Error(insErr.message);
     travelId = String(data.id);
   }

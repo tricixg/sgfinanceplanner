@@ -19,7 +19,6 @@ import {
   type EstimateExtra,
   type TaxEstimateInput,
 } from "@/lib/tax/estimate";
-import { defaultTaxCategory } from "@/lib/tax/default-category";
 import type { TaxAssessment, TaxDeductionGroup, TaxDeductionLine } from "@/lib/tax/types";
 import { errorMessage, notifyError } from "@/lib/ui/notify";
 
@@ -32,8 +31,8 @@ type Props = {
   ma?: number;
   /** Most recent YA, to carry over donations and other reliefs. */
   latest: TaxAssessment | null;
-  /** This month's spending categories, to pick a default for payments. */
-  budgetCategories: string[];
+  /** Budget category for payments when no earlier year has one. */
+  defaultBudgetCategory: string;
   /** True when this YA is already saved (save is then disabled). */
   exists: boolean;
   saving: boolean;
@@ -56,7 +55,7 @@ export function TaxEstimatePanel({
   sa = 0,
   ma = 0,
   latest,
-  budgetCategories,
+  defaultBudgetCategory,
   exists,
   saving,
   onSaveDraft,
@@ -194,7 +193,7 @@ export function TaxEstimatePanel({
       paymentMethod: latest?.paymentMethod ?? "giro",
       deductionDay: latest?.deductionDay ?? null,
       defaultFinancialAccountId: latest?.defaultFinancialAccountId ?? null,
-      budgetCategory: latest?.budgetCategory || defaultTaxCategory(budgetCategories),
+      budgetCategory: latest?.budgetCategory || defaultBudgetCategory,
       notes: `Estimate from income recorded in ${incomeYear}. Update with the notice of assessment when it arrives.`,
       instalments: [],
     });

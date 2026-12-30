@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sgtTodayYmd } from "@/lib/time/sgt";
+import { systemExpenseCategory } from "@/lib/budget/system-lines";
 import { TRAVEL_CATEGORY } from "@/lib/travel/notes";
 import { roundMoney } from "@/lib/travel/split";
 import type { TravelSettlementDirection } from "@/lib/travel/types";
@@ -249,7 +250,11 @@ export async function syncSettlementAfterExpenseDelete(
       return;
     }
 
-    if (expense.category !== TRAVEL_CATEGORY) return;
+    if (expense.category !== TRAVEL_CATEGORY) {
+      // The category may have been renamed.
+      const travel = await systemExpenseCategory(supabase, userId, "travel");
+      if (expense.category !== travel.category) return;
+    }
     const noteRef = parseSettlementNote(expense.note ?? "");
     if (!noteRef || noteRef.direction !== "paid") return;
     const rows = await findSettlementsByNote(

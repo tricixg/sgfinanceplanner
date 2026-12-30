@@ -3,9 +3,6 @@ export type OtherLoanType = "personal" | "balance_transfer";
 /** Category of the card expense posted for a new BT's principal. */
 export const BT_PRINCIPAL_EXPENSE_CATEGORY = "Balance transfer";
 
-/** Budget category that one-time BT finance charges are filed under. */
-export const BT_FEE_EXPENSE_CATEGORY = "Tax & Misc Fees";
-
 /** `depositFinancialAccountId` for a new BT whose funds aren't paid into a tracked cash account. */
 export const NO_BT_DEPOSIT = "none";
 

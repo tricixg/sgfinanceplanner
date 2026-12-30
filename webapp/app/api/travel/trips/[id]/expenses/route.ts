@@ -1,4 +1,5 @@
 import { apiError } from "@/lib/api/api-error";
+import { systemExpenseCategory } from "@/lib/budget/system-lines";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { verifyFinancialAccount } from "@/lib/expenses/auto-payment";
@@ -7,7 +8,7 @@ import { mapExpense } from "@/lib/savings/db-mappers";
 import { sgtSpentAtToIso } from "@/lib/time/sgt";
 import { parseTravelSpentAtInput } from "@/lib/travel/expense-input";
 import { parseSplitBody, resolveAndSaveExpenseSplit } from "@/lib/travel/expense-split-api";
-import { formatTravelExpenseNote, TRAVEL_CATEGORY } from "@/lib/travel/notes";
+import { formatTravelExpenseNote } from "@/lib/travel/notes";
 import { loadTrip, listTripExpenses } from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
@@ -84,13 +85,13 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
   const note = formatTravelExpenseNote(trip.name, subCategory, body.note);
   const occurredAt = sgtSpentAtToIso(spentAt, spentTime);
 
+  const travelCategory = await systemExpenseCategory(supabase, auth.user.id, "travel");
   const { data, error } = await supabase
     .from("expenses")
     .insert({
       user_id: auth.user.id,
       amount,
-      category: TRAVEL_CATEGORY,
-      budget_line_id: null,
+      ...travelCategory,
       spent_at: spentAt,
       spent_time: spentTime,
       note,

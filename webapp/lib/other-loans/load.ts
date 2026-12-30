@@ -1,12 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { systemExpenseCategory } from "@/lib/budget/system-lines";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
-import { mapDbBudgetLine, resolveBudgetLineId } from "@/lib/expenses/budget-match";
 import { applyTransaction, deleteSavingsTransaction } from "@/lib/savings/ledger";
 import { checkListSave } from "@/lib/sync/save-list";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import type { Loan } from "@/lib/types";
 import {
-  BT_FEE_EXPENSE_CATEGORY,
   BT_PRINCIPAL_EXPENSE_CATEGORY,
   NO_BT_DEPOSIT,
   type OtherLoan,
@@ -135,23 +134,6 @@ async function findUnlinkedBtFee(
   return free ? String(free.id) : null;
 }
 
-/**
- * Category for a BT fee, linked to its budget line so it counts against that budget.
- * With no such line, only the category text is set.
- */
-async function btFeeCategory(
-  supabase: SupabaseClient,
-  userId: string
-): Promise<{ category: string; budget_line_id?: string }> {
-  const { data, error } = await supabase.from("budget_lines").select("*").eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  const lines = (data ?? []).map((r) => mapDbBudgetLine(r));
-  const line = lines.find((l) => l.id === resolveBudgetLineId(lines, BT_FEE_EXPENSE_CATEGORY));
-  return line
-    ? { category: line.category, budget_line_id: line.id }
-    : { category: BT_FEE_EXPENSE_CATEGORY };
-}
-
 async function syncBtFinanceChargeExpense(
   supabase: SupabaseClient,
   userId: string,
@@ -202,7 +184,7 @@ async function syncBtFinanceChargeExpense(
     targetExpenseId = await findUnlinkedBtFee(supabase, userId, note);
   }
 
-  const feeCategory = await btFeeCategory(supabase, userId);
+  const feeCategory = await systemExpenseCategory(supabase, userId, "tax_misc");
   if (targetExpenseId) {
     const { error: updErr } = await supabase
       .from("expenses")

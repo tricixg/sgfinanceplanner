@@ -554,18 +554,10 @@ export async function listTripExpenses(
   userId: string,
   trip: TravelTrip
 ): Promise<TravelExpenseRow[]> {
-  const { data, error } = await supabase
-    .from("expenses")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("category", TRAVEL_CATEGORY)
-    .order("spent_at", { ascending: false })
-    .order("id", { ascending: false });
-  if (error) throw new Error(error.message);
+  const expenses = (await listAllTravelExpenses(supabase, userId)).reverse();
 
   const matched: { exp: ReturnType<typeof mapExpense>; parts: NonNullable<ReturnType<typeof parseTravelExpenseParts>> }[] = [];
-  for (const row of data ?? []) {
-    const exp = mapExpense(row);
+  for (const exp of expenses) {
     const parts = parseTravelExpenseParts(trip.name, exp.note);
     if (!parts) continue;
     matched.push({ exp, parts });
@@ -615,24 +607,40 @@ export async function listTravelExpensesForTrips(
 }
 
 /**
- * Every Travel-category expense of the user, oldest first. The query doesn't need the trips,
+ * Every travel expense of the user, oldest first: those linked to the Travel budget line,
+ * whatever it is called now, and unlinked ones filed under its original name. The query doesn't need the trips,
  * so callers can run it alongside the trip load and then `filterExpensesTaggedToTrips`.
  */
 export async function listAllTravelExpenses(
   supabase: SupabaseClient,
   userId: string
 ): Promise<Expense[]> {
-  const rows = await fetchAllRows<Record<string, unknown>>((from, to) =>
-    supabase
-      .from("expenses")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("category", TRAVEL_CATEGORY)
-      .order("spent_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(from, to)
+  const [linked, named] = await Promise.all([
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("expenses")
+        .select("*, budget_lines!inner(system_key)")
+        .eq("user_id", userId)
+        .eq("budget_lines.system_key", "travel")
+        .order("spent_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("expenses")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("category", TRAVEL_CATEGORY)
+        .order("spent_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+  ]);
+  const byId = new Map([...linked, ...named].map((r) => [String(r.id), mapExpense(r)]));
+  return [...byId.values()].sort(
+    (a, b) => a.spentAt.localeCompare(b.spentAt) || a.id.localeCompare(b.id)
   );
-  return rows.map((r) => mapExpense(r));
 }
 
 export function filterExpensesTaggedToTrips(trips: TravelTrip[], expenses: Expense[]): Expense[] {

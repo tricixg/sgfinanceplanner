@@ -34,7 +34,11 @@ export async function seedDefaultBudget(
     // Lines can exist without a month (opening Travel adds one); keep them.
     const existing = catalog.filter((c) => c.lineType !== "save");
     const have = new Set(existing.map((c) => normalizeCategoryKey(c.category)));
-    const missing = defaultBudgetTemplate().filter((b) => !have.has(normalizeCategoryKey(b.cat)));
+    const missing = defaultBudgetTemplate().filter(
+      (b) =>
+        !have.has(normalizeCategoryKey(b.cat)) &&
+        !(b.systemKey && existing.some((c) => c.systemKey === b.systemKey))
+    );
     const lineIds = existing.map((c) => c.id);
     if (missing.length) {
       const { data, error } = await supabase
@@ -45,6 +49,7 @@ export async function seedDefaultBudget(
             category: b.cat,
             line_type: b.type,
             sort_order: existing.length + i,
+            system_key: b.systemKey ?? null,
           }))
         )
         .select("id, sort_order");

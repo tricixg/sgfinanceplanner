@@ -43,7 +43,7 @@ const expense = (id: string, note: string, amount: number, category = "Travel") 
 function seed() {
   return {
     travel_trips: [trip("t1", "Perth 2026"), trip("t2", "Tokyo 2026")],
-    budget_lines: [{ id: "bl1", user_id: "u1", category: "Travel", line_type: "spend", sort_order: 0 }],
+    budget_lines: [{ id: "bl1", user_id: "u1", category: "Travel", line_type: "spend", sort_order: 0, system_key: "travel" }],
     expenses: [
       expense("e1", "Perth 2026 - Flights", 600),
       expense("e2", "Perth 2026 - Food · dinner", 120),

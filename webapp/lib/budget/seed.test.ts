@@ -17,7 +17,7 @@ describe("seedDefaultBudget", () => {
     const f = createFakeSupabase({});
     expect(await seed(f)).toBe(true);
     const { months } = await loadBudgetData(f.client, U);
-    expect(months[YM].map(({ cat, amt, type }) => ({ cat, amt, type }))).toEqual(defaultBudgetTemplate());
+    expect(months[YM].map(({ cat, amt, type, systemKey }) => ({ cat, amt, type, systemKey }))).toEqual(defaultBudgetTemplate());
     expect(months[YM].map((l) => l.cat)).toEqual(expect.arrayContaining(["Travel", "Tax & Misc Fees"]));
   });
 

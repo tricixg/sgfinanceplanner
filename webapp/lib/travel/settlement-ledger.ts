@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { systemExpenseCategory } from "@/lib/budget/system-lines";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
 import { syncExpenseLedgerAfterCreate } from "@/lib/expenses/expense-ledger-api";
 import { mapExpense } from "@/lib/savings/db-mappers";
-import { TRAVEL_CATEGORY } from "@/lib/travel/notes";
 import { findIncomeCategoryBySlug } from "@/lib/income/load";
 import { applyTransaction, deleteSavingsTransaction } from "@/lib/savings/ledger";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
@@ -229,13 +229,13 @@ export async function recordCompanionRepaymentExpense(
   const occurredAt = settlementDepositOccurredAt(input.settledAt);
   const spentTime = occurredAt.slice(11, 19);
 
+  const travelCategory = await systemExpenseCategory(supabase, userId, "travel");
   const { data, error } = await supabase
     .from("expenses")
     .insert({
       user_id: userId,
       amount: roundMoney(input.amount),
-      category: TRAVEL_CATEGORY,
-      budget_line_id: null,
+      ...travelCategory,
       spent_at: input.settledAt.slice(0, 10),
       spent_time: spentTime,
       note,
