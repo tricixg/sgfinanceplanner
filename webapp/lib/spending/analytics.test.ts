@@ -221,6 +221,9 @@ describe("buildSpendingAnalytics", () => {
     expect(bundle.monthly[0]?.total).toBe(300);
     expect(bundle.monthly[1]?.total).toBe(550);
     expect(bundle.monthly[2]?.total).toBe(100);
+    // Daily totals cover the same rows as the monthly ones.
+    expect(bundle.daily["2026-03-05"]).toBe(100);
+    expect(Object.values(bundle.daily).reduce((sum, n) => sum + n, 0)).toBe(950);
     expect(bundle.insights.momChangePct["2026-01"]).toBeNull();
     expect(bundle.insights.momChangePct["2026-02"]).toBeCloseTo(83.3, 0);
     expect(bundle.insights.topCategories[0]?.id).toBe("line-dining");

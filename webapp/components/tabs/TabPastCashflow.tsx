@@ -8,6 +8,7 @@ import { SpendingMonthlyTable } from "@/components/spending/SpendingMonthlyTable
 import { SpendingCategoryChart } from "@/components/spending/SpendingCategoryChart";
 import { SpendingMonthCompareChart } from "@/components/spending/SpendingMonthCompareChart";
 import { SpendingStackedBarChart } from "@/components/spending/SpendingStackedBarChart";
+import { DailyCashflowCalendar } from "@/components/cashflow/DailyCashflowCalendar";
 import { IncomeKpiStrip } from "@/components/income/IncomeKpiStrip";
 import { IncomeMonthlyTable } from "@/components/income/IncomeMonthlyTable";
 import { IncomeCategoryChart } from "@/components/income/IncomeCategoryChart";
@@ -175,6 +176,8 @@ export function TabPastCashflow({ enabled }: Props) {
           </button>
         ) : null}
       </div>
+
+      <DailyCashflowCalendar scope={scope} includeReimbursements={includeReimbursements} />
 
       {showSkeleton ? (
         <p className="loading">Loading spending analytics…</p>

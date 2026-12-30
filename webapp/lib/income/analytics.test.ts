@@ -66,6 +66,25 @@ describe("buildIncomeAnalytics", () => {
     expect(analytics.perAccount.map((a) => a.accountId)).toEqual(["acct-dbs", "acct-uob"]);
   });
 
+  it("totals each Singapore calendar day, without reimbursements when excluded", () => {
+    const deposits = [
+      // 07:00 on 5 Mar in Singapore, still 4 Mar in UTC.
+      { amount: 100, occurredAt: "2026-03-04T23:00:00Z", incomeCategoryId: "cat-salary" },
+      { amount: 20.5, occurredAt: "2026-03-05T04:00:00Z", incomeCategoryId: "cat-poker" },
+      {
+        amount: 30,
+        occurredAt: "2026-03-05T05:00:00Z",
+        incomeCategoryId: "cat-poker",
+        sourceRecordId: "expense-1",
+      },
+    ];
+    const input = { throughYm: "2026-03", months: 1, deposits, categories, accounts };
+    expect(buildIncomeAnalytics(input).daily).toEqual({ "2026-03-05": 150.5 });
+    expect(buildIncomeAnalytics({ ...input, excludeReimbursements: true }).daily).toEqual({
+      "2026-03-05": 120.5,
+    });
+  });
+
   it("skips zero or negative deposits and rows outside the window", () => {
     const analytics = buildIncomeAnalytics({
       throughYm: "2026-03",

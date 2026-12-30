@@ -1,5 +1,5 @@
-import { monthRangeForWindow } from "@/lib/spending/analytics";
-import { sgtYmOfStored } from "@/lib/time/sgt";
+import { dailyTotals, monthRangeForWindow } from "@/lib/spending/analytics";
+import { sgtYmdOfStored, sgtYmOfStored } from "@/lib/time/sgt";
 
 export type IncomeAmountRow = {
   id: string;
@@ -28,6 +28,8 @@ export type IncomeAnalyticsBundle = {
   /** Income category id → slug, so built-in categories (Salary) get their pinned colour. */
   categorySlugs: Record<string, string>;
   monthly: IncomeMonthlyRow[];
+  /** Income per Singapore calendar day (YYYY-MM-DD); days with none are left out. */
+  daily: Record<string, number>;
   perAccount: IncomeAccountSeries[];
   insights: {
     momChangePct: Record<string, number | null>;
@@ -155,6 +157,7 @@ export function buildIncomeAnalytics(input: {
     string,
     Map<string, Map<string, { label: string; amount: number }>>
   >();
+  const byYmd = new Map<string, number>();
 
   for (const row of input.deposits) {
     const ym = ymFromOccurredAt(row.occurredAt);
@@ -170,6 +173,9 @@ export function buildIncomeAnalytics(input: {
     const acctId = row.accountId ?? UNASSIGNED_ACCOUNT_ID;
     const acctLabel =
       acctId === UNASSIGNED_ACCOUNT_ID ? "Unassigned" : accountLabels.get(acctId) ?? acctId;
+
+    const ymd = sgtYmdOfStored(row.occurredAt);
+    if (ymd) byYmd.set(ymd, (byYmd.get(ymd) ?? 0) + amount);
 
     bump(byYmCategory, ym, catId, catLabel, amount);
     bump(byYmAccount, ym, acctId, acctLabel, amount);
@@ -260,6 +266,7 @@ export function buildIncomeAnalytics(input: {
       input.categories.filter((c) => c.slug).map((c) => [c.id, c.slug!])
     ),
     monthly,
+    daily: dailyTotals(byYmd, window.months),
     perAccount,
     insights: {
       momChangePct,

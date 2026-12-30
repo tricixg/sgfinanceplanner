@@ -44,10 +44,10 @@ export type SpendBucketKey = {
   amount: number;
 };
 
-function ymFromDate(spentAt: string): string | null {
+function parseYmd(spentAt: string): string | null {
   const ymd = String(spentAt ?? "").slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
-  return ymd.slice(0, 7);
+  return ymd;
 }
 
 function importGross(amount: number, transactionType: string): number {
@@ -134,6 +134,8 @@ export function bucketSpendRows(input: {
     string,
     Map<string, Map<string, { label: string; amount: number }>>
   >;
+  /** Total per calendar day (YYYY-MM-DD). */
+  byYmd: Map<string, number>;
 } {
   const buckets = expenseBudgetLines(input.budgetLines);
   const lineTypeById = new Map(buckets.map((l) => [l.id, l.lineType]));
@@ -146,13 +148,17 @@ export function bucketSpendRows(input: {
     Map<string, Map<string, { label: string; amount: number }>>
   >();
 
+  const byYmd = new Map<string, number>();
+
   const add = (
-    ym: string,
+    ymd: string,
     category: { id: string; label: string },
     card: { id: string; label: string },
     amount: number
   ) => {
     if (!(amount > 0)) return;
+    const ym = ymd.slice(0, 7);
+    byYmd.set(ymd, (byYmd.get(ymd) ?? 0) + amount);
     let catMap = byYmCategory.get(ym);
     if (!catMap) {
       catMap = new Map();
@@ -188,8 +194,8 @@ export function bucketSpendRows(input: {
   };
 
   for (const exp of input.expenses) {
-    const ym = ymFromDate(exp.spentAt);
-    if (!ym) continue;
+    const ymd = parseYmd(exp.spentAt);
+    if (!ymd) continue;
     const lineId = resolveBudgetLineId(buckets, exp.category, exp.budgetLineId);
     const lineType = lineId ? lineTypeById.get(lineId) : undefined;
     if (!shouldIncludeRow(input.scope, exp.autoCategory, lineType)) continue;
@@ -199,12 +205,12 @@ export function bucketSpendRows(input: {
 
     const category = categoryMeta(lineId, exp.category, categoryLabels);
     const card = resolveCardId(exp.financialAccountId, input.cardLabels);
-    add(ym, category, card, net);
+    add(ymd, category, card, net);
   }
 
   for (const imp of input.imports) {
-    const ym = ymFromDate(imp.spentAt);
-    if (!ym) continue;
+    const ymd = parseYmd(imp.spentAt);
+    if (!ymd) continue;
     const gross = importGross(imp.amount, imp.transactionType);
     if (gross <= 0) continue;
 
@@ -218,8 +224,8 @@ export function bucketSpendRows(input: {
 
     const category = categoryMeta(lineId, imp.category, categoryLabels);
     const card = resolveCardId(imp.financialAccountId, input.cardLabels);
-    add(ym, category, card, net);
+    add(ymd, category, card, net);
   }
 
-  return { byYmCategory, byYmCard, byYmCardCategory };
+  return { byYmCategory, byYmCard, byYmCardCategory, byYmd };
 }

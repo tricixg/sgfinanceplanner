@@ -40,6 +40,8 @@ export type SpendingAnalyticsBundle = {
   /** Budget catalog line ids in creation order, for consistent category colours. */
   categoryOrder: string[];
   monthly: SpendingMonthlyRow[];
+  /** Spend per calendar day (YYYY-MM-DD); days with none are left out. */
+  daily: Record<string, number>;
   perAccount: SpendingAccountSeries[];
   budgetByCategory: { id: string; label: string; monthlyAllocated: number }[];
   insights: {
@@ -64,6 +66,17 @@ export type SpendingAnalyticsBundle = {
 };
 
 export const DEFAULT_ANALYTICS_MONTHS = 5;
+
+/** Per-day totals inside the window's months, rounded to cents. */
+export function dailyTotals(byYmd: Map<string, number>, months: string[]): Record<string, number> {
+  const monthSet = new Set(months);
+  return Object.fromEntries(
+    [...byYmd]
+      .filter(([ymd]) => monthSet.has(ymd.slice(0, 7)))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([ymd, amount]) => [ymd, Math.round(amount * 100) / 100])
+  );
+}
 
 export function monthRangeForWindow(
   throughYm: string,
@@ -160,7 +173,7 @@ export function buildSpendingAnalytics(input: {
   );
   const cardLabels = buildCardLabels(input.cards);
 
-  const { byYmCategory, byYmCard, byYmCardCategory } = bucketSpendRows({
+  const { byYmCategory, byYmCard, byYmCardCategory, byYmd } = bucketSpendRows({
     scope: input.scope,
     budgetLines: input.budgetLines,
     // BT principal moves debt onto a card; it isn't spending.
@@ -288,6 +301,7 @@ export function buildSpendingAnalytics(input: {
     scope: input.scope,
     categoryOrder: input.categoryOrder ?? input.budgetLines.map((l) => l.id),
     monthly,
+    daily: dailyTotals(byYmd, window.months),
     perAccount,
     budgetByCategory,
     insights: {
