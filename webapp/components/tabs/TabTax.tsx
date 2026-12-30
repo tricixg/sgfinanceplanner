@@ -8,6 +8,7 @@ import { useAppData } from "@/hooks/useAppData";
 import { useFinancialAccounts } from "@/hooks/useFinancialAccounts";
 import { budgetLinesForMonth } from "@/lib/finance/budget";
 import { currentYm } from "@/lib/finance/helpers";
+import { defaultTaxCategory } from "@/lib/tax/default-category";
 import type { TaxAssessment } from "@/lib/tax/types";
 import { notifySaveFailed, notifySuccess, notifyError, errorMessage } from "@/lib/ui/notify";
 import { ErrorState } from "@/components/ui/States";
@@ -39,6 +40,7 @@ export function TabTax({ enabled }: Props) {
       .filter(Boolean);
     return [...new Set(names)];
   }, [state]);
+  const taxCategory = defaultTaxCategory(budgetLinesForMonth(state, currentYm()));
 
   const selected =
     tax.assessments.find((a) => a.id === selectedId) ?? tax.assessments[0] ?? null;
@@ -48,11 +50,7 @@ export function TabTax({ enabled }: Props) {
   const startNew = () => {
     const latest = tax.assessments[0];
     const ya = latest ? latest.yearOfAssessment + 1 : Number(currentYm().slice(0, 4));
-    const guessCategory =
-      latest?.budgetCategory ||
-      categories.find((c) => c.trim().toLowerCase() === "tax") ||
-      "";
-    const draft = newTaxAssessment(ya, guessCategory);
+    const draft = newTaxAssessment(ya, latest?.budgetCategory || taxCategory);
     if (latest) {
       draft.incomeLines = latest.incomeLines.map((l) => ({ ...l, amount: 0 }));
       draft.deductionLines = latest.deductionLines.map((l) => ({ ...l, amount: 0 }));
@@ -128,6 +126,7 @@ export function TabTax({ enabled }: Props) {
           sa={state.sa}
           ma={state.ma}
           latest={tax.assessments[0] ?? null}
+          defaultBudgetCategory={taxCategory}
           exists={tax.assessments.some((a) => a.yearOfAssessment === estimateYa)}
           saving={saving}
           onSaveDraft={(a) => void save(a)}

@@ -1,6 +1,7 @@
 import type { BudgetItem, DashboardState } from "@/lib/types";
 import { resolveBudgetMonth } from "@/lib/budget/monthly";
 import type { SavingsGoal, SavingsSnapshot } from "@/lib/savings/types";
+import { SYSTEM_LINE_NAMES } from "@/lib/budget/system-lines";
 import { effectiveMonthlySave } from "./savings-totals";
 import { resolveDashboardCash } from "./wealth";
 import { isInsuranceBudgetCategory } from "./insurance";
@@ -39,9 +40,13 @@ export function isDebtBudgetCategory(cat: string): boolean {
 
 export function defaultBudgetTemplate(): BudgetItem[] {
   return [
-    { cat: "Family allowance", amt: 0, type: "fixed" },
-    { cat: "Household", amt: 0, type: "fixed" },
+    { cat: "Food", amt: 0, type: "spend" },
+    { cat: "Transport", amt: 0, type: "spend" },
+    { cat: "Shopping", amt: 0, type: "spend" },
     { cat: "Living & variable spend", amt: 0, type: "spend" },
+    // Features file spending under these two (trips; balance transfer charges and tax).
+    { cat: SYSTEM_LINE_NAMES.travel, amt: 0, type: "spend", systemKey: "travel" },
+    { cat: SYSTEM_LINE_NAMES.tax_misc, amt: 0, type: "spend", systemKey: "tax_misc" },
     { cat: "Investing", amt: 0, type: "invest" },
   ];
 }

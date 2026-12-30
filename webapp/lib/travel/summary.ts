@@ -1,5 +1,5 @@
 import type { Expense } from "@/lib/savings/types";
-import { parseTripSubCategoryFromNote, TRAVEL_CATEGORY } from "@/lib/travel/notes";
+import { parseTripSubCategoryFromNote } from "@/lib/travel/notes";
 import { myShareFromSplit } from "@/lib/travel/split";
 import type {
   TravelExpenseSplit,
@@ -8,17 +8,14 @@ import type {
   TravelTripSummary,
 } from "@/lib/travel/types";
 
+/** `expenses`: travel expenses only, as loaded by listAllTravelExpenses. */
 export function travelSpentForTrip(
   trip: TravelTrip,
   expenses: Expense[],
   splitsByExpenseId?: Map<string, TravelExpenseSplit | null>
 ): number {
   return expenses
-    .filter(
-      (e) =>
-        e.category === TRAVEL_CATEGORY &&
-        parseTripSubCategoryFromNote(trip.name, e.note) != null
-    )
+    .filter((e) => parseTripSubCategoryFromNote(trip.name, e.note) != null)
     .reduce((sum, e) => {
       const split = splitsByExpenseId?.get(e.id) ?? null;
       return sum + myShareFromSplit(split, Number(e.amount ?? 0));

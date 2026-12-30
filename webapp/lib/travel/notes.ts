@@ -1,4 +1,7 @@
-export const TRAVEL_CATEGORY = "Travel";
+import { SYSTEM_LINE_NAMES } from "@/lib/budget/system-lines";
+
+/** Original name of the Travel category. Trip expenses not linked to its budget line carry this. */
+export const TRAVEL_CATEGORY = SYSTEM_LINE_NAMES.travel;
 
 export function formatTravelExpenseNote(
   tripName: string,

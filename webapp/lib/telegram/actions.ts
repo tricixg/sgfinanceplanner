@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { systemExpenseCategory } from "@/lib/budget/system-lines";
 import { verifyFinancialAccount } from "@/lib/expenses/auto-payment";
 import { isExpenseBudgetType, mapDbBudgetLine } from "@/lib/expenses/budget-match";
 import { syncExpenseLedgerAfterCreate } from "@/lib/expenses/expense-ledger-api";
@@ -8,7 +9,7 @@ import { mapExpense } from "@/lib/savings/db-mappers";
 import { sgtNowTimeHms, sgtSpentAtToIso, sgtTodayYmd } from "@/lib/time/sgt";
 import { parseTravelSpentAtInput } from "@/lib/travel/expense-input";
 import { loadTrip } from "@/lib/travel/load";
-import { formatTravelExpenseNote, TRAVEL_CATEGORY } from "@/lib/travel/notes";
+import { formatTravelExpenseNote } from "@/lib/travel/notes";
 import { dispatchAccountsChanged } from "@/lib/savings/accounts-events";
 import { assertTelegramWriteScope } from "@/lib/telegram/auth-guard";
 import {
@@ -144,13 +145,13 @@ export async function createTravelExpense(
   const note = formatTravelExpenseNote(trip.name, input.subCategory, input.note);
   const occurredAt = sgtSpentAtToIso(spentAt, spentTime);
 
+  const travelCategory = await systemExpenseCategory(supabase, userId, "travel");
   const { data, error } = await supabase
     .from("expenses")
     .insert({
       user_id: userId,
       amount: input.amount,
-      category: TRAVEL_CATEGORY,
-      budget_line_id: null,
+      ...travelCategory,
       spent_at: spentAt,
       spent_time: spentTime,
       note,

@@ -34,9 +34,14 @@ export function createFakeSupabase(
   let seq = 0;
 
   const rowsOf = (t: string) => (tables[t] ??= []);
+  /** `budget_lines.system_key` on an expense reads the linked budget line, like an inner join. */
+  const valueOf = (row: Row, col: string): unknown =>
+    col.startsWith("budget_lines.")
+      ? rowsOf("budget_lines").find((l) => l.id === row.budget_line_id)?.[col.slice("budget_lines.".length)]
+      : row[col];
   const matches = (row: Row, filters: Filter[]): boolean =>
     filters.every((f) => {
-      if (f.op === "eq") return row[f.col] === f.val;
+      if (f.op === "eq") return valueOf(row, f.col) === f.val;
       if (f.op === "neq") return row[f.col] !== f.val;
       if (f.op === "is") return (row[f.col] ?? null) === f.val;
       if (f.op === "or") {

@@ -31,6 +31,8 @@ type Props = {
   ma?: number;
   /** Most recent YA, to carry over donations and other reliefs. */
   latest: TaxAssessment | null;
+  /** Budget category for payments when no earlier year has one. */
+  defaultBudgetCategory: string;
   /** True when this YA is already saved (save is then disabled). */
   exists: boolean;
   saving: boolean;
@@ -53,6 +55,7 @@ export function TaxEstimatePanel({
   sa = 0,
   ma = 0,
   latest,
+  defaultBudgetCategory,
   exists,
   saving,
   onSaveDraft,
@@ -190,7 +193,7 @@ export function TaxEstimatePanel({
       paymentMethod: latest?.paymentMethod ?? "giro",
       deductionDay: latest?.deductionDay ?? null,
       defaultFinancialAccountId: latest?.defaultFinancialAccountId ?? null,
-      budgetCategory: latest?.budgetCategory ?? "",
+      budgetCategory: latest?.budgetCategory || defaultBudgetCategory,
       notes: `Estimate from income recorded in ${incomeYear}. Update with the notice of assessment when it arrives.`,
       instalments: [],
     });

@@ -2,7 +2,7 @@ import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { sanitizeFlights } from "@/lib/travel/itinerary";
-import { loadTrip, updateTrip, deleteTrip } from "@/lib/travel/load";
+import { deleteTrip, listAllTravelExpenses, loadTrip, updateTrip } from "@/lib/travel/load";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { withRequestId } from "@/lib/api/with-request-id";
@@ -59,16 +59,11 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
   if (body.name && body.name.trim() && body.name.trim() !== prev.name) {
     const prefixOld = `${prev.name} - `;
     const prefixNew = `${item.name} - `;
-    const { data: rows, error } = await supabase
-      .from("expenses")
-      .select("id, note")
-      .eq("user_id", auth.user.id)
-      .eq("category", "Travel")
-      .gte("spent_at", prev.startDate)
-      .lte("spent_at", prev.endDate);
-    if (error) return apiError("api/travel/trips/[id]", error);
-    for (const row of rows ?? []) {
-      const note = String(row.note ?? "");
+    const rows = (await listAllTravelExpenses(supabase, auth.user.id)).filter(
+      (e) => e.spentAt.slice(0, 10) >= prev.startDate && e.spentAt.slice(0, 10) <= prev.endDate
+    );
+    for (const row of rows) {
+      const note = row.note ?? "";
       if (!note.startsWith(prefixOld)) continue;
       const { error: renameErr } = await supabase
         .from("expenses")

@@ -1,4 +1,4 @@
-import type { BudgetItem } from "@/lib/types";
+import type { BudgetItem, BudgetSystemKey } from "@/lib/types";
 
 export type BudgetLineRow = {
   id: string;
@@ -6,6 +6,7 @@ export type BudgetLineRow = {
   amount: number;
   lineType: BudgetItem["type"];
   sortOrder: number;
+  systemKey?: BudgetSystemKey;
   /** Catalog line not in the month's budget (allocation 0). */
   inactive?: boolean;
 };
@@ -46,5 +47,6 @@ export function mapDbBudgetLine(row: Record<string, unknown>): BudgetLineRow {
     amount: Number(row.amount ?? 0),
     lineType: (row.line_type ?? "fixed") as BudgetItem["type"],
     sortOrder: Number(row.sort_order ?? 0),
+    ...(row.system_key ? { systemKey: row.system_key as BudgetSystemKey } : {}),
   };
 }
