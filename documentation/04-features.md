@@ -46,6 +46,18 @@ Metric definitions:
 
 Status pills (Healthy / Watch / At risk) use rule-of-thumb thresholds defined in `lib/dashboard/health.ts`; they are a guide, not advice.
 
+### Past Cashflow (`/past-cashflow`)
+
+**Purpose:** Past spending and income in detail, by month, category, card and account.
+
+**Daily calendar:** each day of the chosen month shows its income and expenses in whole dollars, with exact month totals below. It uses the same rows as the monthly tables, so it follows the page's View (discretionary or all spending) and "Include reimbursements" settings. A day opens its transactions.
+
+| Layer | Location |
+|-------|----------|
+| UI | [TabPastCashflow.tsx](../webapp/components/tabs/TabPastCashflow.tsx), [DailyCashflowCalendar.tsx](../webapp/components/cashflow/DailyCashflowCalendar.tsx) |
+| APIs | `/api/spending/analytics`, `/api/income/analytics` (`daily` holds the per-day totals) |
+| lib | [webapp/lib/spending/analytics.ts](../webapp/lib/spending/analytics.ts), [webapp/lib/income/analytics.ts](../webapp/lib/income/analytics.ts) |
+
 ### This Month (`/this-month`)
 
 **Purpose:** Monthly calendar with statement due amounts, recurring events, and card cycle context.

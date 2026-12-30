@@ -87,10 +87,10 @@ function detectPeriod(dateFrom: string, dateTo: string): PeriodPreset {
   return "custom";
 }
 
-/** In-app return link (e.g. a dashboard drill-down); only dashboard paths are trusted. */
+/** In-app return link (e.g. a dashboard drill-down); only the pages that link here are trusted. */
 function readBackHref(searchParams: URLSearchParams): string {
   const back = searchParams.get("back")?.trim() ?? "";
-  return /^\/dashboard(?:[?#]|$)/.test(back) ? back : "";
+  return /^\/(?:dashboard|past-cashflow)(?:[?#]|$)/.test(back) ? back : "";
 }
 
 function buildQuery(params: {
@@ -316,7 +316,7 @@ export function TransactionsHistoryPage() {
       {backHref ? (
         <Link href={backHref} className="link-more tx-back">
           <Icon name="chevron-left" />
-          Dashboard
+          {backHref.startsWith("/past-cashflow") ? "Past Cashflow" : "Dashboard"}
         </Link>
       ) : null}
       <div className="tx-filters">
