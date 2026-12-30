@@ -57,6 +57,11 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
   if (body.name && body.name.trim() && body.name.trim() !== prev.name) {
     const taken = await findTripNamed(supabase, auth.user.id, body.name, id);
     if (taken) return NextResponse.json({ error: tripNameTakenMessage(taken) }, { status: 409 });
+    try {
+      await renameTripExpenses(supabase, auth.user.id, prev, body.name);
+    } catch (e) {
+      return apiError("api/travel/trips/[id]", e);
+    }
   }
   const item = await updateTrip(supabase, auth.user.id, id, {
     name: body.name,
@@ -67,14 +72,6 @@ export const PUT = withRequestId(async function PUT(req: NextRequest, { params }
     flights: body.flights === undefined ? undefined : sanitizeFlights(body.flights),
     accommodation: typeof body.accommodation === "string" ? body.accommodation : undefined,
   });
-
-  if (body.name && body.name.trim() && body.name.trim() !== prev.name) {
-    try {
-      await renameTripExpenses(supabase, auth.user.id, prev, item.name);
-    } catch (e) {
-      return apiError("api/travel/trips/[id]", e);
-    }
-  }
 
   return NextResponse.json({ item });
 });

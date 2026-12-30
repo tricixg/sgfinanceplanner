@@ -143,6 +143,8 @@ export type Expense = {
   bnplId: string | null;
   /** Income tax instalment this expense paid (Tax tracker). */
   taxInstalmentId?: string | null;
+  /** Trip this travel expense belongs to (`travel_trip_id`). */
+  travelTripId?: string | null;
   fundId: string | null;
   financialAccountId: string | null;
   /** How a card expense was paid, as set by the user (see effectivePaymentChannel). */

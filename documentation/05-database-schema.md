@@ -113,6 +113,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 112 | `112_card_annual_fees.sql` | `credit_cards.annual_fee`, `approved_on`, `annual_fee_date_estimated`; `card_annual_fees`: the result of each year's fee per card, and the reminders sent |
 | 113 | `113_default_budget_categories.sql` | Data: adds the Travel and Tax & Misc Fees budget categories, at $0, for users with a saved budget who lack them |
 | 114 | `114_budget_line_system_key.sql` | `budget_lines.system_key` (`travel`, `tax_misc`; one line each per user): the lines the app files spending under, so they can be renamed. Links existing trip and fee expenses to them |
+| 115 | `115_expense_travel_trip_link.sql` | `expenses.travel_trip_id`: the trip a travel expense belongs to (null when the trip is deleted). Links existing trip expenses to the trip their note names |
 
 ---
 
@@ -166,6 +167,7 @@ erDiagram
   auth_users ||--o{ other_loans : ""
   auth_users ||--o{ budget_lines : ""
   travel_trips ||--o{ travel_trip_budgets : ""
+  travel_trips |o--o{ expenses : travel_trip_id
 ```
 
 ---

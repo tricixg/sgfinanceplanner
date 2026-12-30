@@ -1,4 +1,4 @@
-/** Trip expenses are matched by trip name, so names must be unique. */
+/** Notes name the trip, and unlinked expenses are found by it, so names must be unique. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { createFakeSupabase } from "@/lib/test-utils/fake-supabase";

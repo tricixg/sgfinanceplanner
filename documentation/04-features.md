@@ -204,7 +204,8 @@ See [06-ledgers-and-transactions.md](./06-ledgers-and-transactions.md).
 | lib | [webapp/lib/travel/](../webapp/lib/travel/) |
 | Tables | `travel_trips`, `travel_trip_budgets`, `expenses` (via trip API) |
 
-- Trip expenses are matched to a trip by the name at the start of their note, so trip names must be unique (ignoring case): creating or renaming a trip to a name already in use is refused. Renaming moves the trip's expenses to the new name, whatever their date.
+- Trip expenses are linked to their trip by `expenses.travel_trip_id`. One with no link, such as a "Japan - Flights" note typed in Transactions, goes to the trip its note names ([webapp/lib/travel/trip-link.ts](../webapp/lib/travel/trip-link.ts)). Editing a note in Transactions so it no longer names its trip takes the expense out of that trip.
+- Trip names must be unique (ignoring case): creating or renaming a trip to a name already in use is refused. Renaming a trip also updates the name in its expenses' notes.
 
 ### Miles Tracker (`/miles`)
 

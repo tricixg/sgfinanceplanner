@@ -57,6 +57,7 @@ describe("buildTravelTripSummaries", () => {
         financialAccountId: null,
         spentAt: "2026-03-11",
         note: "Japan Spring - Flights",
+        travelTripId: "t1",
         createdAt: "2026-03-11T00:00:00Z",
       },
       {
@@ -78,6 +79,7 @@ describe("buildTravelTripSummaries", () => {
         financialAccountId: null,
         spentAt: "2026-02-01",
         note: "Japan Spring - Accoms",
+        travelTripId: "t1",
         createdAt: "2026-02-01T00:00:00Z",
       },
       {
