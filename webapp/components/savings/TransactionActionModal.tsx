@@ -16,6 +16,10 @@ import { fmtCardDate } from "@/components/credit-cards/card-ui";
 import { dispatchDomainEvent } from "@/lib/events/domain-events";
 import type { DomainEventName } from "@/lib/events/domain-events";
 import { useSubmitKey } from "@/hooks/useSubmitKey";
+import { useAppData } from "@/hooks/useAppData";
+import { budgetLinesForMonth } from "@/lib/finance/budget";
+import { isExpenseBudgetType } from "@/lib/expenses/budget-match";
+import { transactionCategoryOptions } from "@/lib/transactions/category-options";
 
 /** System categories curated as reimbursement-worthy; any custom category the
  * user adds themselves (via Income Sources) also qualifies automatically —
@@ -55,6 +59,7 @@ function eventsForTransactionChange(
 }
 
 export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
+  const { state } = useAppData();
   const { accounts } = useFinancialAccounts();
   const { categories: incomeCategories } = useIncomeCategories(true);
   const { benefits } = useBenefits();
@@ -89,6 +94,19 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
     accounts.find((a) => a.id === tx.financialAccountId)?.accountType === "credit_card";
   const canEditTime = true;
   const canReimburse = true;
+
+  const isIncome = tx.transactionType === "income";
+  // Only names that already exist can be picked: the budget for the transaction's
+  // month, or income sources for income.
+  const allowedCategories = isIncome
+    ? incomeCategories.map((c) => c.name)
+    : budgetLinesForMonth(state, date.slice(0, 7))
+        .filter((b) => isExpenseBudgetType(b.type))
+        .map((b) => b.cat);
+  const categoryOptions = transactionCategoryOptions(allowedCategories, [
+    tx.category ?? "",
+    category,
+  ]);
 
   const accountOptions = useMemo(() => accounts, [accounts]);
   const reimburseCategoryOptions = useMemo(
@@ -266,10 +284,16 @@ export function TransactionActionModal({ tx, onClose, onSaved }: Props) {
           {canEditCategory ? (
             <label>
               Category
-              <input
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              />
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="">Uncategorized</option>
+                {categoryOptions.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.known || isIncome || !allowedCategories.length
+                      ? c.value
+                      : `${c.value} (not in budget)`}
+                  </option>
+                ))}
+              </select>
             </label>
           ) : null}
           {canEditChannel ? (
