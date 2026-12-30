@@ -32,6 +32,11 @@ describe("defaultRecurringNote", () => {
     expect(defaultRecurringNote("Netflix", "2026-10-05")).toBe("Netflix · Oct 26");
   });
 
+  it("names the previous month's bill for Singtel, across a year end too", () => {
+    expect(defaultRecurringNote("Singtel", "2026-12-08", "singtel")).toBe("Singtel · Nov 26 bill");
+    expect(defaultRecurringNote("Singtel", "2027-01-05", "singtel")).toBe("Singtel · Dec 26 bill");
+  });
+
   it("falls back to the name without a valid date", () => {
     expect(defaultRecurringNote("Netflix", "")).toBe("Netflix");
   });
