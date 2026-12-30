@@ -15,7 +15,7 @@ const fee = (id: string, amount: number, spentAt: string) => ({
   id,
   user_id: USER,
   amount,
-  category: "Balance transfer finance charge",
+  category: "Tax & Misc Fees",
   note: NOTE,
   spent_at: spentAt,
   financial_account_id: "fa-altitude",
@@ -52,6 +52,37 @@ const seed = (loans: Record<string, unknown>[], expenses: Record<string, unknown
     { id: "card-uuid", user_id: USER, card_key: "altitude", financial_account_id: "fa-altitude" },
   ],
   financial_accounts: [],
+  budget_lines: [
+    { id: "line-tax", user_id: USER, category: "Tax & Misc Fees", amount: 57.45, line_type: "fixed" },
+  ],
+});
+
+describe("BT fee category", () => {
+  const filed = { category: "Tax & Misc Fees", budget_line_id: "line-tax", note: NOTE };
+
+  it("files a new BT's fee under Tax & Misc Fees with the usual note", async () => {
+    const db = createFakeSupabase(seed([], []));
+    await saveOtherLoans(db.client, USER, [bt({})]);
+    expect(db.table("expenses")).toHaveLength(1);
+    expect(db.table("expenses")[0]).toMatchObject(filed);
+  });
+
+  it.each([["linked", "fee-old"], ["unlinked", null]])(
+    "moves a %s fee saved under the old category, without adding a second",
+    async (_name, link) => {
+      const old = { ...fee("fee-old", 125, "2026-08-01"), category: "Balance transfer finance charge" };
+      const db = createFakeSupabase(seed([loanRow(OLD_BT, link)], [old]));
+      await saveOtherLoans(db.client, USER, [bt({ id: OLD_BT })]);
+      expect(db.table("expenses")).toHaveLength(1);
+      expect(db.table("expenses")[0]).toMatchObject({ id: "fee-old", ...filed });
+    }
+  );
+
+  it("still saves the fee when there is no such budget line", async () => {
+    const db = createFakeSupabase({ ...seed([], []), budget_lines: [] });
+    await saveOtherLoans(db.client, USER, [bt({})]);
+    expect(db.table("expenses")[0]).toMatchObject({ category: "Tax & Misc Fees", note: NOTE });
+  });
 });
 
 describe("BT fee when a balance transfer name is reused", () => {

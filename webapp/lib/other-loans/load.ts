@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFinancialAccount } from "@/lib/expenses/auto-payment";
+import { mapDbBudgetLine, resolveBudgetLineId } from "@/lib/expenses/budget-match";
 import { applyTransaction, deleteSavingsTransaction } from "@/lib/savings/ledger";
 import { checkListSave } from "@/lib/sync/save-list";
 import { sgtTodayYmd } from "@/lib/time/sgt";
 import type { Loan } from "@/lib/types";
 import {
+  BT_FEE_EXPENSE_CATEGORY,
   BT_PRINCIPAL_EXPENSE_CATEGORY,
   NO_BT_DEPOSIT,
   type OtherLoan,
@@ -117,7 +119,6 @@ async function findUnlinkedBtFee(
       .from("expenses")
       .select("id")
       .eq("user_id", userId)
-      .eq("category", "Balance transfer finance charge")
       .eq("note", note)
       .order("created_at", { ascending: false }),
     supabase
@@ -132,6 +133,23 @@ async function findUnlinkedBtFee(
   const taken = new Set((linked.data ?? []).map((l) => String(l.finance_charge_expense_id)));
   const free = (fees.data ?? []).find((f) => !taken.has(String(f.id)));
   return free ? String(free.id) : null;
+}
+
+/**
+ * Category for a BT fee, linked to its budget line so it counts against that budget.
+ * With no such line, only the category text is set.
+ */
+async function btFeeCategory(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{ category: string; budget_line_id?: string }> {
+  const { data, error } = await supabase.from("budget_lines").select("*").eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const lines = (data ?? []).map((r) => mapDbBudgetLine(r));
+  const line = lines.find((l) => l.id === resolveBudgetLineId(lines, BT_FEE_EXPENSE_CATEGORY));
+  return line
+    ? { category: line.category, budget_line_id: line.id }
+    : { category: BT_FEE_EXPENSE_CATEGORY };
 }
 
 async function syncBtFinanceChargeExpense(
@@ -184,12 +202,13 @@ async function syncBtFinanceChargeExpense(
     targetExpenseId = await findUnlinkedBtFee(supabase, userId, note);
   }
 
+  const feeCategory = await btFeeCategory(supabase, userId);
   if (targetExpenseId) {
     const { error: updErr } = await supabase
       .from("expenses")
       .update({
         amount: charge,
-        category: "Balance transfer finance charge",
+        ...feeCategory,
         spent_at: btStartDate,
         note,
         financial_account_id: financialAccountId,
@@ -206,7 +225,7 @@ async function syncBtFinanceChargeExpense(
     .insert({
       user_id: userId,
       amount: charge,
-      category: "Balance transfer finance charge",
+      ...feeCategory,
       spent_at: btStartDate,
       note,
       financial_account_id: financialAccountId,
