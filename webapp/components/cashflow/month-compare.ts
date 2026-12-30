@@ -1,13 +1,13 @@
-import type { StackedItem } from "./stacked-series";
+import type { StackedItem } from "@/components/spending/stacked-series";
 
 export type MonthCompareRow = {
   id: string;
   label: string;
-  /** Spend in the chosen month. */
+  /** Amount in the chosen month. */
   amount: number;
-  /** Spend in the month before. */
+  /** Amount in the month before. */
   prevAmount: number;
-  /** Change vs the month before, as a fraction; null when there was no spend before. */
+  /** Change vs the month before, as a fraction; null when there was nothing before. */
   change: number | null;
 };
 
@@ -19,8 +19,8 @@ export type MonthCompare = {
 
 /**
  * Pair the chosen month's category totals with the month before. Includes a
- * category spent in only one of the two months (shown at $0 in the other), and
- * sorts by this month's spend, then last month's.
+ * category used in only one of the two months (shown at $0 in the other), and
+ * sorts by this month's amount, then last month's.
  */
 export function buildMonthCompareRows(current: StackedItem[], previous: StackedItem[]): MonthCompare {
   const byId = new Map<string, MonthCompareRow>();
