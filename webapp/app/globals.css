@@ -8950,8 +8950,12 @@ button.fire-tile:active {
 }
 .cash-plan-total small {
   display: block;
+  font-size: 12.5px;
   font-weight: 400;
   color: var(--muted);
+}
+.cash-plan-total small > span {
+  display: block;
 }
 .cash-plan-total.strong {
   border-top: 2px solid var(--line);
@@ -8959,6 +8963,25 @@ button.fire-tile:active {
 }
 .cash-plan-group {
   padding: 6px 0 12px;
+}
+.cash-plan-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+.cash-plan-sum {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cash-plan-sum small {
+  margin-right: 5px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
 }
 .cash-plan-group h4 {
   margin: 6px 0 4px;

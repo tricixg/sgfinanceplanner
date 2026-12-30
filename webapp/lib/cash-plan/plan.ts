@@ -105,6 +105,15 @@ export function sumLines(lines: readonly CashLine[]): number {
   );
 }
 
+/** What the ticked lines add, what they take away (positive), and the net of the two. */
+export function lineSums(lines: readonly CashLine[]): { in: number; out: number; net: number } {
+  return {
+    in: sumLines(lines.filter((l) => !l.out)),
+    out: Math.abs(sumLines(lines.filter((l) => l.out))),
+    net: sumLines(lines),
+  };
+}
+
 export type SheetTotals = {
   /** Start + lines (+ carried). */
   available: number;

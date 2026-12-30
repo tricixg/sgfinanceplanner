@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { estimatedDues, issuedDues, listPaydays, startingYm } from "./card-dues";
 import {
   defaultCashPlan,
+  lineSums,
   normalizeCashPlan,
   parseLine,
   planTotals,
@@ -44,6 +45,17 @@ describe("cash plan totals", () => {
     const t = planTotals(p);
     expect(t.now.left).toBe(-359.75);
     expect(t.next.left).toBe(-20.2);
+  });
+});
+
+describe("lineSums", () => {
+  it("splits a section into money in, money out and the net, leaving out unticked lines", () => {
+    const { lines, bills } = sample().now;
+    expect(lineSums(lines)).toEqual({ in: 170.5, out: 2000, net: -1829.5 });
+    expect(lineSums(bills)).toEqual({ in: 0, out: 1530.25, net: -1530.25 });
+    lines[0]!.on = false;
+    expect(lineSums(lines)).toEqual({ in: 170.5, out: 0, net: 170.5 });
+    expect(lineSums([])).toEqual({ in: 0, out: 0, net: 0 });
   });
 });
 

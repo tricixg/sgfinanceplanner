@@ -4,11 +4,17 @@ import { useState, type ReactNode } from "react";
 import { DecimalInput } from "@/components/DecimalInput";
 import { IncludeCheckbox } from "@/components/IncludeCheckbox";
 import { Icon } from "@/components/ui/Icon";
-import { parseLine, type CashLine } from "@/lib/cash-plan/plan";
-import { fmt2 } from "@/lib/finance/helpers";
+import { lineSums, parseLine, type CashLine } from "@/lib/cash-plan/plan";
+import { fmt2, fmtSigned2 } from "@/lib/finance/helpers";
 
 /** -$5.00 rather than $-5.00. */
 export const signed = (n: number) => (n < 0 ? `-${fmt2(-n)}` : fmt2(n));
+
+/** The working behind a total, e.g. "$5,000.00 - $1,829.50"; zero amounts are left out. */
+export function working(start: number, ...changes: number[]): string | undefined {
+  const parts = changes.filter((n) => n !== 0).map((n) => `${n < 0 ? "-" : "+"} ${fmt2(Math.abs(n))}`);
+  return parts.length > 0 ? [signed(start), ...parts].join(" ") : undefined;
+}
 
 type LinesProps = {
   title: string;
@@ -24,6 +30,7 @@ type LinesProps = {
 export function CashLines({ title, lines, onChange, twoWay, defaultOut, placeholder }: LinesProps) {
   const [draft, setDraft] = useState("");
   const [invalid, setInvalid] = useState(false);
+  const sums = lineSums(lines);
   const patch = (id: string, p: Partial<CashLine>) =>
     onChange(lines.map((l) => (l.id === id ? { ...l, ...p } : l)));
 
@@ -41,7 +48,19 @@ export function CashLines({ title, lines, onChange, twoWay, defaultOut, placehol
 
   return (
     <div className="cash-plan-group" role="group" aria-label={title}>
-      <h4>{title}</h4>
+      <div className="cash-plan-group-head">
+        <h4>{title}</h4>
+        <span className="cash-plan-sum">
+          {sums.in > 0 && sums.out > 0 ? (
+            <small>
+              +{fmt2(sums.in)} - {fmt2(sums.out)} =
+            </small>
+          ) : null}
+          <span className={sums.net < 0 ? "neg" : sums.net > 0 ? "pos" : undefined}>
+            {fmtSigned2(sums.net)}
+          </span>
+        </span>
+      </div>
       {lines.map((l) => {
         const name = l.label || "line";
         return (
