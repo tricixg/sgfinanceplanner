@@ -130,15 +130,18 @@ export function TabMe({
     }
   };
 
+  const passwordReady = newPassword.length >= 8 && newPassword === confirmPassword;
+  // Only once the second entry has started, so the first isn't flagged mid-typing.
+  const passwordHint = !confirmPassword
+    ? ""
+    : newPassword !== confirmPassword
+      ? "Passwords do not match."
+      : newPassword.length < 8
+        ? "Password must be at least 8 characters."
+        : "";
+
   const savePassword = async () => {
-    if (newPassword.length < 8) {
-      setPasswordMsg("Password must be at least 8 characters.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordMsg("Passwords do not match.");
-      return;
-    }
+    if (!passwordReady) return;
     setSavingPassword(true);
     setPasswordMsg("");
     try {
@@ -332,25 +335,31 @@ export function TabMe({
                   placeholder="New password (min 8 chars)"
                   value={newPassword}
                   autoComplete="new-password"
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setPasswordMsg("");
+                  }}
                 />
                 <input
                   type="password"
-                  placeholder="Confirm password"
+                  placeholder="Type the new password again"
                   value={confirmPassword}
                   autoComplete="new-password"
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setPasswordMsg("");
+                  }}
                 />
-                {passwordMsg ? (
-                  <p className="note" style={{ color: passwordMsg.includes("created") || passwordMsg.includes("changed") ? "var(--ok)" : "var(--danger)", margin: 0 }}>
-                    {passwordMsg}
+                {passwordHint || passwordMsg ? (
+                  <p className="note" role="alert" style={{ color: "var(--danger)", margin: 0 }}>
+                    {passwordHint || passwordMsg}
                   </p>
                 ) : null}
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
                     type="button"
                     className="btn sm"
-                    disabled={savingPassword}
+                    disabled={savingPassword || !passwordReady}
                     onClick={() => void savePassword()}
                   >
                     {savingPassword ? "Saving…" : hasPassword ? "Change password" : "Create password"}
