@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CashLines, CashTotal, signed } from "@/components/cashflow/CashPlanSheet";
+import { CashLines, CashTotal, signed, working } from "@/components/cashflow/CashPlanSheet";
 import { LoadErrorCallout } from "@/components/app/LoadErrorCallout";
 import { DecimalInput } from "@/components/DecimalInput";
 import { InlineConfirm } from "@/components/InlineConfirm";
@@ -14,6 +14,7 @@ import { estimatedDues, issuedDues, listPaydays, startingYm } from "@/lib/cash-p
 import {
   planTotals,
   startNextMonth,
+  sumLines,
   withCardBills,
   type CashLine,
   type CashPlan,
@@ -182,7 +183,11 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             defaultOut={false}
             placeholder="+50 dinner claim"
           />
-          <CashTotal label="Cash available" value={totals.now.available} />
+          <CashTotal
+            label="Cash available"
+            value={totals.now.available}
+            note={working(plan.now.start, sumLines(plan.now.lines))}
+          />
           <CashLines
             title="Bills due before payday"
             lines={plan.now.bills}
@@ -190,7 +195,12 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             defaultOut
             placeholder="250 card bill"
           />
-          <CashTotal strong label="Left after bills" value={totals.now.left} />
+          <CashTotal
+            strong
+            label="Left after bills"
+            value={totals.now.left}
+            note={working(totals.now.available, sumLines(plan.now.bills))}
+          />
         </div>
 
         <div className="card">
@@ -217,7 +227,11 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             defaultOut
             placeholder="300 savings"
           />
-          <CashTotal label="After commitments" value={totals.next.available} />
+          <CashTotal
+            label="After commitments"
+            value={totals.next.available}
+            note={working(plan.next.start, totals.now.left, sumLines(plan.next.lines))}
+          />
           <CashLines
             title="Bills due after payday"
             lines={plan.next.bills}
@@ -229,7 +243,12 @@ export function CashPlanCard({ state: S, authEnabled, cardStatements }: Props) {
             strong
             label="Left over"
             value={totals.next.left}
-            note={totals.next.left < 0 ? `Short by ${signed(-totals.next.left)}` : undefined}
+            note={
+              <>
+                {working(totals.next.available, sumLines(plan.next.bills))}
+                {totals.next.left < 0 ? <span>Short by {signed(-totals.next.left)}</span> : null}
+              </>
+            }
           />
         </div>
       </div>
