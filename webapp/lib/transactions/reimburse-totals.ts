@@ -4,6 +4,8 @@ import { fetchAllRows } from "@/lib/supabase/fetch-all";
 export type ReimbursementTotalsBySource = {
   expense: Map<string, number>;
   budget: Map<string, number>;
+  /** Reimbursements of cash account rows (withdrawals). */
+  savings?: Map<string, number>;
   /**
    * Travel expenses a companion paid, keyed by expense id → full amount. None
    * of it is your budget spend: your share counts when you pay them back (that
@@ -27,6 +29,11 @@ export function netBudgetSpend(gross: number, reimbursed: number): number {
   return net <= AMOUNT_EPS ? 0 : Math.max(0, net);
 }
 
+/** What can still be reimbursed, in whole cents. Never negative. */
+export function remainingReimbursable(amount: number, reimbursed: number): number {
+  return netBudgetSpend(Math.abs(amount), reimbursed);
+}
+
 export type ReimbursementStatus = "none" | "partial" | "full";
 
 export function reimbursementStatus(amount: number, reimbursed: number): ReimbursementStatus {
@@ -47,6 +54,7 @@ export async function loadReimbursementTotals(
 ): Promise<ReimbursementTotalsBySource> {
   const expense = new Map<string, number>();
   const budget = new Map<string, number>();
+  const savings = new Map<string, number>();
 
   type SourceRow = {
     source_record_type: unknown;
@@ -107,6 +115,7 @@ export async function loadReimbursementTotals(
     const amt = Math.abs(Number(row.amount ?? 0));
     if (type === "expense") addToMap(expense, id, amt);
     else if (type === "budget") addToMap(budget, id, amt);
+    else if (type === "savings") addToMap(savings, id, amt);
   }
 
   for (const row of budgetRows) {
@@ -115,6 +124,7 @@ export async function loadReimbursementTotals(
     const amt = Math.abs(Number(row.amount ?? 0));
     if (type === "expense") addToMap(expense, id, amt);
     else if (type === "budget") addToMap(budget, id, amt);
+    else if (type === "savings") addToMap(savings, id, amt);
   }
 
   const companionPaid = new Set(companionPaidRows.map((r) => String(r.expense_id)));
@@ -130,16 +140,17 @@ export async function loadReimbursementTotals(
     userId,
     expenseSources: expense.size,
     budgetSources: budget.size,
+    savingsSources: savings.size,
     companionPaidExpenses: companionPaidTotals.size,
   });
 
-  return { expense, budget, companionPaid: companionPaidTotals };
+  return { expense, budget, savings, companionPaid: companionPaidTotals };
 }
 
 export async function assertReimbursementAllowed(
   supabase: SupabaseClient,
   userId: string,
-  recordType: "expense" | "budget",
+  recordType: "expense" | "budget" | "savings",
   sourceId: string,
   grossAmount: number,
   reimburseAmount: number,
@@ -148,10 +159,7 @@ export async function assertReimbursementAllowed(
   if (!(reimburseAmount > 0)) throw new Error("Valid amount required");
 
   const maps = totals ?? (await loadReimbursementTotals(supabase, userId));
-  const already =
-    recordType === "expense"
-      ? (maps.expense.get(sourceId) ?? 0)
-      : (maps.budget.get(sourceId) ?? 0);
+  const already = maps[recordType]?.get(sourceId) ?? 0;
 
   if (already + reimburseAmount > grossAmount + AMOUNT_EPS) {
     throw new Error("Reimbursement exceeds remaining amount");

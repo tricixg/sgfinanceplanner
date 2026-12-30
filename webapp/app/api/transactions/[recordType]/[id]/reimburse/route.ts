@@ -69,6 +69,8 @@ export const POST = withRequestId(async function POST(req: NextRequest, { params
         ? 404
         : msg === "Invalid income category" ||
             msg === "Invalid benefit" ||
+            msg === "Reimbursement exceeds remaining amount" ||
+            msg === "Cannot reimburse an income entry" ||
             msg.includes("exceeds statement outstanding") ||
             msg.includes("superseded by a newer statement") ||
             msg.includes("Payment exceeds outstanding")
