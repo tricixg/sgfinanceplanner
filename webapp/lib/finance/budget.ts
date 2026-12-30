@@ -40,8 +40,9 @@ export function isDebtBudgetCategory(cat: string): boolean {
 
 export function defaultBudgetTemplate(): BudgetItem[] {
   return [
-    { cat: "Family allowance", amt: 0, type: "fixed" },
-    { cat: "Household", amt: 0, type: "fixed" },
+    { cat: "Food", amt: 0, type: "spend" },
+    { cat: "Transport", amt: 0, type: "spend" },
+    { cat: "Shopping", amt: 0, type: "spend" },
     { cat: "Living & variable spend", amt: 0, type: "spend" },
     // Features file spending under these two (trips; balance transfer charges and tax).
     { cat: SYSTEM_LINE_NAMES.travel, amt: 0, type: "spend", systemKey: "travel" },
