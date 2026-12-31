@@ -60,7 +60,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     ilpPolicies,
     reimbursements,
     bnplPlans,
-    savings,
+    savedToGoals,
   ] = await Promise.all([
     loadBudgetLineRowsForMonth(supabase, user.id, ym).catch((e: unknown) => e as Error),
     // Paged: PostgREST silently truncates at 1,000 rows (DATA-004).
@@ -164,5 +164,5 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     computed: summary.computedCategories.map((c) => c.autoCategory),
   });
 
-  return NextResponse.json({ configured: true, ...summary, savings });
+  return NextResponse.json({ configured: true, ...summary, savedToGoals });
 });

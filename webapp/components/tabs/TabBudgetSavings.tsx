@@ -344,21 +344,12 @@ export function TabBudgetSavings({
     );
   };
 
-  // null: nothing to track (no goal linked to an account, pool or fund) or it didn't load.
-  const savedActual = expenseSummary?.savings?.saved ?? null;
-  const unlinkedGoals = expenseSummary?.savings?.unlinkedGoals ?? 0;
+  // null: not loaded.
+  const savedActual = expenseSummary?.savedToGoals ?? null;
 
   const renderSavingsViewRow = () => (
     <tr className="computed-row" key="computed-savings">
-      <td>
-        {COMPUTED_SAVINGS_LABEL}
-        {unlinkedGoals > 0 ? (
-          <div className="note">
-            {unlinkedGoals} {unlinkedGoals === 1 ? "goal isn't" : "goals aren't"} tracked. Link{" "}
-            {unlinkedGoals === 1 ? "it" : "them"} on Savings &amp; Goals.
-          </div>
-        ) : null}
-      </td>
+      <td>{COMPUTED_SAVINGS_LABEL}</td>
       <td>
         <span className="tag t-soon">auto</span>
       </td>
@@ -704,8 +695,8 @@ export function TabBudgetSavings({
         Take-home: <b>{fmt(income)}</b>. <b>Remaining</b> (or over-allocated) = take-home − your
         categories − loans ({fmt(debt)}) − insurance ({fmt(insurancePrem)}) − ILP (
         {fmt(ilpPrem)}) − Buy Now Pay Later ({fmt(bnpl)}) − savings ({fmt(savingsPrem)}).
-        In the table, <b>Used</b> for savings is the net amount you moved into the accounts, pools
-        and funds linked to your goals this month.
+        In the table, <b>Used</b> for savings is the net amount of this month&apos;s
+        transactions you assigned to a savings goal.
       </Tip>
 
       {viewBudget.length === 0 && !editingAllocation ? (

@@ -41,7 +41,7 @@ vi.mock("@/lib/expenses/budget-summary", () => ({
 vi.mock("@/lib/savings/monthly-saved", () => ({
   loadMonthlySaved: async () => {
     if (h.savingsFails) throw new Error("boom");
-    return { saved: 300, unlinkedGoals: 1 };
+    return 300;
   },
 }));
 
@@ -82,11 +82,11 @@ describe("GET /api/expenses/summary (DATA-004)", () => {
     h.client = createFakeReadSupabase({}).client;
     const get = async () =>
       GET(new NextRequest("http://localhost/api/expenses/summary?ym=2026-03"));
-    expect((await (await get()).json()).savings).toEqual({ saved: 300, unlinkedGoals: 1 });
+    expect((await (await get()).json()).savedToGoals).toBe(300);
 
     h.savingsFails = true;
     const res = await get();
     expect(res.status).toBe(200);
-    expect((await res.json()).savings).toBeNull();
+    expect((await res.json()).savedToGoals).toBeNull();
   });
 });

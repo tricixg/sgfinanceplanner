@@ -18,7 +18,7 @@ vi.mock("@/lib/early-fetch", () => ({
   fetchJsonEarly: async (url: string) => ({
     res: { ok: true },
     data: url.includes("summary")
-      ? { categories: [], zeroAllocated: [], computedCategories: [], savings: h.savings }
+      ? { categories: [], zeroAllocated: [], computedCategories: [], savedToGoals: h.savings }
       : { items: [] },
   }),
 }));
@@ -59,14 +59,13 @@ afterEach(async () => {
 
 describe("Budget table savings row", () => {
   it("shows what was saved and takes it off the total remaining", async () => {
-    const r = await render({ saved: 600, unlinkedGoals: 0 });
+    const r = await render(600);
     expect(r.savings.slice(2)).toEqual(["$1,000.00", "$600.00", "$400.00"]);
     expect(r.total.slice(2)).toEqual(["$1,200.00", "$600.00", "$600.00"]);
   });
 
-  it("shows a dash and says why when no goal is linked", async () => {
-    const r = await render({ saved: null, unlinkedGoals: 1 });
+  it("shows a dash when the amount failed to load", async () => {
+    const r = await render(null);
     expect(r.savings.slice(3)).toEqual(["—", "—"]);
-    expect(r.savings[0]).toContain("1 goal isn't tracked. Link it on Savings & Goals.");
   });
 });

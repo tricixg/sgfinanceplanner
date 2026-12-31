@@ -1,6 +1,5 @@
 import { isBtPrincipalExpense } from "@/lib/other-loans/types";
 import type { Expense } from "@/lib/savings/types";
-import type { MonthlySaved } from "@/lib/savings/monthly-saved";
 import {
   expenseBudgetLines,
   normalizeCategoryKey,
@@ -61,8 +60,8 @@ export type BudgetExpenseSummary = {
   zeroAllocated: CategoryBudgetSummary[];
   computedCategories: CategoryBudgetSummary[];
   uncategorized: UncategorizedSummary;
-  /** Money moved into savings goals' linked places. Set by the API only; null when it failed to load. */
-  savings?: MonthlySaved | null;
+  /** Net amount put towards savings goals. Set by the API only; null when it failed to load. */
+  savedToGoals?: number | null;
 };
 
 function monthRange(ym: string): { from: string; to: string } {

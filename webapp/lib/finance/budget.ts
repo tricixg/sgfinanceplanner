@@ -98,23 +98,6 @@ export function computedDebtMonthly(S: DashboardState, ym?: string): number {
   return computedLinesForMonth(S, budgetYm(ym)).debt;
 }
 
-/** Whether a goal counts in `ym`: it has started and wasn't archived in or before that month. */
-export function isGoalActiveInMonth(
-  g: Pick<SavingsGoal, "startDate" | "archivedOn">,
-  ym: string
-): boolean {
-  if (g.startDate && monIdx(g.startDate.slice(0, 7)) > monIdx(ym)) return false;
-  return !(g.archivedOn && monIdx(g.archivedOn.slice(0, 7)) <= monIdx(ym));
-}
-
-/** This user's monthly amount for a goal: all of an individual goal, their split of a shared one. */
-export function goalMonthlyShare(g: SavingsGoal, myUserId?: string): number {
-  const monthly = g.monthlyContribution > 0 ? g.monthlyContribution : 0;
-  if (g.scope !== "shared") return monthly;
-  // No split set yet — fall back to 50% of the goal's monthly contribution
-  return (myUserId ? g.splits?.[myUserId] : null) ?? monthly / 2;
-}
-
 /** Sum of each active goal's monthlyContribution, as set on the Savings & Goals tab.
  *  Goals with a future startDate are excluded until the saving window opens.
  *  Archived goals stop counting from the month they were archived; earlier months keep them.
@@ -125,10 +108,23 @@ export function computedSavingsMonthly(
   nowYm?: string
 ): number {
   const now = nowYm ?? currentYm();
-  return goals.reduce(
-    (sum, g) => (isGoalActiveInMonth(g, now) ? sum + goalMonthlyShare(g, myUserId) : sum),
-    0
-  );
+  return goals.reduce((sum, g) => {
+    if (g.startDate && monIdx(g.startDate.slice(0, 7)) > monIdx(now)) {
+      return sum;
+    }
+    if (g.archivedOn && monIdx(g.archivedOn.slice(0, 7)) <= monIdx(now)) {
+      return sum;
+    }
+    const monthly = g.monthlyContribution > 0 ? g.monthlyContribution : 0;
+    if (g.scope === "shared") {
+      if (myUserId && g.splits?.[myUserId] != null) {
+        return sum + g.splits[myUserId];
+      }
+      // No split set yet — fall back to 50% of the goal's monthly contribution
+      return sum + monthly / 2;
+    }
+    return sum + monthly;
+  }, 0);
 }
 
 export function normalizeBudgetItem(b: Partial<BudgetItem>): BudgetItem {
