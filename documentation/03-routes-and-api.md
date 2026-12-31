@@ -154,6 +154,7 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 | POST | `/api/expenses` | same | Budget expense or `autoCategory` payment + ledger sync |
 | PATCH | `/api/expenses/[id]` | `app/api/expenses/[id]/route.ts` | Partial update |
 | DELETE | `/api/expenses/[id]` | same | Ledger reverse + delete |
+| PATCH | `/api/expenses/[id]/budget-month` | `app/api/expenses/[id]/budget-month/route.ts` | `{ nextMonth: boolean }`: count it in next month's budget, or undo |
 | GET | `/api/expenses/summary` | `app/api/expenses/summary/route.ts` | `ym` query; `buildBudgetExpenseSummary` |
 | GET | `/api/recurring` | `app/api/recurring/route.ts` | Month view `ym`; built rows + paid status |
 | GET, PUT | `/api/recurring-subscriptions` | `app/api/recurring-subscriptions/route.ts` | Subscription definitions |
@@ -167,7 +168,7 @@ Convention: JSON body/response; errors `{ error: string }`; many list endpoints 
 
 **POST /api/expenses** body (high level):
 
-- Budget line expense: `budgetLineId` or category, `amount`, `spentAt`, optional `spentTime`, `note`, `financialAccountId`
+- Budget line expense: `budgetLineId` or category, `amount`, `spentAt`, optional `spentTime`, `note`, `financialAccountId`, `countNextMonth`
 - Auto payment: `autoCategory` (`debt` \| `insurance` \| `ilp` \| `subscription`), source id, `amount`, `spentAt`, optional `financialAccountId`
 
 ### Unified transactions

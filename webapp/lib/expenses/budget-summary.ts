@@ -1,4 +1,5 @@
 import { isBtPrincipalExpense } from "@/lib/other-loans/types";
+import { effectiveBudgetMonth, isMovedToNextMonth } from "@/lib/expenses/budget-month";
 import type { Expense } from "@/lib/savings/types";
 import {
   expenseBudgetLines,
@@ -37,13 +38,17 @@ export type CategoryBudgetSummary = {
   allocated: number;
   spent: number;
   remaining: number;
+  /** Counted in `spent`. Includes items moved in from the month before. */
   expenses: ExpenseWithReimbursement[];
+  /** Spent this month but counted in next month's budget; not in `spent`. */
+  movedOut?: ExpenseWithReimbursement[];
   imports: BudgetImportRow[];
 };
 
 export type UncategorizedSummary = {
   spent: number;
   expenses: ExpenseWithReimbursement[];
+  movedOut?: ExpenseWithReimbursement[];
   imports: BudgetImportRow[];
 };
 
@@ -104,6 +109,7 @@ export function buildBudgetExpenseSummary(
       spent: 0,
       remaining: line.amount,
       expenses: [],
+      movedOut: [],
       imports: [],
     });
   }
@@ -111,6 +117,7 @@ export function buildBudgetExpenseSummary(
   const uncategorized: UncategorizedSummary = {
     spent: 0,
     expenses: [],
+    movedOut: [],
     imports: [],
   };
 
@@ -124,6 +131,12 @@ export function buildBudgetExpenseSummary(
     )
       continue;
     const lineId = resolveBudgetLineId(buckets, exp.category, exp.budgetLineId);
+    if (isMovedToNextMonth(exp) && effectiveBudgetMonth(exp) !== ym) {
+      const target = (lineId && categoryMap.get(lineId)) || uncategorized;
+      const reimbursedAmount = reimbursements.expense.get(exp.id) ?? 0;
+      (target.movedOut ??= []).push({ ...exp, reimbursedAmount });
+      continue;
+    }
     if (lineId && categoryMap.has(lineId)) {
       const cat = categoryMap.get(lineId)!;
       const reimbursed = reimbursements.expense.get(exp.id) ?? 0;
@@ -163,6 +176,7 @@ export function buildBudgetExpenseSummary(
         !inactiveIds.has(c.budgetLineId) ||
         c.spent !== 0 ||
         c.expenses.length > 0 ||
+        (c.movedOut?.length ?? 0) > 0 ||
         c.imports.length > 0
     )
     .map((c) => ({

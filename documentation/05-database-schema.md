@@ -114,6 +114,7 @@ All application tables use **Row Level Security (RLS)** unless noted.
 | 113 | `113_default_budget_categories.sql` | Data: adds the Travel and Tax & Misc Fees budget categories, at $0, for users with a saved budget who lack them |
 | 114 | `114_budget_line_system_key.sql` | `budget_lines.system_key` (`travel`, `tax_misc`; one line each per user): the lines the app files spending under, so they can be renamed. Links existing trip and fee expenses to them |
 | 115 | `115_expense_travel_trip_link.sql` | `expenses.travel_trip_id`: the trip a travel expense belongs to (null when the trip is deleted). Links existing trip expenses to the trip their note names |
+| 116 | `116_expense_budget_month.sql` | `expenses.budget_month`: the next month (`YYYY-MM`) when an expense was moved to next month's budget; null = the month it was spent |
 
 ---
 

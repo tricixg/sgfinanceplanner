@@ -2,6 +2,7 @@ import { apiError } from "@/lib/api/api-error";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/require-user";
 import { buildBudgetExpenseSummary } from "@/lib/expenses/budget-summary";
+import { loadExpenseRowsForBudgetMonth } from "@/lib/expenses/budget-month";
 import { loadBudgetLineRowsForMonth } from "@/lib/budget/load";
 import { loadIlpPolicies, loadInsurancePolicies } from "@/lib/profile/load";
 import { loadLoans } from "@/lib/loans/load";
@@ -63,18 +64,8 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     savedToGoals,
   ] = await Promise.all([
     loadBudgetLineRowsForMonth(supabase, user.id, ym).catch((e: unknown) => e as Error),
+    loadExpenseRowsForBudgetMonth(supabase, user.id, ym).catch((e: unknown) => e as Error),
     // Paged: PostgREST silently truncates at 1,000 rows (DATA-004).
-    fetchAllRows<Parameters<typeof mapExpense>[0]>((rFrom, rTo) =>
-      supabase
-        .from("expenses")
-        .select("*")
-        .eq("user_id", user.id)
-        .gte("spent_at", from)
-        .lte("spent_at", to)
-        .order("spent_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(rFrom, rTo)
-    ).catch((e: unknown) => e as Error),
     fetchAllRows<ImportDbRow>((rFrom, rTo) =>
       supabase
         .from("budget_transactions")

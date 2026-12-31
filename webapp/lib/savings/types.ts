@@ -151,6 +151,8 @@ export type Expense = {
   paymentChannel?: PaymentChannel | null;
   spentAt: string;
   spentTime?: string | null;
+  /** "YYYY-MM" when moved to next month's budget (see lib/expenses/budget-month.ts). */
+  budgetMonth?: string | null;
   note: string;
   createdAt: string;
 };

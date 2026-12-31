@@ -6,8 +6,15 @@ import { useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { CategoryBudgetSummary } from "@/lib/expenses/budget-summary";
 import { fmt2 } from "@/lib/finance/helpers";
+import {
+  BudgetMonthTag,
+  MoveMonthButton,
+  shortMonth,
+  type MoveExpense,
+} from "@/components/expenses/BudgetMonthControls";
 import { PayFromAccountSelect } from "@/components/expenses/PayFromAccountSelect";
 import { PaymentChannelSelect } from "@/components/expenses/PaymentChannelSelect";
+import { canMoveToNextMonth, isMovedToNextMonth, nextBudgetMonth } from "@/lib/expenses/budget-month";
 import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import { expenseEntrySourceLabel } from "@/lib/expenses/entry-source";
 import type { FinancialAccount } from "@/lib/transactions/types";
@@ -18,6 +25,8 @@ import { Icon } from "@/components/ui/Icon";
 
 type Props = {
   category: CategoryBudgetSummary;
+  /** Month being viewed; `category` holds its figures. */
+  ym: string;
   financialAccounts?: FinancialAccount[];
   compact?: boolean;
   onAddExpense: (payload: {
@@ -28,8 +37,10 @@ type Props = {
     note: string;
     financialAccountId?: string;
     paymentChannel?: PaymentChannel;
+    countNextMonth?: boolean;
   }) => Promise<void>;
   onDeleteExpense: (id: string) => Promise<void>;
+  onMoveExpense: MoveExpense;
 };
 
 function progressPct(spent: number, allocated: number): number {
@@ -39,10 +50,12 @@ function progressPct(spent: number, allocated: number): number {
 
 export function CategoryBudgetCard({
   category,
+  ym,
   financialAccounts,
   compact = false,
   onAddExpense,
   onDeleteExpense,
+  onMoveExpense,
 }: Props) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -63,6 +76,7 @@ export function CategoryBudgetCard({
   const [paymentChannel, setPaymentChannel] = useState<PaymentChannel | null>(null);
   const paysByCard =
     financialAccounts?.find((a) => a.id === financialAccountId)?.accountType === "credit_card";
+  const [countNextMonth, setCountNextMonth] = useState(false);
   const [saving, setSaving] = useState(false);
   // The entry form is tucked away until needed, so a month of categories stays scannable.
   const [adding, setAdding] = useState(false);
@@ -70,6 +84,15 @@ export function CategoryBudgetCard({
   const over = category.allocated > 0 && category.spent > category.allocated;
   const cue = budgetCue(category.spent, category.allocated, category.lineType);
   const pct = progressPct(category.spent, category.allocated);
+
+  // Offered only when this entry would take the month being viewed over budget.
+  const newSpentAt = spentAtInput.slice(0, 10);
+  const wouldExceed =
+    category.allocated > 0 &&
+    newSpentAt.slice(0, 7) === ym &&
+    parseFloat(amount) > 0 &&
+    // Half a cent of slack: these are sums of decimals.
+    category.spent + parseFloat(amount) > category.allocated + 0.005;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,7 +110,9 @@ export function CategoryBudgetCard({
         note,
         financialAccountId: financialAccountId || undefined,
         paymentChannel: (paysByCard && paymentChannel) || undefined,
+        countNextMonth: (wouldExceed && countNextMonth) || undefined,
       });
+      setCountNextMonth(false);
       setPaymentChannel(null);
       setAmount("");
       setNote("");
@@ -100,9 +125,14 @@ export function CategoryBudgetCard({
   };
 
   const rows = [
-    ...category.expenses.map((x) => ({
+    ...[
+      ...category.expenses.map((expense) => ({ expense, movedOut: false })),
+      ...(category.movedOut ?? []).map((expense) => ({ expense, movedOut: true })),
+    ].map(({ expense: x, movedOut }) => ({
       id: x.id,
       kind: "expense" as const,
+      expense: x,
+      movedOut,
       source: expenseEntrySourceLabel(x.entrySource),
       date: x.spentAt,
       amount: x.amount,
@@ -120,6 +150,7 @@ export function CategoryBudgetCard({
 
   // Short lists stay visible; long ones start folded so the month fits on a screen.
   const [entriesOpen, setEntriesOpen] = useState(rows.length <= 4);
+  const canMoveAny = category.expenses.some((x) => canMoveToNextMonth(x) && !isMovedToNextMonth(x));
 
   return (
     <div className={`card category-budget-card ${compact ? "category-budget-card--compact" : ""}`}>
@@ -157,6 +188,20 @@ export function CategoryBudgetCard({
             style={{ width: `${pct}%` }}
           />
         </div>
+      ) : null}
+
+      {over && canMoveAny ? (
+        <p className="note category-budget-over">
+          <span>
+            <b className="neg">{fmt2(category.spent - category.allocated)} over.</b> Move an item to
+            next month?
+          </span>
+          {!entriesOpen ? (
+            <button type="button" className="btn ghost sm" onClick={() => setEntriesOpen(true)}>
+              Choose an item
+            </button>
+          ) : null}
+        </p>
       ) : null}
 
       {!adding ? (
@@ -215,6 +260,16 @@ export function CategoryBudgetCard({
             <PaymentChannelSelect value={paymentChannel} onChange={setPaymentChannel} />
           </label>
         ) : null}
+        {wouldExceed ? (
+          <label className="category-budget-add-next">
+            <input
+              type="checkbox"
+              checked={countNextMonth}
+              onChange={(e) => setCountNextMonth(e.target.checked)}
+            />
+            Count towards next month’s budget ({shortMonth(nextBudgetMonth(newSpentAt))})
+          </label>
+        ) : null}
         <div className="category-budget-add-actions">
           <button type="submit" className="btn sm" disabled={saving}>
             {saving ? "Adding…" : "Add"}
@@ -252,7 +307,10 @@ export function CategoryBudgetCard({
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={`${r.kind}-${r.id}`}>
+              <tr
+                key={`${r.kind}-${r.id}`}
+                className={r.kind === "expense" && r.movedOut ? "budget-moved-out" : undefined}
+              >
                 <td>{r.date}</td>
                 <td>
                   <span
@@ -265,6 +323,12 @@ export function CategoryBudgetCard({
                 </td>
                 <td>
                   {r.note || "—"}
+                  {r.kind === "expense" ? (
+                    <>
+                      {" "}
+                      <BudgetMonthTag expense={r.expense} movedOut={r.movedOut} />
+                    </>
+                  ) : null}
                   {r.kind === "expense" && r.reimbursedAmount > 0 ? (
                     <>
                       {" "}
@@ -285,13 +349,16 @@ export function CategoryBudgetCard({
                 <td className="num">{fmt2(r.amount)}</td>
                 <td>
                   {r.kind === "expense" ? (
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      onClick={() => setPendingDeleteId(r.id)}
-                    >
-                      Delete
-                    </button>
+                    <div className="category-budget-row-actions">
+                      <MoveMonthButton expense={r.expense} onMove={onMoveExpense} />
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => setPendingDeleteId(r.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   ) : null}
                 </td>
               </tr>
