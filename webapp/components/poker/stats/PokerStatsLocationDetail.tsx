@@ -5,7 +5,6 @@ import { Chart } from "react-chartjs-2";
 import type { ChartOptions } from "chart.js";
 import { ensureChartsRegistered } from "@/components/chart-setup";
 import type { LocationDetailStats } from "@/lib/poker/stats";
-import { fmt2 } from "@/lib/finance/helpers";
 import { pokerProfitSgd } from "@/lib/fx/convert";
 import {
   formatSessionAmountWithSgd,
@@ -14,6 +13,7 @@ import {
 import {
   formatChartDate,
   formatHourly,
+  formatHours,
   formatPct,
   formatPl,
   formatSessionDate,
@@ -112,7 +112,7 @@ export function PokerStatsLocationDetail({ detail, onBack }: Props) {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Cash game</h3>
           <p className="note">
-            {detail.cash.sessions} sessions · {detail.cash.hours ? fmt2(detail.cash.hours) : 0}h ·{" "}
+            {detail.cash.sessions} sessions · {formatHours(detail.cash.hours)} ·{" "}
             {formatHourly(detail.cash.hourly)} · {formatPct(detail.cash.wonPct)} won
           </p>
           <p className={`${plClass(detail.cash.netProfit)}`} style={{ fontWeight: 600 }}>
@@ -123,7 +123,7 @@ export function PokerStatsLocationDetail({ detail, onBack }: Props) {
           <h3 style={{ marginTop: 0 }}>Tournament</h3>
           <p className="note">
             {detail.tournament.sessions} sessions ·{" "}
-            {detail.tournament.hours ? fmt2(detail.tournament.hours) : 0}h ·{" "}
+            {formatHours(detail.tournament.hours)} ·{" "}
             {formatHourly(detail.tournament.hourly)} · {formatPct(detail.tournament.wonPct)} won
           </p>
           <p className={`${plClass(detail.tournament.netProfit)}`} style={{ fontWeight: 600 }}>
@@ -148,7 +148,7 @@ export function PokerStatsLocationDetail({ detail, onBack }: Props) {
               {detail.byGame.map((g) => (
                 <tr key={g.key}>
                   <td>{g.label}</td>
-                  <td className="num">{g.hours ? fmt2(g.hours) : "—"}</td>
+                  <td className="num">{formatHours(g.hours)}</td>
                   <td className={`num ${plClass(g.hourly ?? 0)}`}>{formatHourly(g.hourly)}</td>
                   <td className={`num ${plClass(g.netProfit)}`}>{formatPl(g.netProfit)}</td>
                 </tr>

@@ -311,7 +311,7 @@ export function PokerStatsOverview({ stats }: Props) {
               {overview.games.map((g) => (
                 <tr key={g.key}>
                   <td>{g.label}</td>
-                  <td className="num">{g.hours ? fmt2(g.hours) : "—"}</td>
+                  <td className="num">{formatHours(g.hours)}</td>
                   <td className={`num ${plClass(g.hourly ?? 0)}`}>
                     {formatHourly(g.hourly)}
                   </td>
@@ -341,8 +341,8 @@ export function PokerStatsOverview({ stats }: Props) {
             </tr>
             <tr>
               <td>Hours</td>
-              <td className="num">{current.hours ? fmt2(current.hours) : "—"}</td>
-              <td className="num">{previous.hours ? fmt2(previous.hours) : "—"}</td>
+              <td className="num">{formatHours(current.hours)}</td>
+              <td className="num">{formatHours(previous.hours)}</td>
             </tr>
             <tr>
               <td>Net profit</td>
