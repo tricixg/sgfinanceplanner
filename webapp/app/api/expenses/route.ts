@@ -19,6 +19,7 @@ import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/env";
 import { planExpenseLedger, type ExpenseLedgerPlan } from "@/lib/expenses/ledger-sync";
 import { createExpenseWithLedger } from "@/lib/expenses/expense-write";
+import { nextBudgetMonth } from "@/lib/expenses/budget-month";
 import { isPaymentChannel } from "@/lib/expenses/payment-channel";
 import { parseClientRequestId } from "@/lib/api/idempotency";
 import type { Expense } from "@/lib/savings/types";
@@ -137,6 +138,8 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     spentAt?: string;
     spentTime?: string;
     note?: string;
+    /** Count it towards next month's budget (budget expenses only). */
+    countNextMonth?: boolean;
     /** Idempotency key, one per submit; a retry returns the original expense. */
     clientRequestId?: string;
   };
@@ -371,6 +374,9 @@ export const POST = withRequestId(async function POST(req: NextRequest) {
     financial_account_id: body.financialAccountId ?? null,
     ...(body.paymentChannel ? { payment_channel: body.paymentChannel } : {}),
     ...(taxInstalmentId ? { tax_instalment_id: taxInstalmentId } : {}),
+    ...(body.countNextMonth === true && !taxInstalmentId
+      ? { budget_month: nextBudgetMonth(spentAt) }
+      : {}),
   };
   let ledger: ExpenseLedgerPlan | null = null;
   try {

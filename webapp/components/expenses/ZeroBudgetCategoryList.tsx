@@ -4,6 +4,11 @@ import { useState } from "react";
 import { ConfirmDeleteModal } from "@/components/ConfirmDeleteModal";
 import type { CategoryBudgetSummary } from "@/lib/expenses/budget-summary";
 import { fmt2 } from "@/lib/finance/helpers";
+import {
+  BudgetMonthTag,
+  MoveMonthButton,
+  type MoveExpense,
+} from "@/components/expenses/BudgetMonthControls";
 import { PayFromAccountSelect } from "@/components/expenses/PayFromAccountSelect";
 import { PaymentChannelSelect } from "@/components/expenses/PaymentChannelSelect";
 import type { PaymentChannel } from "@/lib/expenses/payment-channel";
@@ -26,6 +31,7 @@ type Props = {
     paymentChannel?: PaymentChannel;
   }) => Promise<void>;
   onDeleteExpense: (id: string) => Promise<void>;
+  onMoveExpense: MoveExpense;
 };
 
 export function ZeroBudgetCategoryItem({
@@ -33,6 +39,7 @@ export function ZeroBudgetCategoryItem({
   financialAccounts,
   onAddExpense,
   onDeleteExpense,
+  onMoveExpense,
 }: Props) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -56,9 +63,14 @@ export function ZeroBudgetCategoryItem({
   const [saving, setSaving] = useState(false);
 
   const rows = [
-    ...category.expenses.map((x) => ({
+    ...[
+      ...category.expenses.map((expense) => ({ expense, movedOut: false })),
+      ...(category.movedOut ?? []).map((expense) => ({ expense, movedOut: true })),
+    ].map(({ expense: x, movedOut }) => ({
       id: x.id,
       kind: "expense" as const,
+      expense: x,
+      movedOut,
       source: expenseEntrySourceLabel(x.entrySource),
       date: x.spentAt,
       amount: x.amount,
@@ -144,7 +156,10 @@ export function ZeroBudgetCategoryItem({
         {rows.length > 0 ? (
           <ul className="zero-budget-item-txs">
             {rows.map((r) => (
-              <li key={`${r.kind}-${r.id}`}>
+              <li
+                key={`${r.kind}-${r.id}`}
+                className={r.kind === "expense" && r.movedOut ? "budget-moved-out" : undefined}
+              >
                 <span className="zero-budget-item-tx-date">{r.date.slice(5)}</span>
                 <span className="zero-budget-item-tx-amt">{fmt2(r.amount)}</span>
                 {r.note ? <span className="zero-budget-item-tx-note">{r.note}</span> : null}
@@ -166,13 +181,17 @@ export function ZeroBudgetCategoryItem({
                   </span>
                 ) : null}
                 {r.kind === "expense" ? (
-                  <button
-                    type="button"
-                    className="btn ghost sm zero-budget-item-del"
-                    onClick={() => setPendingDeleteId(r.id)}
-                  >
-                    ×
-                  </button>
+                  <>
+                    <BudgetMonthTag expense={r.expense} movedOut={r.movedOut} />
+                    <MoveMonthButton expense={r.expense} onMove={onMoveExpense} />
+                    <button
+                      type="button"
+                      className="btn ghost sm zero-budget-item-del"
+                      onClick={() => setPendingDeleteId(r.id)}
+                    >
+                      ×
+                    </button>
+                  </>
                 ) : null}
               </li>
             ))}
@@ -196,11 +215,13 @@ export function ZeroBudgetCategoryList({
   financialAccounts,
   onAddExpense,
   onDeleteExpense,
+  onMoveExpense,
 }: {
   categories: CategoryBudgetSummary[];
   financialAccounts?: FinancialAccount[];
   onAddExpense: Props["onAddExpense"];
   onDeleteExpense: Props["onDeleteExpense"];
+  onMoveExpense: Props["onMoveExpense"];
 }) {
   if (categories.length === 0) return null;
 
@@ -217,6 +238,7 @@ export function ZeroBudgetCategoryList({
             financialAccounts={financialAccounts}
             onAddExpense={onAddExpense}
             onDeleteExpense={onDeleteExpense}
+            onMoveExpense={onMoveExpense}
           />
         ))}
       </div>

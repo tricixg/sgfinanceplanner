@@ -121,6 +121,7 @@ export function mapExpense(row: Record<string, unknown>): Expense {
     paymentChannel: isPaymentChannel(row.payment_channel) ? row.payment_channel : null,
     spentAt: String(row.spent_at),
     spentTime: row.spent_time != null ? String(row.spent_time).slice(0, 8) : null,
+    budgetMonth: row.budget_month ? String(row.budget_month) : null,
     note: String(row.note ?? ""),
     createdAt: String(row.created_at),
   };

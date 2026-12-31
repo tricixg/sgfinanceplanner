@@ -6,6 +6,7 @@ import { MonthNav } from "@/components/ui/MonthNav";
 import { useCallback, useEffect, useState } from "react";
 import { CategoryBudgetCard } from "@/components/expenses/CategoryBudgetCard";
 import { ZeroBudgetCategoryList } from "@/components/expenses/ZeroBudgetCategoryList";
+import { BudgetMonthTag, MoveMonthButton } from "@/components/expenses/BudgetMonthControls";
 import { fetchJson } from "@/lib/fetch-json";
 import type { PaymentChannel } from "@/lib/expenses/payment-channel";
 import type { BudgetExpenseSummary } from "@/lib/expenses/budget-summary";
@@ -67,6 +68,7 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
     note: string;
     financialAccountId?: string;
     paymentChannel?: PaymentChannel;
+    countNextMonth?: boolean;
   }) => {
     const { res, data } = await fetchJson<{ error?: string; item?: { id?: string } }>(
       "/api/expenses",
@@ -84,6 +86,7 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
             ? { financialAccountId: payload.financialAccountId }
             : {}),
           ...(payload.paymentChannel ? { paymentChannel: payload.paymentChannel } : {}),
+          ...(payload.countNextMonth ? { countNextMonth: true } : {}),
           // Same key when the same entry is re-submitted (double-click or retry
           // after an error), so the server records the expense once.
           clientRequestId: submitKey.keyFor(payload),
@@ -108,6 +111,18 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
     console.info("[TabExpenses] deleted expense", { id });
     dispatchDomainEvent(["expense:changed", "accounts:changed"]);
     await loadSummary();
+  };
+
+  const moveExpense = async (id: string, nextMonth: boolean) => {
+    const { res, data } = await fetchJson<{ error?: string }>(`/api/expenses/${id}/budget-month`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nextMonth }),
+    });
+    if (!res.ok) throw new Error(data.error ?? "Couldn't move this expense");
+    // Reloads this page's summary too.
+    dispatchDomainEvent(["expense:changed"]);
   };
 
   if (!enabled) {
@@ -169,9 +184,11 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
               <CategoryBudgetCard
                 key={cat.budgetLineId}
                 category={cat}
+                ym={summary.ym}
                 financialAccounts={financialAccounts}
                 onAddExpense={addExpense}
                 onDeleteExpense={deleteExpense}
+                onMoveExpense={moveExpense}
               />
             ))}
           </div>
@@ -181,10 +198,12 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
             financialAccounts={financialAccounts}
             onAddExpense={addExpense}
             onDeleteExpense={deleteExpense}
+            onMoveExpense={moveExpense}
           />
 
           {summary.uncategorized.spent > 0 ||
           summary.uncategorized.expenses.length > 0 ||
+          (summary.uncategorized.movedOut?.length ?? 0) > 0 ||
           summary.uncategorized.imports.length > 0 ? (
             <div className="card" style={{ marginTop: 16 }}>
               <h3>Uncategorized</h3>
@@ -204,15 +223,20 @@ export function TabExpenses({ enabled }: { enabled: boolean }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.uncategorized.expenses.map((x) => (
-                    <tr key={x.id}>
+                  {[
+                    ...summary.uncategorized.expenses.map((x) => ({ x, movedOut: false })),
+                    ...(summary.uncategorized.movedOut ?? []).map((x) => ({ x, movedOut: true })),
+                  ].map(({ x, movedOut }) => (
+                    <tr key={x.id} className={movedOut ? "budget-moved-out" : undefined}>
                       <td>{x.spentAt}</td>
                       <td>
                         <span className="tag">manual</span>
                       </td>
                       <td>{x.category || "—"}</td>
                       <td>
-                        {x.note || "—"}
+                        {x.note || "—"}{" "}
+                        <BudgetMonthTag expense={x} movedOut={movedOut} />
+                        {x.budgetMonth ? <MoveMonthButton expense={x} onMove={moveExpense} /> : null}
                         {x.reimbursedAmount > 0 ? (
                           <>
                             {" "}

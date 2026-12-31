@@ -6013,6 +6013,81 @@ details > summary {
 .category-budget-add-toggle {
   margin-bottom: 10px;
 }
+.category-budget-add .category-budget-add-next {
+  flex: 1 1 100%;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--ink);
+}
+.category-budget-over {
+  display: flex;
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.category-budget-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  /* Entries stack, so their buttons show without scrolling the table sideways. */
+  .category-budget-table-scroll table.category-budget-table {
+    display: block;
+    min-width: 0;
+  }
+  .category-budget-table thead {
+    display: none;
+  }
+  .category-budget-table tbody {
+    display: block;
+  }
+  .category-budget-table tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .category-budget-table tbody td {
+    padding: 0;
+    border: 0;
+  }
+  .category-budget-table td:nth-child(3) {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .category-budget-table td:nth-child(4) {
+    grid-area: 1 / 3;
+  }
+  .category-budget-table td:nth-child(1) {
+    grid-area: 2 / 1;
+  }
+  .category-budget-table td:nth-child(2) {
+    grid-area: 2 / 2;
+  }
+  .category-budget-table td:nth-child(5) {
+    grid-area: 3 / 1 / 4 / 4;
+  }
+  .category-budget-row-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+/* Still listed, but counted in next month's budget. The tag and buttons stay full strength. */
+tr.budget-moved-out > td,
+.budget-moved-out .zero-budget-item-tx-amt {
+  color: var(--muted);
+}
+tr.budget-moved-out > td.num,
+.budget-moved-out .zero-budget-item-tx-amt {
+  text-decoration: line-through;
+}
 .category-budget-table td:first-child,
 .tx-table td:first-child,
 .tx-table td:nth-child(2) {

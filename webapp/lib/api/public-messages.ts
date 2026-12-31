@@ -58,6 +58,8 @@ export const PUBLIC_MESSAGES: ReadonlySet<string> = new Set([
   // lib/tax/load.ts — income tax tracker.
   "Year of assessment must be a year, e.g. 2026",
   "Amounts can't be negative",
+  "nextMonth must be true or false",
+  "Recurring, loan, insurance and tax payments can't be moved to another month",
   "Deduction day must be 1–31",
   "Each instalment needs a month",
   "Instalment amounts can't be negative",

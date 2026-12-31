@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildBudgetExpenseSummary } from "@/lib/expenses/budget-summary";
+import { loadExpenseRowsForBudgetMonth } from "@/lib/expenses/budget-month";
 import { loadReimbursementTotals } from "@/lib/transactions/reimburse-totals";
 import { loadBudgetLineRowsForMonth } from "@/lib/budget/load";
 import type { CategoryBudgetSummary } from "@/lib/expenses/budget-summary";
@@ -27,7 +28,7 @@ export async function loadMonthBudgetSummary(
 
   const [
     budgetLines,
-    expensesRes,
+    expenseRows,
     importsRes,
     loans,
     otherLoans,
@@ -36,12 +37,7 @@ export async function loadMonthBudgetSummary(
     bnplPlans,
   ] = await Promise.all([
     loadBudgetLineRowsForMonth(supabase, userId, ym),
-    supabase
-      .from("expenses")
-      .select("*")
-      .eq("user_id", userId)
-      .gte("spent_at", from)
-      .lte("spent_at", to),
+    loadExpenseRowsForBudgetMonth(supabase, userId, ym),
     supabase
       .from("budget_transactions")
       .select("id, amount, spent_at, category, note, transaction_type")
@@ -57,10 +53,9 @@ export async function loadMonthBudgetSummary(
     loadBnplPlans(supabase, userId),
   ]);
 
-  if (expensesRes.error) throw new Error(expensesRes.error.message);
   if (importsRes.error) throw new Error(importsRes.error.message);
 
-  const expenses = (expensesRes.data ?? []).map((r) => mapExpense(r));
+  const expenses = expenseRows.map((r) => mapExpense(r));
   const imports = (importsRes.data ?? []).map((r) => ({
     id: String(r.id),
     amount: Number(r.amount ?? 0),

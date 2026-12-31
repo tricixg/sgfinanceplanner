@@ -178,6 +178,8 @@ The **BTO & home** view reads the BTO planner's plan through `resolveBtoPlan()` 
 
 **Purpose:** Monthly budget vs actual by category; manual spend entry with pay-from account. Allocations come from that month's budget (budgets are per month).
 
+- **Move to next month** on an expense counts it in next month's budget for the same category; **Undo** brings it back. A category over budget suggests it, and the add form offers a checkbox when the amount would take the category over. Whole items only, one month ahead only; recurring, loan, insurance and tax payments can't be moved. The date stays the same (see [06](./06-ledgers-and-transactions.md#expense-summary-budget-vs-actual)).
+
 | Layer | Location |
 |-------|----------|
 | UI | [webapp/components/tabs/TabExpenses.tsx](../webapp/components/tabs/TabExpenses.tsx), [CategoryBudgetCard.tsx](../webapp/components/expenses/CategoryBudgetCard.tsx) |

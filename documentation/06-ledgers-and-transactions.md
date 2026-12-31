@@ -124,6 +124,8 @@ Deleting a **savings** row that paid a card statement may sync statement state v
 - **Manual:** rows from `expenses` (excluding `auto_category` for category buckets)
 - **Import:** `budget_transactions` where `expense_id IS NULL` (standalone imports / card-only rows)
 
+**Moved to next month:** an expense can count towards the budget of the month after it was spent (`expenses.budget_month`, [budget-month.ts](../webapp/lib/expenses/budget-month.ts)). It is listed in `movedOut` for the month it was spent, and counted in the next month's `expenses`. `spent_at` never changes, so statements, balances, cashflow, `/spending` and Transactions use the real date. A stored month that is no longer the one after `spent_at` is ignored.
+
 Auto-payment expenses (debt, insurance, ILP, subscription) roll into **computed** buckets via [webapp/lib/expenses/computed-categories.ts](../webapp/lib/expenses/computed-categories.ts).
 
 ---
