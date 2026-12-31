@@ -8,6 +8,7 @@ import { loadLoans } from "@/lib/loans/load";
 import { loadOtherLoans } from "@/lib/other-loans/load";
 import { totalLoanLoadForMonth } from "@/lib/finance/loanLoad";
 import { mapExpense } from "@/lib/savings/db-mappers";
+import { loadMonthlySaved } from "@/lib/savings/monthly-saved";
 import { createAuthedSupabaseClient } from "@/lib/supabase/authed";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { resolveComputedLinesForMonth } from "@/lib/budget/computed-months-load";
@@ -59,6 +60,7 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     ilpPolicies,
     reimbursements,
     bnplPlans,
+    savings,
   ] = await Promise.all([
     loadBudgetLineRowsForMonth(supabase, user.id, ym).catch((e: unknown) => e as Error),
     // Paged: PostgREST silently truncates at 1,000 rows (DATA-004).
@@ -92,6 +94,11 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     loadIlpPolicies(supabase, user.id),
     loadReimbursementTotals(supabase, user.id),
     loadBnplPlans(supabase, user.id),
+    // Only the Budget page's savings row needs this; don't fail everyone else's summary over it.
+    loadMonthlySaved(supabase, user.id, ym).catch((e: unknown) => {
+      console.error("[api/expenses/summary] savings load failed", e);
+      return null;
+    }),
   ]);
 
   if (budgetLines instanceof Error) {
@@ -157,5 +164,5 @@ export const GET = withRequestId(async function GET(req: NextRequest) {
     computed: summary.computedCategories.map((c) => c.autoCategory),
   });
 
-  return NextResponse.json({ configured: true, ...summary });
+  return NextResponse.json({ configured: true, ...summary, savings });
 });

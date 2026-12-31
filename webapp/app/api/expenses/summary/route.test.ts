@@ -4,6 +4,7 @@ import { createFakeReadSupabase } from "@/lib/test-utils/fake-supabase-reads";
 
 const h = vi.hoisted(() => ({
   client: null as unknown,
+  savingsFails: false,
   captured: null as null | { expenses: unknown[]; imports: unknown[] },
 }));
 
@@ -37,11 +38,19 @@ vi.mock("@/lib/expenses/budget-summary", () => ({
   },
 }));
 
+vi.mock("@/lib/savings/monthly-saved", () => ({
+  loadMonthlySaved: async () => {
+    if (h.savingsFails) throw new Error("boom");
+    return { saved: 300, unlinkedGoals: 1 };
+  },
+}));
+
 import { GET } from "./route";
 
 describe("GET /api/expenses/summary (DATA-004)", () => {
   beforeEach(() => {
     h.captured = null;
+    h.savingsFails = false;
   });
 
   it("passes every expense / import row for the month to the builder, past 1,000", async () => {
@@ -67,5 +76,17 @@ describe("GET /api/expenses/summary (DATA-004)", () => {
     expect(res.status).toBe(200);
     expect(h.captured!.expenses).toHaveLength(1700);
     expect(h.captured!.imports).toHaveLength(1100);
+  });
+
+  it("returns the month's savings, and null rather than an error when they fail to load", async () => {
+    h.client = createFakeReadSupabase({}).client;
+    const get = async () =>
+      GET(new NextRequest("http://localhost/api/expenses/summary?ym=2026-03"));
+    expect((await (await get()).json()).savings).toEqual({ saved: 300, unlinkedGoals: 1 });
+
+    h.savingsFails = true;
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect((await res.json()).savings).toBeNull();
   });
 });

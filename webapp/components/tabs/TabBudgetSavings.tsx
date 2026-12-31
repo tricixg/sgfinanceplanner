@@ -224,7 +224,15 @@ export function TabBudgetSavings({
   }, [loadSubscriptions, loadInvestments]);
 
   useDomainEvent(
-    ["expense:changed", "budget:changed", "loans:changed", "recurring:changed"],
+    [
+      "expense:changed",
+      "budget:changed",
+      "loans:changed",
+      "recurring:changed",
+      "savings:changed",
+      "accounts:changed",
+      "funds:changed",
+    ],
     () => {
       void loadExpenseSummary();
       void loadSubscriptions();
@@ -336,19 +344,28 @@ export function TabBudgetSavings({
     );
   };
 
-  const renderComputedAllocationRow = (
-    key: string,
-    label: string,
-    allocated: number
-  ) => (
-    <tr className="computed-row" key={key}>
-      <td>{label}</td>
+  // null: nothing to track (no goal linked to an account, pool or fund) or it didn't load.
+  const savedActual = expenseSummary?.savings?.saved ?? null;
+  const unlinkedGoals = expenseSummary?.savings?.unlinkedGoals ?? 0;
+
+  const renderSavingsViewRow = () => (
+    <tr className="computed-row" key="computed-savings">
+      <td>
+        {COMPUTED_SAVINGS_LABEL}
+        {unlinkedGoals > 0 ? (
+          <div className="note">
+            {unlinkedGoals} {unlinkedGoals === 1 ? "goal isn't" : "goals aren't"} tracked. Link{" "}
+            {unlinkedGoals === 1 ? "it" : "them"} on Savings &amp; Goals.
+          </div>
+        ) : null}
+      </td>
       <td>
         <span className="tag t-soon">auto</span>
       </td>
-      <td className="num">{fmt2(allocated)}</td>
-      <td className="num">—</td>
-      <td className="num">—</td>
+      <td className="num">{fmt2(savingsPrem)}</td>
+      <td className="num">{savedActual != null ? fmt2(savedActual) : "—"}</td>
+      {/* Below zero means more was saved than planned, so it isn't flagged red. */}
+      <td className="num">{savedActual != null ? fmt2(savingsPrem - savedActual) : "—"}</td>
     </tr>
   );
 
@@ -430,7 +447,7 @@ export function TabBudgetSavings({
   }, 0);
 
   const tableAmountTotal = debt + insurancePrem + ilpPrem + bnpl + savingsPrem + alloc;
-  const tableUsedTotal = computedUsedTotal + categoryUsedTotal;
+  const tableUsedTotal = computedUsedTotal + categoryUsedTotal + (savedActual ?? 0);
   const tableRemainingTotal = tableAmountTotal - tableUsedTotal;
 
   const startBudgetEdit = () => {
@@ -687,6 +704,8 @@ export function TabBudgetSavings({
         Take-home: <b>{fmt(income)}</b>. <b>Remaining</b> (or over-allocated) = take-home − your
         categories − loans ({fmt(debt)}) − insurance ({fmt(insurancePrem)}) − ILP (
         {fmt(ilpPrem)}) − Buy Now Pay Later ({fmt(bnpl)}) − savings ({fmt(savingsPrem)}).
+        In the table, <b>Used</b> for savings is the net amount you moved into the accounts, pools
+        and funds linked to your goals this month.
       </Tip>
 
       {viewBudget.length === 0 && !editingAllocation ? (
@@ -880,11 +899,7 @@ export function TabBudgetSavings({
                 {bnpl > 0 || (lookupComputedSpend(expenseSummary, "bnpl")?.spent ?? 0) > 0
                   ? renderComputedViewRow("bnpl", COMPUTED_BNPL_LABEL, bnpl)
                   : null}
-                {renderComputedAllocationRow(
-                  "computed-savings",
-                  COMPUTED_SAVINGS_LABEL,
-                  savingsPrem
-                )}
+                {renderSavingsViewRow()}
                 {allocatedRows.map(renderBudgetViewRow)}
                 {zeroRows.length > 0 ? (
                   <tr>
