@@ -60,6 +60,8 @@ export type BudgetExpenseSummary = {
   zeroAllocated: CategoryBudgetSummary[];
   computedCategories: CategoryBudgetSummary[];
   uncategorized: UncategorizedSummary;
+  /** Net amount put towards savings goals. Set by the API only; null when it failed to load. */
+  savedToGoals?: number | null;
 };
 
 function monthRange(ym: string): { from: string; to: string } {
