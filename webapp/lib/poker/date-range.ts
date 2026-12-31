@@ -23,12 +23,12 @@ export const DEFAULT_POKER_DATE_RANGE: PokerDateRangeValue = {
 };
 
 export const POKER_DATE_RANGE_PRESETS: { id: PokerDateRangePreset; label: string }[] = [
-  { id: "lifetime", label: "Lifetime" },
+  { id: "past_month", label: "1M" },
+  { id: "past_3_months", label: "3M" },
   { id: "ytd", label: "YTD" },
-  { id: "past_month", label: "Past month" },
-  { id: "past_3_months", label: "Past 3 months" },
-  { id: "past_year", label: "Past year" },
-  { id: "custom", label: "Custom…" },
+  { id: "past_year", label: "1Y" },
+  { id: "lifetime", label: "All" },
+  { id: "custom", label: "Custom" },
 ];
 
 const PRESET_TO_TREND_RANGE: Record<"ytd" | "past_month" | "past_3_months" | "past_year", TrendRange> = {

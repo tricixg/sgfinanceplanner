@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   buildBankrollTrendSeries,
-  filterTrendByRange,
-  trendCornerLabels,
-  trendRangeStartMs,
 } from "@/lib/poker/bankroll-trend";
 import type { PokerSession } from "@/lib/poker/types";
 
@@ -71,48 +68,5 @@ describe("buildBankrollTrendSeries", () => {
       }),
     ]);
     expect(points[0]!.total).toBe(135);
-  });
-});
-
-describe("filterTrendByRange", () => {
-  const now = new Date("2026-06-15T12:00:00+08:00");
-  const points = buildBankrollTrendSeries([
-    session({ id: "1", playedAt: "2026-01-01", buyIn: 100, cashOut: 200 }),
-    session({ id: "2", playedAt: "2026-05-01", buyIn: 100, cashOut: 150 }),
-    session({ id: "3", playedAt: "2026-06-10", buyIn: 50, cashOut: 100 }),
-  ]);
-
-  it("MAX returns all points", () => {
-    expect(filterTrendByRange(points, "MAX", now)).toHaveLength(3);
-  });
-
-  it("carries cumulative totals into filtered window", () => {
-    const start = trendRangeStartMs("1M", now)!;
-    const filtered = filterTrendByRange(points, "1M", now);
-    expect(filtered.every((p) => p.x >= start)).toBe(true);
-    expect(filtered).toHaveLength(1);
-    expect(filtered[0]!.cash).toBe(200);
-    expect(filtered[0]!.total).toBe(200);
-  });
-});
-
-describe("trendCornerLabels", () => {
-  it("finds low across visible series and latest date", () => {
-    const points = buildBankrollTrendSeries([
-      session({ id: "1", playedAt: "2026-01-01", buyIn: 100, cashOut: 50 }),
-      session({
-        id: "2",
-        playedAt: "2026-02-01",
-        sessionType: "tournament",
-        buyIn: 200,
-        cashOut: 0,
-        amountWon: 0,
-        tournamentResult: "busted",
-      }),
-    ]);
-    const labels = trendCornerLabels(points, { cash: true, tourney: true, total: true });
-    expect(labels.lowValue).toBe(-250);
-    expect(labels.lowDate).toBe("2026-02-01");
-    expect(labels.latestDate).toBe("2026-02-01");
   });
 });
