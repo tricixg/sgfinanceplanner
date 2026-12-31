@@ -3,9 +3,11 @@ import {
   pokerCashOutDisplaySgd,
   pokerProfitSgd,
 } from "@/lib/fx/convert";
-import { ymFromPokerPlayedAt } from "@/lib/poker/played-at";
+import { pokerLocationKey } from "@/lib/poker/filter-sessions";
+import { pokerPlayedAtYmd, ymFromPokerPlayedAt } from "@/lib/poker/played-at";
 import type { PokerSession, PokerSessionType } from "@/lib/poker/types";
 import { sessionGameLabel } from "@/lib/poker/types";
+import { sgtTodayYmd } from "@/lib/time/sgt";
 
 export type StatsSlice = PokerSessionType | "all";
 
@@ -123,16 +125,6 @@ export function cashGameSessionLengthBuckets(sessions: PokerSession[]): ChartBuc
     }));
 }
 
-export type LocationDetailStats = {
-  location: string;
-  totals: FinancialTotals;
-  cash: SessionMetrics;
-  tournament: SessionMetrics;
-  cumulativeProfit: { date: string; profit: number }[];
-  byGame: GameBreakdownRow[];
-  sessions: PokerSession[];
-};
-
 export type PokerStatsBundle = {
   sessions: PokerSession[];
   overview: {
@@ -146,12 +138,6 @@ export type PokerStatsBundle = {
     };
   };
   locations: LocationBreakdownRow[];
-  charts: {
-    weekday: ChartBucket[];
-    month: ChartBucket[];
-    year: ChartBucket[];
-    cashSessionLength: ChartBucket[];
-  };
 };
 
 function sliceSessions(sessions: PokerSession[], slice: StatsSlice): PokerSession[] {
@@ -236,7 +222,7 @@ export function locationBreakdown(sessions: PokerSession[]): LocationBreakdownRo
   const map = new Map<string, LocationBreakdownRow>();
 
   for (const s of sessions) {
-    const loc = s.location.trim() || "Unknown";
+    const loc = pokerLocationKey(s);
     const row = map.get(loc) ?? {
       location: loc,
       sessions: 0,
@@ -258,7 +244,7 @@ export function locationBreakdown(sessions: PokerSession[]): LocationBreakdownRo
   return [...map.values()]
     .map((r) => {
       const locSessions = sessions.filter(
-        (s) => (s.location.trim() || "Unknown") === r.location
+        (s) => pokerLocationKey(s) === r.location
       );
       const wins = locSessions.filter((x) => pokerProfitSgd(x) > 0).length;
       return {
@@ -289,7 +275,7 @@ function periodComparison(
   };
 }
 
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTH_NAMES = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -329,36 +315,57 @@ function chartBuckets(
 }
 
 export function pokerMonthBuckets(sessions: PokerSession[], year?: string): ChartBucket[] {
-  const cash = sessions.filter((s) => s.sessionType === "cash_game");
   const filtered = year
-    ? cash.filter((s) => ymFromPokerPlayedAt(s.playedAt).slice(0, 4) === year)
-    : cash;
+    ? sessions.filter((s) => ymFromPokerPlayedAt(s.playedAt).slice(0, 4) === year)
+    : sessions;
   return chartBuckets(
     filtered,
     (s) => {
       const ym = ymFromPokerPlayedAt(s.playedAt);
-      const m = parseInt(ym.slice(5, 7), 10);
-      return MONTH_NAMES[m - 1] ?? ym.slice(5, 7);
+      return pokerMonthName(ym) ?? ym.slice(5, 7);
     },
     (a, b) => MONTH_NAMES.indexOf(a) - MONTH_NAMES.indexOf(b)
   );
 }
 
-/** Years with at least one cash-game session, most recent first. */
-export function pokerChartYears(sessions: PokerSession[]): string[] {
-  const years = new Set<string>();
-  for (const s of sessions) {
-    if (s.sessionType !== "cash_game") continue;
-    years.add(ymFromPokerPlayedAt(s.playedAt).slice(0, 4));
-  }
+export function pokerWeekdayBuckets(sessions: PokerSession[]): ChartBucket[] {
+  return chartBuckets(
+    sessions,
+    // playedAt is an SGT calendar date, so read its weekday without a time zone shift.
+    (s) => WEEKDAY_LABELS[(new Date(`${pokerPlayedAtYmd(s.playedAt)}T00:00:00Z`).getUTCDay() + 6) % 7]!,
+    (a, b) => WEEKDAY_LABELS.indexOf(a) - WEEKDAY_LABELS.indexOf(b)
+  );
+}
+
+export function pokerYearBuckets(sessions: PokerSession[]): ChartBucket[] {
+  return chartBuckets(
+    sessions,
+    (s) => ymFromPokerPlayedAt(s.playedAt).slice(0, 4),
+    (a, b) => a.localeCompare(b)
+  );
+}
+
+/** Years with at least one session, most recent first. */
+export function pokerSessionYears(sessions: PokerSession[]): string[] {
+  const years = new Set(sessions.map((s) => ymFromPokerPlayedAt(s.playedAt).slice(0, 4)));
   return [...years].sort((a, b) => b.localeCompare(a));
 }
 
+/** "2026-05" → "May". */
+export function pokerMonthName(ym: string): string | undefined {
+  return MONTH_NAMES[parseInt(ym.slice(5, 7), 10) - 1];
+}
+
+/** This month and the one before it, in SGT. */
+export function pokerCompareMonths(now?: Date): { currentYm: string; previousYm: string } {
+  const currentYm = sgtTodayYmd(now).slice(0, 7);
+  const [y, m] = currentYm.split("-").map(Number) as [number, number];
+  const previousYm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  return { currentYm, previousYm };
+}
+
 export function buildPokerStats(sessions: PokerSession[]): PokerStatsBundle {
-  const now = new Date();
-  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const previousYm = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+  const { currentYm, previousYm } = pokerCompareMonths();
 
   const slices: StatsSlice[] = ["cash_game", "tournament", "all"];
   const financial = {} as Record<StatsSlice, FinancialTotals>;
@@ -369,8 +376,6 @@ export function buildPokerStats(sessions: PokerSession[]): PokerStatsBundle {
     financial[slice] = financialTotals(subset);
     metrics[slice] = sessionMetrics(subset);
   }
-
-  const cashSessions = sessions.filter((s) => s.sessionType === "cash_game");
 
   return {
     sessions: [...sessions].sort((a, b) => b.playedAt.localeCompare(a.playedAt)),
@@ -385,52 +390,5 @@ export function buildPokerStats(sessions: PokerSession[]): PokerStatsBundle {
       },
     },
     locations: locationBreakdown(sessions),
-    charts: {
-      weekday: chartBuckets(
-        cashSessions,
-        (s) => {
-          const d = new Date(s.playedAt);
-          const day = new Intl.DateTimeFormat("en-US", {
-            timeZone: "Asia/Singapore",
-            weekday: "short",
-          }).format(d);
-          return WEEKDAY_LABELS.includes(day) ? day : WEEKDAY_LABELS[d.getUTCDay()];
-        },
-        (a, b) => WEEKDAY_LABELS.indexOf(a) - WEEKDAY_LABELS.indexOf(b)
-      ),
-      month: pokerMonthBuckets(sessions),
-      year: chartBuckets(
-        cashSessions,
-        (s) => ymFromPokerPlayedAt(s.playedAt).slice(0, 4),
-        (a, b) => a.localeCompare(b)
-      ),
-      cashSessionLength: cashGameSessionLengthBuckets(sessions),
-    },
-  };
-}
-
-export function locationDetailStats(
-  sessions: PokerSession[],
-  locationName: string
-): LocationDetailStats | null {
-  const loc = locationName.trim();
-  const subset = sessions.filter((s) => (s.location.trim() || "Unknown") === loc);
-  if (subset.length === 0) return null;
-
-  const sorted = [...subset].sort((a, b) => a.playedAt.localeCompare(b.playedAt));
-  let running = 0;
-  const cumulativeProfit = sorted.map((s) => {
-    running += pokerProfitSgd(s);
-    return { date: s.playedAt, profit: running };
-  });
-
-  return {
-    location: loc,
-    totals: financialTotals(subset),
-    cash: sessionMetrics(subset.filter((s) => s.sessionType === "cash_game")),
-    tournament: sessionMetrics(subset.filter((s) => s.sessionType === "tournament")),
-    cumulativeProfit,
-    byGame: gameBreakdown(subset),
-    sessions: [...subset].sort((a, b) => b.playedAt.localeCompare(a.playedAt)),
   };
 }

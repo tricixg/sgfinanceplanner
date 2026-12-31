@@ -2,70 +2,58 @@
 
 import type { LocationBreakdownRow } from "@/lib/poker/stats";
 import {
-  formatHourly,
+  formatHourlyShort,
   formatHours,
   formatPct,
-  formatPl,
+  formatPlShort,
+  formatSessionCount,
   plClass,
 } from "@/components/poker/stats/format";
 
 type Props = {
   locations: LocationBreakdownRow[];
+  selected: string;
+  /** Called with "" when the selected location is picked again. */
   onSelect: (location: string) => void;
 };
 
-export function PokerStatsLocations({ locations, onSelect }: Props) {
-  if (locations.length === 0) {
-    return <p className="note">No locations yet. Add locations when logging sessions.</p>;
-  }
+export function PokerStatsLocations({ locations, selected, onSelect }: Props) {
+  const largest = Math.max(1, ...locations.map((l) => Math.abs(l.netProfit)));
 
   return (
-    <div className="poker-location-list">
-      {locations.map((loc) => (
-        <button
-          key={loc.location}
-          type="button"
-          className="card poker-location-card"
-          onClick={() => onSelect(loc.location)}
-        >
-          <div className="poker-location-card-top">
-            <div>
-              <div style={{ fontWeight: 600, textAlign: "left" }}>{loc.location}</div>
-              <div className="note" style={{ textAlign: "left" }}>
-                {loc.cashSessions} cash · {loc.tournamentSessions} tournament
-              </div>
-            </div>
-            <div className={`poker-session-pl ${plClass(loc.netProfit)}`}>
-              {formatPl(loc.netProfit)}
-            </div>
-          </div>
-          <div className="poker-location-card-bottom note">
-            <span>
-              {loc.sessions} {loc.sessions === 1 ? "session" : "sessions"}
+    <section className="card">
+      <h3>Where you win</h3>
+      <p className="poker-dash-read">Select a location to filter the whole dashboard</p>
+      <div className="poker-loc-list">
+        {locations.map((l) => (
+          <button
+            key={l.location}
+            type="button"
+            className="poker-loc"
+            aria-pressed={l.location === selected}
+            onClick={() => onSelect(l.location === selected ? "" : l.location)}
+          >
+            <span className="poker-loc-top">
+              <span>{l.location}</span>
+              <span className={plClass(l.netProfit)}>{formatPlShort(l.netProfit)}</span>
             </span>
-            <span className="poker-location-meta-hours">
-              <svg
-                className="poker-location-meta-hours-icon"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden
-              >
-                <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.25" />
-                <path
-                  d="M8 4.75V8l2.25 1.5"
-                  stroke="currentColor"
-                  strokeWidth="1.25"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              {formatHours(loc.hours)}
+            <span className="poker-loc-track">
+              <span
+                className={l.netProfit < 0 ? "is-neg" : undefined}
+                style={{ width: `${(Math.abs(l.netProfit) / largest) * 100}%` }}
+              />
             </span>
-            <span className={plClass(loc.hourly ?? 0)}>{formatHourly(loc.hourly)}</span>
-            <span>{formatPct(loc.wonPct)} won</span>
-          </div>
-        </button>
-      ))}
-    </div>
+            <span className="poker-loc-meta">
+              {[
+                formatSessionCount(l.sessions),
+                formatHours(l.hours),
+                formatHourlyShort(l.hourly),
+                `${formatPct(l.wonPct)} won`,
+              ].join(" · ")}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

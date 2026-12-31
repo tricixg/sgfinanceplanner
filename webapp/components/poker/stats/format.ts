@@ -12,7 +12,7 @@ export function formatPlPlain(value: number): string {
 
 export function formatPct(value: number | null, digits = 0): string {
   if (value == null || !Number.isFinite(value)) return "—";
-  return `${value.toFixed(digits)}%`;
+  return `${value.toFixed(digits)}%`.replace("-", "−");
 }
 
 export function formatHourly(value: number | null): string {
@@ -68,4 +68,26 @@ export function formatChartDate(playedAt: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+/** Dashboard figures are whole dollars; the full breakdown and session details keep the cents. */
+export function formatPlShort(value: number): string {
+  const n = Math.round(value);
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-US")}`;
+}
+
+export function formatHourlyShort(value: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `${formatPlShort(value)}/h`;
+}
+
+/** Axis labels: −$500, $2,000, $20K. */
+export function formatAxisMoney(value: number): string {
+  const abs = Math.abs(value);
+  const text = abs >= 10_000 ? `${Number((abs / 1000).toFixed(1))}K` : abs.toLocaleString("en-US");
+  return `${value < 0 ? "−" : ""}$${text}`;
+}
+
+export function formatSessionCount(count: number): string {
+  return `${count} ${count === 1 ? "session" : "sessions"}`;
 }

@@ -14,18 +14,6 @@ export type BankrollTrendPoint = {
   total: number;
 };
 
-export type TrendSeriesVisibility = {
-  cash: boolean;
-  tourney: boolean;
-  total: boolean;
-};
-
-export type TrendCornerLabels = {
-  lowValue: number | null;
-  lowDate: string | null;
-  latestDate: string | null;
-};
-
 export function playedAtMs(playedAt: string): number {
   return new Date(pokerPlayedAtToLedgerIso(playedAt)).getTime();
 }
@@ -105,73 +93,3 @@ export function trendRangeStartMs(range: TrendRange, now: Date = new Date()): nu
 
   return null;
 }
-
-/** Slice points to the time window without resetting cumulative y values. */
-export function filterTrendByRange(
-  points: BankrollTrendPoint[],
-  range: TrendRange,
-  now: Date = new Date()
-): BankrollTrendPoint[] {
-  const start = trendRangeStartMs(range, now);
-  if (start == null) return points;
-  return points.filter((p) => p.x >= start);
-}
-
-function valueAtPoint(point: BankrollTrendPoint, key: keyof TrendSeriesVisibility): number {
-  if (key === "cash") return point.cash;
-  if (key === "tourney") return point.tourney;
-  return point.total;
-}
-
-/** Lowest y across visible series and the date it occurred; latest session date in set. */
-export function trendCornerLabels(
-  points: BankrollTrendPoint[],
-  visibility: TrendSeriesVisibility
-): TrendCornerLabels {
-  if (points.length === 0) {
-    return { lowValue: null, lowDate: null, latestDate: null };
-  }
-
-  const keys = (["cash", "tourney", "total"] as const).filter((k) => visibility[k]);
-  let lowValue: number | null = null;
-  let lowDate: string | null = null;
-
-  if (keys.length > 0) {
-    for (const point of points) {
-      for (const key of keys) {
-        const v = valueAtPoint(point, key);
-        if (lowValue == null || v < lowValue) {
-          lowValue = v;
-          lowDate = point.playedAt;
-        }
-      }
-    }
-  }
-
-  const latest = points[points.length - 1]!;
-  return {
-    lowValue,
-    lowDate,
-    latestDate: latest.playedAt,
-  };
-}
-
-export function findNearestPoint(
-  points: BankrollTrendPoint[],
-  xValue: number
-): BankrollTrendPoint | null {
-  if (points.length === 0) return null;
-  let best = points[0]!;
-  let bestDist = Math.abs(best.x - xValue);
-  for (let i = 1; i < points.length; i++) {
-    const p = points[i]!;
-    const dist = Math.abs(p.x - xValue);
-    if (dist < bestDist) {
-      best = p;
-      bestDist = dist;
-    }
-  }
-  return best;
-}
-
-export const TREND_RANGES: TrendRange[] = ["1W", "1M", "3M", "YTD", "1Y", "3Y", "MAX"];

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildPokerStats, cashGameSessionLengthBuckets } from "@/lib/poker/stats";
+import {
+  buildPokerStats,
+  cashGameSessionLengthBuckets,
+  pokerCompareMonths,
+  pokerMonthBuckets,
+  pokerSessionYears,
+  pokerWeekdayBuckets,
+  pokerYearBuckets,
+} from "@/lib/poker/stats";
 import type { PokerSession } from "@/lib/poker/types";
 import { pokerProfit } from "@/lib/poker/types";
 
@@ -68,27 +76,6 @@ describe("buildPokerStats", () => {
     expect(stats.overview.financial.all.netProfit).toBe(235);
   });
 
-  it("includes cash session length buckets", () => {
-    const stats = buildPokerStats([
-      session({ id: "1", playedAt: "2026-05-01", buyIn: 100, cashOut: 200, hours: 2.5 }),
-      session({ id: "2", playedAt: "2026-05-02", buyIn: 100, cashOut: 50, hours: 4 }),
-      session({
-        id: "3",
-        playedAt: "2026-05-03",
-        sessionType: "tournament",
-        buyIn: 50,
-        cashOut: 0,
-        amountWon: 100,
-        hours: 5,
-        tournamentResult: "placed",
-      }),
-    ]);
-    expect(stats.charts.cashSessionLength).toHaveLength(2);
-    const twoThree = stats.charts.cashSessionLength.find((b) => b.label === "2-3h");
-    expect(twoThree?.sessions).toBe(1);
-    expect(twoThree?.netProfit).toBe(100);
-  });
-
   it("groups locations", () => {
     const stats = buildPokerStats([
       session({ id: "1", playedAt: "2026-05-01", location: "Club" }),
@@ -119,6 +106,50 @@ describe("cashGameSessionLengthBuckets", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]!.label).toBe("1-2h");
     expect(rows[0]!.netProfit).toBe(50);
+  });
+});
+
+describe("profit buckets", () => {
+  const rows = [
+    session({ id: "1", playedAt: "2025-05-03", cashOut: 200 }), // Saturday
+    session({ id: "2", playedAt: "2026-05-04", cashOut: 130 }), // Monday
+    session({
+      id: "3",
+      playedAt: "2026-01-04", // Sunday
+      sessionType: "tournament",
+      buyIn: 50,
+      cashOut: 0,
+      amountWon: 0,
+      tournamentResult: "busted",
+    }),
+  ];
+
+  it("groups months across years, or within one", () => {
+    expect(pokerMonthBuckets(rows).map((b) => [b.label, b.netProfit])).toEqual([
+      ["Jan", -50],
+      ["May", 130],
+    ]);
+    expect(pokerMonthBuckets(rows, "2025").map((b) => [b.label, b.netProfit])).toEqual([
+      ["May", 100],
+    ]);
+  });
+
+  it("orders weekdays from Monday and includes tournaments", () => {
+    expect(pokerWeekdayBuckets(rows).map((b) => b.label)).toEqual(["Mon", "Sat", "Sun"]);
+  });
+
+  it("lists years", () => {
+    expect(pokerYearBuckets(rows).map((b) => b.label)).toEqual(["2025", "2026"]);
+    expect(pokerSessionYears(rows)).toEqual(["2026", "2025"]);
+  });
+});
+
+describe("pokerCompareMonths", () => {
+  it("uses the SGT month and rolls back over the new year", () => {
+    expect(pokerCompareMonths(new Date("2025-12-31T17:00:00Z"))).toEqual({
+      currentYm: "2026-01",
+      previousYm: "2025-12",
+    });
   });
 });
 

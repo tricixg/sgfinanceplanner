@@ -15,10 +15,9 @@ export const EMPTY_POKER_SESSION_FILTERS: PokerSessionListFilters = {
   location: "",
 };
 
-export function pokerSessionFiltersActive(filters: PokerSessionListFilters): boolean {
-  return (
-    filters.sessionType !== "all" || Boolean(filters.gameId) || Boolean(filters.location)
-  );
+/** Location as shown and filtered on; sessions without one group under "Unknown". */
+export function pokerLocationKey(session: Pick<PokerSession, "location">): string {
+  return session.location.trim() || "Unknown";
 }
 
 export function filterPokerSessions(
@@ -29,7 +28,7 @@ export function filterPokerSessions(
     if (filters.sessionType !== "all" && session.sessionType !== filters.sessionType) {
       return false;
     }
-    if (filters.location && session.location.trim() !== filters.location) {
+    if (filters.location && pokerLocationKey(session) !== filters.location) {
       return false;
     }
     if (filters.gameId) {
@@ -58,8 +57,7 @@ export function derivePokerFilterCatalog(sessions: PokerSession[]): {
   const locationSet = new Set<string>();
   const gameMap = new Map<string, PokerGame>();
   for (const session of sessions) {
-    const loc = session.location.trim();
-    if (loc) locationSet.add(loc);
+    locationSet.add(pokerLocationKey(session));
     if (session.game) gameMap.set(session.game.id, session.game);
   }
   return {

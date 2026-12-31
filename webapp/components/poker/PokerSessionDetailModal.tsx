@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { fmt2 } from "@/lib/finance/helpers";
 import { pokerProfitSgd } from "@/lib/fx/convert";
 import {
   formatSessionAmountWithSgd,
@@ -12,6 +11,7 @@ import type { PokerSession } from "@/lib/poker/types";
 import { formatGameStakes, pokerTournamentCost, pokerTournamentReturn } from "@/lib/poker/types";
 import {
   formatHourly,
+  formatHours,
   formatPct,
   formatSessionDate,
   plClass,
@@ -186,7 +186,7 @@ export function PokerSessionDetailModal({ session, onClose, onEdit, onDelete }: 
             </DetailRow>
           ) : null}
           <DetailRow label="Hours">
-            {session.hours != null && session.hours > 0 ? `${fmt2(session.hours)}h` : "—"}
+            {formatHours(session.hours)}
           </DetailRow>
           {session.note?.trim() ? (
             <DetailRow label="Note">{session.note}</DetailRow>
